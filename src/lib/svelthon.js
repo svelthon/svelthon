@@ -2405,10 +2405,10 @@ export function svelthon(options = {}) {
             };
 
             // The watcher hands what this emits back to it at once: a component
-            // importing itself, or two importing each other, would be changed
-            // without end. One whose change is being handed reaches its
-            // listeners already.
-            const relanguaging = new Set();
+            // importing itself, two importing each other, two modules each
+            // star importing the other, would be changed without end. One whose
+            // change is being handed reaches its listeners already.
+            const handing = new Set();
 
             const relanguaged = (file) => {
                 if (!file.endsWith('.svelte')) return;
@@ -2421,15 +2421,10 @@ export function svelthon(options = {}) {
                     return;
                 }
 
-                relanguaging.add(file);
-                try {
-                    for (const [source, before] of COMPILED_FROM) {
-                        if (!relanguaging.has(source) && existsSync(source) && before.children.some(([path, was]) => path === file && was !== python)) {
-                            server.watcher.emit('change', source);
-                        }
+                for (const [source, before] of COMPILED_FROM) {
+                    if (!handing.has(source) && existsSync(source) && before.children.some(([path, was]) => path === file && was !== python)) {
+                        server.watcher.emit('change', source);
                     }
-                } finally {
-                    relanguaging.delete(file);
                 }
             };
 
@@ -2440,7 +2435,7 @@ export function svelthon(options = {}) {
             // route itself was edited.
             const restarred = (file) => {
                 for (const [module, compiled] of compiledStores) {
-                    if (module !== file && existsSync(module) && compiled.stars.some(([one, text]) => one === file && readOr(one) !== text)) {
+                    if (!handing.has(module) && existsSync(module) && compiled.stars.some(([one, text]) => one === file && readOr(one) !== text)) {
                         server.watcher.emit('change', module);
                     }
                 }
@@ -2449,8 +2444,13 @@ export function svelthon(options = {}) {
             server.watcher.on('add', moved);
             server.watcher.on('unlink', moved);
             server.watcher.on('change', (file) => {
-                relanguaged(file);
-                restarred(file);
+                handing.add(file);
+                try {
+                    relanguaged(file);
+                    restarred(file);
+                } finally {
+                    handing.delete(file);
+                }
             });
 
             // Without HMR, vitest's server among them, Vite asks no

@@ -1213,6 +1213,37 @@ describe('hot update invalidates the generated module too', () => {
                 expect(changed).toContainEqual(['change', at('api/+server.py')]);
             }));
 
+        // Two modules each star importing the other, saved together, with a
+        // watcher that hands each change back at once as Vite's does: each
+        // changed the other while both were stale, until the stack overflowed.
+        test('and two modules star importing each other, saved together, are each changed once', () =>
+            inRoom(async ({ at }) => {
+                const handlers = {};
+                const changed = [];
+                const server = {
+                    watcher: {
+                        on: (event, handler) => (handlers[event] = handler),
+                        emit: (event, file) => {
+                            changed.push([event, file]);
+                            handlers[event](file);
+                        }
+                    }
+                };
+                const plugin = svelthon();
+                const module = (name, other, label) => writeFileSync(at(`${name}.py`), `${name}_label = "${label}"\n__all__ = ["${name}_label"]\nfrom ${other} import *\n`);
+
+                module('alpha', 'beta', 'alpha-old');
+                module('beta', 'alpha', 'beta-old');
+                for (const name of ['alpha', 'beta']) plugin.load.call({ addWatchFile() {} }, `${at(`${name}.py`)}?python`);
+                plugin.configureServer(server);
+
+                module('alpha', 'beta', 'alpha-new');
+                module('beta', 'alpha', 'beta-new');
+                handlers.change(at('alpha.py'));
+
+                expect(changed).toEqual([['change', at('beta.py')]]);
+            }));
+
         test('and is updated when the child changed language, or its own source', () =>
             inRoom(async ({ at, compiled, asked }) => {
                 await compiled('Parent.svelte');
