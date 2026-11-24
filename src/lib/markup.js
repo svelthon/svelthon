@@ -3119,6 +3119,17 @@ function scopeChain(seed, indexed, refuseCompilerName) {
         // Whether an element of this name holds the innermost scope.
         within: (name) => owners.includes(name),
 
+        // Whether a Svelte component holds it, whose slots Svelte fills, and
+        // not an element, whose slot the browser fills from the child's own
+        // attribute, a custom element's shadow root; and one that takes a
+        // `<svelte:fragment>`, which `<svelte:self>` does not.
+        slotted: () => COMPONENT.test(owners.at(-1) ?? ''),
+        componentSlot: () => COMPONENT.test(owners.at(-1) ?? '') && owners.at(-1) !== 'svelte:self',
+
+        // Whether the innermost scope declares one of these names, a `let:`
+        // of the component that holds it.
+        declaredHere: (names) => names.some((name) => found(name)?.at === scopes.length - 1),
+
         // Whether a tag of this name closes the element of the innermost scope.
         closes: (name) => closedBy(owners.at(-1), name),
 
@@ -3848,7 +3859,7 @@ function walk(markup, collect, onPython, seed, record, where, indexed) {
             region = { start, end };
             const read = call(markup.slice(start, end), CALLS.bound);
             region = null;
-            return { read, wrap: true };
+            return { read, wrap: true, expr: markup.slice(start, end) };
         }
 
         if (one.name.includes(':')) return null;
@@ -3862,14 +3873,14 @@ function walk(markup, collect, onPython, seed, record, where, indexed) {
         // or a class's name as the property of that name, undefined, and the
         // child was not there, and a child put in its place was not read
         // again.
-        if (rest.length > 0) return { read: call(one.name, CALLS.bound), wrap: true };
+        if (rest.length > 0) return { read: call(one.name, CALLS.bound), wrap: true, expr: one.name };
 
         // And a child held by a name, of the markup or of the script, is read
         // the same way: as Python reads the name, `<Ｃard />` being `Card`,
         // and handed over as Svelte takes a child, `None` as no child at all.
         // Read as JavaScript, the first was not defined and the second was
         // called.
-        if (local !== null) return { read: call(one.name, CALLS.bound), wrap: true };
+        if (local !== null) return { read: call(one.name, CALLS.bound), wrap: true, expr: one.name };
         if (where?.imported === undefined) return null;
 
         // A child named by its own file is known; an import read again is
@@ -3877,7 +3888,7 @@ function walk(markup, collect, onPython, seed, record, where, indexed) {
         if (rest.length === 0 && (where.pythonChildren.has(head) || where.javascriptChildren.has(head))) return null;
         if (where.imported.has(head)) return { read: one.name, wrap: false };
 
-        return { read: call(one.name, CALLS.bound), wrap: true };
+        return { read: call(one.name, CALLS.bound), wrap: true, expr: one.name };
     };
     // Every name of the component as Python reads it, as a snippet's is
     // declared: `𝓢velthonElement0` is `SvelthonElement0` to Python. Its
@@ -3905,8 +3916,39 @@ function walk(markup, collect, onPython, seed, record, where, indexed) {
     // elsewhere one in a `<svelte:boundary>` around the tag, which passes on
     // errors and pending work it has no snippet for, and which local
     // transitions and namespaces see through.
-    const capture = (name, read) => {
+    const capture = (name, read, one, expr) => {
         const bound = `{@const ${name} = ${read}}`;
+
+        // A child a component's named slot takes, `slot="tools"`: a slot is a
+        // function of the scope around the component, where what the tag
+        // reads is declared, the tag and its `slot` left as they are written.
+        // Beside the tag, the declaration went to the default slot's function
+        // and the tag to the named one's, which read a name never declared
+        // there. One that reads a name the component itself declares, a
+        // `let:`, has it there alone: it goes with the tag in a
+        // `<svelte:fragment>` of that slot, where Svelte takes one, an
+        // element's `slot` moved to it, its quotes kept.
+        const slot = chain.slotted() ? tagValue(markup, one.start, 'slot') : null;
+
+        if (slot !== null && !slot.braced) {
+            const names = mentioned(expr);
+
+            if (!chain.declaredHere(names)) {
+                chain.memoRow(`{const ${name} = $derived(${read})}`, names);
+                return { opening: '', ending: '' };
+            }
+
+            if (chain.componentSlot()) {
+                if (!isComponent(one)) {
+                    one.slotFrom = slot.quote === '' ? slot.start : slot.start - 1;
+                    one.slotTo = slot.quote === '' ? slot.end - 1 : slot.end;
+                }
+
+                const quote = slot.quote || '"';
+
+                return { opening: `<svelte:fragment slot=${quote}${markup.slice(slot.start, slot.end)}${quote}>${bound}`, ending: '</svelte:fragment>' };
+            }
+        }
 
         if (chain.takesConst()) return { opening: bound, ending: '' };
 
@@ -3984,6 +4026,7 @@ function walk(markup, collect, onPython, seed, record, where, indexed) {
         region = null;
         one.thisFrom = value.start - 1;
         one.thisTo = value.end;
+        one.thisText = markup.slice(start, end);
         return read;
     };
 
@@ -4587,6 +4630,16 @@ function walk(markup, collect, onPython, seed, record, where, indexed) {
                 continue;
             }
 
+            // And its `slot`, which the `<svelte:fragment>` around it took
+            // (`capture`).
+            if (tag?.slotFrom === index) {
+                const named = tagText().match(ATTRIBUTE_NAME);
+
+                if (named) cut(named[0].length);
+                index = tag.slotTo + 1;
+                continue;
+            }
+
             if (quote) {
                 // `class="badge {statut.lower()}"`, an interpolation inside a
                 // quoted attribute value. Svelte concatenates it into a string,
@@ -5061,7 +5114,7 @@ function walk(markup, collect, onPython, seed, record, where, indexed) {
                 if (source !== null && !source.wrap) tag.held = source.read;
                 else if (source !== null) {
                     tag.held = heldTag();
-                    const { opening, ending } = capture(tag.held, source.read);
+                    const { opening, ending } = capture(tag.held, source.read, tag, source.expr);
                     tag.ending = ending;
                     out += `${opening}<${tag.held}`;
                     index += named[0].length;
@@ -5074,7 +5127,7 @@ function walk(markup, collect, onPython, seed, record, where, indexed) {
 
                 if (element !== null) {
                     tag.element = heldTag('SvelthonElement');
-                    const { opening, ending } = capture(tag.element, element);
+                    const { opening, ending } = capture(tag.element, element, tag, tag.thisText);
                     tag.ending = ending;
                     out += `${opening}<svelte:element this={${tag.element}}`;
                     index += named[0].length;

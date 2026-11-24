@@ -15,6 +15,7 @@ import Composition from './fixtures/Composition.svelte';
 import CtxHost from './fixtures/CtxHost.svelte';
 import HeadUnderIf from './fixtures/HeadUnderIf.svelte';
 import HeadExpressions from './fixtures/HeadExpressions.svelte';
+import NamedSlotChildren from './fixtures/NamedSlotChildren.svelte';
 import { store } from '../demo/counter_store.svelte.py';
 
 // Svelte sprinkles hydration markers through the HTML; only the text matters here.
@@ -63,6 +64,22 @@ describe('server rendering', () => {
             '<meta name="description" content="zygote : zyg + ote. une cellule"/><title>zygote · Étymobio</title>',
             '<p>zygote</p>'
         ]);
+    });
+
+    // A tag read once, given to a named slot, renders there with what it reads
+    // (`tests/named-slot-capture.test.js`).
+    test('a tag read once renders in the named slot it is given', () => {
+        const html = text(render(NamedSlotChildren));
+
+        expect([...html.matchAll(/<header>(.*?)<\/header>\s*<main>(.*?)<\/main>/gs)].map((one) => [one[1].trim(), one[2].trim()])).toEqual([
+            ['<button slot="tools">dynamic</button>', 'default fallback'],
+            ['<button>widget</button>', 'default fallback'],
+            ['<button>widget</button>', 'default fallback'],
+            ['<button>widget</button>', 'default fallback'],
+            ['<button data-received="tools">widget</button>', 'default fallback'],
+            ['<button data-received="tools &quot;compact&quot;">widget</button>', 'default fallback']
+        ]);
+        expect(html).toContain('<tool-shell><button slot="tools">shadow</button></tool-shell>');
     });
 
     // And at the markup's level, read at each render (`tests/head-expressions.test.js`).
