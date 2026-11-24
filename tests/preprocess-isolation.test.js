@@ -14,7 +14,7 @@
 // The witness each time is the same work done one at a time, which is what
 // every other test does.
 import { test, expect, describe, afterAll } from 'vitest';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { preprocess } from 'svelte/compiler';
@@ -214,6 +214,276 @@ describe('each half keeps its own project', () => {
             const resolved = await server.environments.client.pluginContainer.resolveId(route);
 
             expect(resolved?.id).toBe(join(first, route));
+        } finally {
+            process.chdir(original);
+            await server.close();
+        }
+    });
+
+    // And the root Vite settles on, once it has read its configuration, for the
+    // plugin's `.py` files: two applications built in one process from one
+    // directory, each with its own root and its own `src/choice.py`, were one
+    // project, and the second was refused the module name the first had taken,
+    // `both imported as choice`. A component is named in the directory the
+    // preprocessor was made in, the plugin beside it, and its path read from
+    // there as the README says: nothing a Svelte preprocessor is handed tells
+    // the build it serves, and told it, by the plugin or off the file, the
+    // preprocessor two servers shared, a sub-project another build imports, a
+    // component a plugin rewrites, each was given another's.
+    const settled = (plugin, root, preprocessor) => {
+        plugin.configResolved({ root, resolve: {}, plugins: [] });
+        return preprocessor;
+    };
+
+    // A component as Vite hands it to Svelte's plugin.
+    const loaded = (plugin, file) => readFileSync(file, 'utf8');
+    const roots = (prefix) =>
+        ['a', 'b'].map((name) => {
+            const root = join(temporary, `${prefix}-${name}`);
+
+            mkdirSync(join(root, 'src'), { recursive: true });
+            mkdirSync(join(root, 'library'), { recursive: true });
+            writeFileSync(join(root, 'src', 'choice.py'), `label = "${prefix}-${name}"\n`);
+            writeFileSync(join(root, 'library', 'palette.py'), `color = "${prefix}-${name}"\n`);
+            return root;
+        });
+
+    test('two applications built from one directory each claim their own module names', async () => {
+        const original = process.cwd();
+
+        try {
+            process.chdir(temporary);
+
+            for (const root of roots('vite-root')) {
+                const plugin = svelthon();
+                const preprocessor = settled(plugin, root, python());
+                const filename = join(root, 'src', 'Card.svelte');
+
+                writeFileSync(filename, `<script lang="python">\nimport choice\nword = choice.label\n</script>\n<p>{word}</p>\n`);
+
+                expect(() => plugin.load.call({ addWatchFile() {} }, join(root, 'src', 'choice.py'))).not.toThrow();
+
+                const { code } = await preprocess(loaded(plugin, filename), [preprocessor], { filename });
+
+                expect(served(plugin, code)).toContain(join(root, 'src', 'choice.py'));
+            }
+        } finally {
+            process.chdir(original);
+        }
+    });
+
+    test('and one preprocessor two servers are given is one of each root', async () => {
+        const original = process.cwd();
+        const projects = [];
+
+        try {
+            process.chdir(temporary);
+
+            const shared = python();
+
+            for (const root of roots('shared-root')) {
+                const plugin = svelthon();
+
+                projects.push({ root, plugin, preprocessor: settled(plugin, root, shared) });
+            }
+
+            for (const { root, plugin, preprocessor } of projects) {
+                const filename = join(root, 'src', 'Card.svelte');
+
+                writeFileSync(filename, `<script lang="python">\nword = "${root}"\n</script>\n<p>{word}</p>\n`);
+
+                const { code } = await preprocess(loaded(plugin, filename), [preprocessor], { filename });
+
+                expect(served(plugin, code)).toContain(root);
+            }
+        } finally {
+            process.chdir(original);
+        }
+    });
+
+    // A root inside another's, each built in turn in one process: the parent's
+    // build imports the sub-project's component, whose name the directory both
+    // are read from tells apart from the parent's own component of that name.
+    // Read off the file, it was the sub-project's in both builds, and both
+    // components ran the parent's Python.
+    test('a component of a sub-project another build imports is that build’s', async () => {
+        const original = process.cwd();
+        const host = join(temporary, 'nested-host');
+        const child = join(host, 'child');
+        const card = (root, word) => {
+            const file = join(root, 'src', 'Card.svelte');
+
+            mkdirSync(join(root, 'src'), { recursive: true });
+            writeFileSync(file, `<script lang="python">\nword = "${word}"\n</script>\n<p>{word}</p>\n`);
+            return file;
+        };
+        const [own, borrowed] = [card(host, 'HOST_CARD'), card(child, 'CHILD_CARD')];
+
+        try {
+            process.chdir(temporary);
+
+            const shared = python();
+
+            const childPlugin = svelthon();
+
+            settled(childPlugin, child, shared);
+
+            const alone = await preprocess(loaded(childPlugin, borrowed), [shared], { filename: borrowed });
+            const hostPlugin = svelthon();
+
+            settled(hostPlugin, host, shared);
+
+            const [mine, theirs] = await Promise.all([own, borrowed].map(async (filename) => (await preprocess(loaded(hostPlugin, filename), [shared], { filename })).code));
+
+            expect([served(childPlugin, alone.code), served(hostPlugin, mine), served(hostPlugin, theirs)].map((one) => one.match(/[A-Z]+_CARD/)[0])).toEqual([
+                'CHILD_CARD',
+                'HOST_CARD',
+                'CHILD_CARD'
+            ]);
+        } finally {
+            process.chdir(original);
+        }
+    });
+
+    // And a `path` written relative, which both halves read from the
+    // directory the process starts in, as the README says, whatever root Vite
+    // is given: a module a `.py` imports is found where a component finds it.
+    test('a module a .py imports is found on the path as a component finds it', async () => {
+        const original = process.cwd();
+        const [root] = roots('relay-root');
+        const component = join(root, 'src', 'Direct.svelte');
+
+        mkdirSync(join(temporary, 'library'), { recursive: true });
+        writeFileSync(join(temporary, 'library', 'relayed_palette.py'), 'color = "launch"\n');
+        writeFileSync(join(root, 'src', 'relay.py'), 'from relayed_palette import color\n');
+        writeFileSync(component, '<script lang="python">\nfrom relayed_palette import color\n</script>\n<p>{color}</p>\n');
+
+        try {
+            process.chdir(temporary);
+
+            const preprocessor = python({ path: ['library'] });
+            const plugin = svelthon();
+
+            settled(plugin, root, preprocessor);
+
+            const relay = plugin.load.call({ addWatchFile() {} }, `${join(root, 'src', 'relay.py')}?python`);
+            const { code } = await preprocess(loaded(plugin, component), [preprocessor], { filename: component });
+            const found = join(temporary, 'library', 'relayed_palette.py');
+
+            expect([served(plugin, typeof relay === 'string' ? relay : relay.code).includes(found), served(plugin, code).includes(found)]).toEqual([true, true]);
+        } finally {
+            process.chdir(original);
+        }
+    });
+
+    // A build is served the body its own preprocessor filed: one launched from
+    // a neighbouring directory, its root another application's, imports that
+    // directory's component of the application's name, which an earlier build
+    // of the application had filed under its root. Asked there first, the
+    // second build ran the first's Python.
+    test('a build is served the body its preprocessor filed, not one an earlier build filed under its root', async () => {
+        const original = process.cwd();
+        const [app, common] = ['body-app', 'body-common'].map((name) => join(temporary, name));
+        const card = (dir, word) => {
+            const file = join(dir, 'src', 'Card.svelte');
+
+            mkdirSync(join(dir, 'src'), { recursive: true });
+            writeFileSync(file, `<script lang="python">\nword = "${word}"\n</script>\n<p>{word}</p>\n`);
+            return file;
+        };
+        const [owned, shared] = [card(app, 'OWNED_CARD'), card(common, 'SHARED_CARD')];
+
+        try {
+            process.chdir(app);
+
+            const first = python();
+
+            settled(svelthon(), app, first);
+            await preprocess(loaded(null, owned), [first], { filename: owned });
+
+            process.chdir(common);
+
+            const second = python();
+            const plugin = svelthon();
+
+            settled(plugin, app, second);
+
+            const { code } = await preprocess(loaded(plugin, shared), [second], { filename: shared });
+
+            expect(served(plugin, code)).toContain('SHARED_CARD');
+        } finally {
+            process.chdir(original);
+        }
+    });
+
+    // And the body of a preprocessor made in another directory than the
+    // plugin, the application's while the plugin was made above it: looked
+    // for under the plugin's, it was not found, and a save of the component
+    // forgot none of its bodies.
+    test('a build whose two halves were made in two directories is served its body, and forgets it on a save', async () => {
+        const original = process.cwd();
+        const app = join(temporary, 'split-app');
+        const file = join(app, 'Card.svelte');
+        const invalidated = [];
+        const environment = { moduleGraph: { getModuleById: (id) => ({ id }), invalidateModule: (mod) => invalidated.push(mod.id) } };
+
+        mkdirSync(app, { recursive: true });
+        writeFileSync(file, '<script lang="python">\nword = "SPLIT_CARD"\n</script>\n<p>{word}</p>\n');
+
+        try {
+            process.chdir(app);
+
+            const preprocessor = python();
+
+            process.chdir(temporary);
+
+            const plugin = svelthon();
+
+            settled(plugin, app, preprocessor);
+
+            const { code } = await preprocess(loaded(plugin, file), [preprocessor], { filename: file });
+            const id = code.match(/virtual:svelthon\/[^"']+/)[0];
+            const body = served(plugin, code);
+
+            writeFileSync(file, '<script lang="python">\nword = "SAVED_CARD"\n</script>\n<p>{word}</p>\n');
+            plugin.hotUpdate.call({ environment }, { file, modules: [] });
+
+            expect([body.includes('SPLIT_CARD'), invalidated]).toEqual([true, ['\0' + id]]);
+        } finally {
+            process.chdir(original);
+        }
+    });
+
+    // As a real server builds it, run from a directory above its root, with
+    // Svelte's plugin listed first, as the README lists it: the component's
+    // body was looked for in another project, `UNLOADABLE_DEPENDENCY`.
+    test('and a real server run from above its root serves the body of its component', async () => {
+        const { createServer } = await import('vite');
+        const { svelte } = await import('@sveltejs/vite-plugin-svelte');
+        const original = process.cwd();
+        const [root] = roots('server-root');
+        const file = join(root, 'src', 'App.svelte');
+
+        writeFileSync(file, '<script lang="python">\nlabel = "SERVED_FROM_ITS_ROOT"\n</script>\n<p>{label}</p>\n');
+        symlinkSync(join(original, 'node_modules'), join(root, 'node_modules'));
+        process.chdir(temporary);
+
+        const server = await createServer({
+            configFile: false,
+            root,
+            plugins: [svelte({ preprocess: [python()] }), svelthon()],
+            logLevel: 'silent',
+            resolve: { alias: { 'svelthon/bridge': join(original, 'src', 'lib', 'bridge.js') } },
+            server: { middlewareMode: true, hmr: false, watch: null },
+            optimizeDeps: { noDiscovery: true, include: [] }
+        });
+
+        try {
+            const client = server.environments.client;
+            const { code } = await client.transformRequest(file);
+            const body = code.match(/virtual:svelthon\/[^"']+/)[0];
+
+            expect((await client.transformRequest(`\0${body}`))?.code).toContain('SERVED_FROM_ITS_ROOT');
         } finally {
             process.chdir(original);
             await server.close();

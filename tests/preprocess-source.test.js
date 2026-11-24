@@ -17,7 +17,7 @@ const component = (count) => `<script lang="python">\ncount = ${count}\n</script
 const generated = (code) => {
     const id = code.match(/from ["'](virtual:svelthon\/[^"']+)["']/)[1];
 
-    return globalThis[Symbol.for('svelthon.generated')].get(`${process.cwd()}\n${id}`);
+    return globalThis[Symbol.for('svelthon.generated')].get(id);
 };
 
 test('a component handed over in memory, under a name no file has, compiles', async () => {

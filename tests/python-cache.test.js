@@ -169,7 +169,7 @@ test('a Python component whose body is asked first after a save is served the bo
         server.watcher.emit('change', file);
     };
     // The component compiled, as its transform does, and the body it imports.
-    const compiled = async () => (await preprocess(readFileSync(file, 'utf8'), [pre], { filename: file })).code.match(/from "(virtual:[^"]*\?body=\d+)"/)[1];
+    const compiled = async () => (await preprocess(readFileSync(file, 'utf8'), [pre], { filename: file })).code.match(/from "(virtual:[^"]*\?body=\d+[^"]*)"/)[1];
     const body = async (id) => (await client.transformRequest(`\0${id}`)).code;
     const kept = (id) => client.moduleGraph.getModuleById(`\0${id}`)?.transformResult != null;
 

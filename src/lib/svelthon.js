@@ -50,10 +50,11 @@ import {
 // is then evaluated twice, and a module-level Map would leave the plugin
 // looking in an empty one.
 //
-// The key holds the project as well as the id: the directory the process was
-// in when each half was made, which every name is relative to. Two projects
-// built in one process, each with a `src/Card.svelte`, give the same id, and
-// each plugin serves its own.
+// A `.py`'s key holds the project of the plugin that compiled it as well as
+// its id, which the plugin names relative to it: two projects built in one
+// process, each with a `src/choice.py`, give the same id, and each plugin
+// serves its own. A component's body is filed under its id alone, which tells
+// it apart by itself (`bodyId`).
 const generated = (globalThis[Symbol.for('svelthon.generated')] ??= new Map());
 const generatedKey = (root, id) => `${root}\n${id}`;
 
@@ -70,17 +71,26 @@ const generatedKey = (root, id) => `${root}\n${id}`;
 // the server's runner one body more per save, a module nobody asked for again
 // being one Vite never lets go. Under `body`, as `v` is the version Vite tells
 // a dependency by and serves to be cached for a year.
+//
+// And by the preprocessor that compiled it (`by`, `preprocessorOf`), its
+// directory and its `path`, which a name and its imports are read from: the
+// id is all the plugin is handed, the import the preprocessor wrote, and it
+// knows no preprocessor. Looked for under a project of its own, a build whose
+// two halves were made in two directories found no body, and one launched from
+// another found the body of an earlier build's component of that name.
 const slots = (globalThis[Symbol.for('svelthon.slots')] ??= new Map());
 
-const bodyId = (root, name, content, about) => {
+const bodyId = (root, by, name, content, about) => {
     const hash = createHash('sha256').update(content).update(JSON.stringify(about ?? null)).digest('hex');
     const own = generatedKey(root, virtualId(name));
     const taken = slots.get(own) ?? slots.set(own, new Map()).get(own);
 
     if (!taken.has(hash)) taken.set(hash, taken.size);
 
-    return `${virtualId(name)}?body=${taken.get(hash)}`;
+    return `${virtualId(name)}?body=${taken.get(hash)}&by=${by}`;
 };
+
+const preprocessorOf = (root, searchPath) => createHash('sha256').update(JSON.stringify([root, searchPath])).digest('hex').slice(0, 12);
 
 // Which file claimed each generated name, on the same global registry and for
 // the same reason: the preprocessor and the plugin are not always the same
@@ -977,9 +987,12 @@ export function python(options = {}) {
     // `svelthon({ path })` is how to say so explicitly when there are two.
     globalThis[Symbol.for('svelthon.path')] = searchPath;
 
+    const by = preprocessorOf(root, searchPath);
+
     return {
         name: 'svelthon',
         markup({ content, filename }) {
+
             // The template language follows the script language, with no third
             // mode: a component without `lang="python"` is a JavaScript
             // component and stays one, exactly as a .js file is untouched by
@@ -1151,7 +1164,7 @@ export function python(options = {}) {
             if (record !== undefined) COMPILED_FROM.delete(filename);
 
             const name = nameFor(filename, root);
-            const body = bodyId(root, name, content, about);
+            const body = bodyId(root, by, name, content, about);
             const missing = [];
             const { script, module, map, imports } = refusedFor(filename, missing, () =>
                 compile(content, name, shownPath(filename, root), {
@@ -1184,7 +1197,7 @@ export function python(options = {}) {
             // hands out again (`forgotten`, `load`).
             const own = generatedKey(root, virtualId(name));
 
-            generated.set(generatedKey(root, body), { ...withPrelude(module, map, prelude), own, numbering: slots.get(own) });
+            generated.set(body, { ...withPrelude(module, map, prelude), own, numbering: slots.get(own), component: filename });
 
             // The content is JavaScript now, so the tag must stop claiming
             // otherwise. Leaving `lang="python"` in place is invisible to the
@@ -2169,10 +2182,20 @@ export function svelthon(options = {}) {
     // The project this plugin serves, read as it is made, the way Vite reads its
     // configuration in the project's directory: what the process is in when it
     // later asks for a module may be another project. Its path is resolved
-    // against it now, as the preprocessor resolves its own.
-    const root = process.cwd();
-    const searchPath = searchPathOf(options, root);
+    // against it now, as the preprocessor resolves its own, as the README says
+    // a relative entry is read. Then Vite's root once Vite has settled it
+    // (`configResolved`), the project its `.py` files are named and claimed in:
+    // two applications built in one process from one directory were one
+    // project, and the second was refused a module name the first had taken.
+    const made = process.cwd();
+    let root = made;
+    const searchPath = searchPathOf(options, made);
     const key = (id) => generatedKey(root, id);
+
+    // What was filed for an id: a component's body under the id alone, which
+    // names the preprocessor that wrote it (`bodyId`), and a `.py`'s under
+    // this plugin's project.
+    const filed = (id) => generated.get(/\?body=/.test(id) ? id : key(id));
 
     // Whether a module is Python's: a `.py` file, or the body of one, served
     // under an id of its own that names the file it was compiled from.
@@ -2291,10 +2314,11 @@ export function svelthon(options = {}) {
         };
 
         // `mangle` and not `nameFor`: this sees every changed file in the
-        // project and is only asking whether one of them is ours.
-        const name = mangle(file, root);
-        const own = key(virtualId(name));
-        const bodies = [...generated.keys()].filter((one) => one === own || one.startsWith(`${own}?`));
+        // project and is only asking whether one of them is ours, a `.py`
+        // filed under this plugin's project, or a component whose bodies name
+        // it (`filed`).
+        const own = file.endsWith('.py') ? virtualId(mangle(file, root)) : undefined;
+        const bodies = [...generated].filter(([one, entry]) => (own !== undefined && one === key(own)) || entry.component === file);
 
         if (bodies.length === 0) return;
 
@@ -2314,8 +2338,10 @@ export function svelthon(options = {}) {
         // answer, under the change's one `timestamp`.
         if (unchangedAt(file, timestamp)) return;
 
-        for (const one of bodies) forget('\0' + one.slice(key('').length));
-        slots.delete(own);
+        for (const [one, entry] of bodies) {
+            forget('\0' + (entry.component === file ? one : own));
+            if (entry.own !== undefined) slots.delete(entry.own);
+        }
 
         // A store's .py is watched, not imported, so its own module has to
         // be invalidated too, otherwise its load() never reruns and
@@ -2488,6 +2514,10 @@ export function svelthon(options = {}) {
         configResolved(config) {
             routes = config.root;
             building = config.command === 'build';
+
+            // The project of this plugin's `.py` files (`filed`).
+            root = config.root;
+
             preserveSymlinks = config.resolve?.preserveSymlinks === true;
 
             // Svelthon and the packages it brings served (`served`), added to
@@ -2589,7 +2619,7 @@ export function svelthon(options = {}) {
             if (id.startsWith(TRANSPORT_WRAPPER)) return transportWrapper(id.slice(TRANSPORT_WRAPPER.length), false);
 
             if (id.startsWith('\0')) {
-                let entry = generated.get(key(id.slice(1)));
+                let entry = filed(id.slice(1));
 
                 // A `.py`'s body is the file as it is now, whichever is asked
                 // first: a page whose update was under way when a second save
