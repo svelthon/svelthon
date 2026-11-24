@@ -1,6 +1,6 @@
 # What a server hands a page, through SvelteKit's transport (`transport.js`).
 __all__ = [
-    "values", "shared_complex", "load", "layout", "merge_layout", "merge_section", "merge_page", "walked", "pointed", "streamed", "streamed_point", "actions", "one", "two", "callables", "lossy", "unpicklable",
+    "values", "shared_complex", "load", "layout", "merge_layout", "merge_section", "merge_page", "walked", "pointed", "streamed", "streamed_point", "actions", "one", "two", "callables", "callables_load", "lossy", "unpicklable",
     "remote_lossy", "remote_batch", "remote_live", "remote_hook", "bumped", "kept", "stored", "STORE", "hooked", "Point",
     "Money", "describe", "data_of",
 ]
@@ -330,6 +330,10 @@ class Gauge:
 def callables():
     gauge = Gauge(2)
     return {"function": describe, "klass": Gauge, "method": gauge.read, "called": gauge, "builtin": len}
+
+
+def callables_load(event):
+    return callables()
 
 
 def data_of(page):

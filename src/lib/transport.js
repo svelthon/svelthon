@@ -58,6 +58,11 @@ const encode = (thing) => {
 const PENDING = SHARED.pending;
 const LET_GO = (SHARED.letGo ??= new FinalizationRegistry((entry) => PENDING.delete(entry)));
 
+// What a copy can stand for: an object, and a function, the stand-in of a
+// callable only the engine runs (`pythonOnly`), which a component of Python
+// loaded later was handed as a JavaScript function that failed when called.
+const adoptable = (copy) => copy !== null && (typeof copy === 'object' || typeof copy === 'function');
+
 const adopt = (object, python) => {
     let value;
     const once = () => (value ??= { made: python() }).made;
@@ -155,7 +160,7 @@ const decode = (made, trusted = false) => {
 
     const copy = copied(made, new Map());
 
-    if (copy !== null && typeof copy === 'object') adopt(copy, () => codec().decodeValue(made, false, trusted));
+    if (adoptable(copy)) adopt(copy, () => codec().decodeValue(made, false, trusted));
 
     return copy;
 };
@@ -170,7 +175,7 @@ function copiedGroup(made, trusted) {
     const python = () => (rebuiltValues ??= [...codec().decodeValue(made[2], false, trusted)]);
 
     copies.forEach((one, at) => {
-        if (one !== null && typeof one === 'object') adopt(one, () => python()[at]);
+        if (adoptable(one)) adopt(one, () => python()[at]);
     });
 
     return rebuilt(made[1], copies);
@@ -430,7 +435,7 @@ function copiedTop(dict, held) {
     for (let at = 2; at < dict.length; at += 2) values.push(copied(dict[at], memo));
 
     values.forEach((one, at) => {
-        if (one !== null && typeof one === 'object') adopt(one, () => held(at));
+        if (adoptable(one)) adopt(one, () => held(at));
     });
 
     return { value: (at) => values[at] };

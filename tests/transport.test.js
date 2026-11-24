@@ -23,6 +23,7 @@ import {
     one,
     two,
     callables,
+    callables_load,
     lossy,
     unpicklable,
     remote_lossy,
@@ -943,6 +944,36 @@ test('a function, a class, a bound method or a callable instance is a function o
     expect(keys.map((key) => copies[key].name)).toEqual(['describe', 'Gauge', 'Gauge.read', 'Gauge.__call__', 'len']);
     expect(['function', 'method', 'called', 'builtin'].map((key) => view[key].name)).toEqual(['describe', 'Gauge.read', 'Gauge.__call__', 'len']);
     expect(() => copies.method()).toThrow(/`Gauge.read` is Python's, and this page runs no Python/);
+});
+
+// And each of a `load()`'s own, which a page with no engine handed a component
+// of Python loaded later: the callable it stands for, as an object is the
+// value. Left a JavaScript function, each failed when called.
+test('a callable a load() hands a page with no engine is, to Python, the callable it stands for', async () => {
+    const made = encode(await routeLoad(callables_load, 'callables — transport')({}));
+    const codec = globalThis[CODEC];
+    let copies;
+
+    delete globalThis[CODEC];
+
+    try {
+        const top = decode(made);
+
+        copies = { function: top.function, klass: top.klass, method: top.method, called: top.called, builtin: top.builtin };
+    } finally {
+        globalThis[CODEC] = codec;
+        codecLoaded();
+    }
+
+    const call = (key, ...args) => $B.$call(pyBind(copies[key]), ...args);
+
+    expect([
+        String(call('function', 1)),
+        $B.$call($B.$getattr(call('klass', 5), 'read')),
+        call('method'),
+        call('called'),
+        call('builtin', $B.$list([1, 2]))
+    ]).toEqual(['int:1', 5, 2, 3, 2]);
 });
 
 test('JavaScript’s own values are devalue’s, and so is a promise, which SvelteKit streams', () => {
