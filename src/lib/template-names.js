@@ -15,6 +15,7 @@ export const CALLS = {
     spreadChoice: '__brycomp_spreadChoice',
     spreadCustom: '__brycomp_spreadCustom',
     spreadBefore: '__brycomp_spreadBefore',
+    spreadMath: '__brycomp_spreadMath',
     spread: '__brycomp_spread',
     spreadPython: '__brycomp_spreadPython',
     spreadEntries: '__brycomp_spreadEntries',

@@ -1652,7 +1652,10 @@ export const __brycomp_pybridge = {
     // A text that raises raises as it is read (`attr`), but under a key an
     // attribute written after the spread may override, one of `later`, the
     // names written after it, or any key where a spread follows (`true`).
-    spreadElement(value, event = (one) => pyEvent(one), grouped = false, custom = false, later = true) {
+    //
+    // In MathML (`math`), whose attributes are text, a name of the boolean
+    // table is one: a fence's `open="["` was written `"true"`.
+    spreadElement(value, event = (one) => pyEvent(one), grouped = false, custom = false, later = true, math = false) {
         if (value === null || value === undefined || value === NONE) return spreadOf(value);
 
         const read = spreadOf(value, (one) => one);
@@ -1666,13 +1669,14 @@ export const __brycomp_pybridge = {
         // box stayed `indeterminate`.
         for (const key of Object.keys(out)) {
             const wrapper = attributeWrapper(key);
+            const truth = wrapper === CALLS.truthy || wrapper === CALLS.hidden;
             const present = read[key] !== NONE || unreflected(key);
             if (key[0] + key[1] === 'on') out[key] = event(read[key]);
             else if (wrapper === CALLS.class) out[key] = __brycomp_pybridge.klass(read[key]);
-            else if (wrapper === CALLS.truthy && !custom && present) out[key] = __brycomp_pybridge.truthy(read[key]);
-            else if (wrapper === CALLS.hidden && !custom && present) out[key] = __brycomp_pybridge.hidden(read[key]);
+            else if (wrapper === CALLS.truthy && !custom && !math && present) out[key] = __brycomp_pybridge.truthy(read[key]);
+            else if (wrapper === CALLS.hidden && !custom && !math && present) out[key] = __brycomp_pybridge.hidden(read[key]);
             else if (key === 'value') out[key] = (grouped ? COMPARED.choice : COMPARED.scalar)(__brycomp_pybridge.bound(read[key]));
-            else if (!custom && textAttribute(key)) {
+            else if (!custom && (textAttribute(key) || (math && truth))) {
                 out[key] = (later === true || later.includes(key.toLowerCase()) ? __brycomp_pybridge.heldAttr : __brycomp_pybridge.attr)(read[key]);
                 if (out[key] instanceof UnwrittenText) HOLDING.add(out);
             }
@@ -1696,8 +1700,8 @@ export const __brycomp_pybridge = {
 
     // And a spread there, the same question asked of each key it gives, of the
     // entries the spread read (`spreadEntries`).
-    elementSpread(tag, value, event, grouped = false, later = true) {
-        return __brycomp_pybridge.spreadElement(value, event, grouped, customTag(tag), later);
+    elementSpread(tag, value, event, grouped = false, later = true, math = false) {
+        return __brycomp_pybridge.spreadElement(value, event, grouped, customTag(tag), later, math);
     },
 
     // The entries a spread reads, each once, the values as they are: a fresh
