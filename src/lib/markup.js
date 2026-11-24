@@ -3116,6 +3116,9 @@ function scopeChain(seed, indexed, refuseCompilerName) {
             owners[owners.length - 1] = name;
         },
 
+        // Whether an element of this name holds the innermost scope.
+        within: (name) => owners.includes(name),
+
         // Whether a tag of this name closes the element of the innermost scope.
         closes: (name) => closedBy(owners.at(-1), name),
 
@@ -4292,6 +4295,15 @@ function walk(markup, collect, onPython, seed, record, where, indexed) {
         const called = /^(__brycomp_expr_\w+)\(/.exec(read);
         const calls = callsAnything(inner);
 
+        // In a `<svelte:head>`, which Svelte compiles before the declarations
+        // of the markup and read the derived there as itself, `[object
+        // Object]` in a `<title>`: read at each render, as Svelte reads its own.
+        if (chain.within('svelte:head')) {
+            const value = calls ? read : `({ get value() { return ${read}; } }).value`;
+
+            return handed && called !== null ? `__brycomp_pybridge.handed(${value})` : value;
+        }
+
         // Weighed in its derived (`__brycomp_pybridge.reading`), and afresh beside it
         // by a getter made once with what it reads: made at each read, with
         // the functions it hands, a Python child of a JavaScript parent paid
@@ -4368,10 +4380,11 @@ function walk(markup, collect, onPython, seed, record, where, indexed) {
     const keptRead = (inner, read, through) => {
         if (!callsAnything(inner)) return readThrough(inner, read, through, true);
 
-        // The walk that only collects names reads a stand-in.
+        // The walk that only collects names reads a stand-in; and a
+        // `<svelte:head>` reads no derived declared later (`unmemoized`).
         const called = /^(__brycomp_expr_\w+)\(/.exec(read);
 
-        if (called === null) return `({ get value() { return ${through(read)}; } }).value`;
+        if (called === null || chain.within('svelte:head')) return `({ get value() { return ${through(read)}; } }).value`;
 
         chain.memoRow(`{const ${called[1]}_held = $derived(${read})}`, mentioned(inner.trim()));
 

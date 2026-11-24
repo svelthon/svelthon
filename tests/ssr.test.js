@@ -14,6 +14,7 @@ import StoreDemo from '../demo/StoreDemo.svelte';
 import Composition from './fixtures/Composition.svelte';
 import CtxHost from './fixtures/CtxHost.svelte';
 import HeadUnderIf from './fixtures/HeadUnderIf.svelte';
+import HeadExpressions from './fixtures/HeadExpressions.svelte';
 import { store } from '../demo/counter_store.svelte.py';
 
 // Svelte sprinkles hydration markers through the HTML; only the text matters here.
@@ -62,6 +63,16 @@ describe('server rendering', () => {
             '<meta name="description" content="zygote : zyg + ote. une cellule"/><title>zygote · Étymobio</title>',
             '<p>zygote</p>'
         ]);
+    });
+
+    // And at the markup's level, read at each render (`tests/head-expressions.test.js`).
+    test('a head’s title and attributes read an expression at the markup’s level', () => {
+        const { head } = render(HeadExpressions);
+
+        expect(head.replace(/<!--[^>]*-->/g, '')).toBe(
+            '<meta name="description" content="cyto-"/> <meta content="cyto-" name="keywords"/> <meta content="cyto-" name="called"/> ' +
+                '<meta content="cyto-" name="twice"/> <meta content="cyto-" name="element"><title>cyto- · Étymobio</title>'
+        );
     });
 
     test('Python values are computed, not approximated', () => {
