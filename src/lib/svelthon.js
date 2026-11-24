@@ -1595,7 +1595,14 @@ function placeWarning(warning, file) {
 // nothing beside a compile: keyed on its date, a file a copy or a tool wrote
 // again under the date it had served the code it held before, to a second
 // build in the same process as to a save Vite reports.
+//
+// One entry per configuration that compiles the file, its project and its
+// path (`storeConfig`): two servers of one process compiling one route, each
+// with its own path, each keep the modules their own star imports read. Under
+// the file alone, the second replaced the first's, and an edit of a module of
+// the first changed nothing of its route.
 const compiledStores = new Map();
+const storeConfig = (root, path) => JSON.stringify([root, path ?? null]);
 
 // A shared store is a plain .py file. It compiles to module-scope signals,
 // created once for the whole application rather than per component instance,
@@ -1606,21 +1613,21 @@ const compiledStores = new Map();
 // imports resolve to are part of the key: a module deleted or renamed beside it
 // compiles, and checks, this one again.
 //
-// So is the path the file is reached by, from the root of the project asking,
-// which its module name and the import of that module are made of: one file
-// shared by two projects is `../shared/x.py` from one and `../../shared/x.py`
-// from the other, and each project imports the module of its own path.
+// So is the project asking, whose path to the file its module name and the
+// import of that module are made of: one file shared by two projects is
+// `../shared/x.py` from one and `../../shared/x.py` from the other, and each
+// project imports the module of its own path.
 //
 // And the modules its star imports read, by their text: what one publishes is
 // what the other exports to the framework (`starNames`).
 function compilePython(file, path, root) {
     const source = readFileSync(file, 'utf8');
     const shown = relative(root, file);
-    const cached = compiledStores.get(file);
+    const config = storeConfig(root, path);
+    const cached = compiledStores.get(`${config}\n${file}`);
     if (
         cached &&
         cached.source === source &&
-        cached.shown === shown &&
         cached.found === foundAs(cached.result.imports, dirname(file), path) &&
         cached.stars.every(([one, text]) => readOr(one) === text)
     ) {
@@ -1642,7 +1649,7 @@ function compilePython(file, path, root) {
         })
     );
 
-    compiledStores.set(file, { source, shown, result, found: foundAs(result.imports, dirname(file), path), stars });
+    compiledStores.set(`${config}\n${file}`, { file, config, source, result, found: foundAs(result.imports, dirname(file), path), stars });
     return result;
 }
 
@@ -2287,6 +2294,9 @@ export function svelthon(options = {}) {
         return script;
     };
 
+    // The `.py` files as this plugin's configuration compiled them.
+    const ownStores = () => [...compiledStores.values()].filter((one) => one.config === storeConfig(root, searchPath));
+
     // Whether a body is the file's as it is now: its text, and its imports
     // found where they were; a file gone keeps the body it had.
     const compiledFrom = (entry) => {
@@ -2391,10 +2401,10 @@ export function svelthon(options = {}) {
                     }
                 }
 
-                for (const [module, compiled] of compiledStores) {
-                    const { imports } = compiled.result;
+                for (const { file: module, result, found } of ownStores()) {
+                    const { imports } = result;
 
-                    if (imports.includes(name) && existsSync(module) && compiled.found !== foundAs(imports, dirname(module), searchPath)) {
+                    if (imports.includes(name) && existsSync(module) && found !== foundAs(imports, dirname(module), searchPath)) {
                         server.watcher.emit('change', module);
                     }
                 }
@@ -2434,8 +2444,8 @@ export function svelthon(options = {}) {
             // `POST` its starred module's `__all__` had just gained, until the
             // route itself was edited.
             const restarred = (file) => {
-                for (const [module, compiled] of compiledStores) {
-                    if (!handing.has(module) && existsSync(module) && compiled.stars.some(([one, text]) => one === file && readOr(one) !== text)) {
+                for (const { file: module, stars } of ownStores()) {
+                    if (!handing.has(module) && existsSync(module) && stars.some(([one, text]) => one === file && readOr(one) !== text)) {
                         server.watcher.emit('change', module);
                     }
                 }

@@ -1213,6 +1213,39 @@ describe('hot update invalidates the generated module too', () => {
                 expect(changed).toContainEqual(['change', at('api/+server.py')]);
             }));
 
+        // One route two servers of the process compile, each with its path and
+        // the module its star import reads there: the module of the first
+        // edited changes the route on the first, the second having compiled it
+        // since.
+        test('and a route two servers compile, each with its own path, is changed by the module of either', () =>
+            inRoom(async ({ at }) => {
+                const handlers = {};
+                const changed = [];
+                const server = {
+                    watcher: {
+                        on: (event, handler) => (handlers[event] = handler),
+                        emit: (event, file) => changed.push([event, file])
+                    }
+                };
+                const handlersOf = (methods) => `def GET(event):\n    return None\n\n\ndef POST(event):\n    return None\n\n__all__ = ${JSON.stringify(methods)}\n`;
+                const route = at('api/+server.py');
+
+                for (const name of ['api', 'alpha', 'beta']) mkdirSync(at(name));
+                writeFileSync(at('alpha/handlers.py'), handlersOf(['GET']));
+                writeFileSync(at('beta/handlers.py'), handlersOf(['GET']));
+                writeFileSync(route, 'from handlers import *\n');
+
+                const [alpha, beta] = [svelthon({ path: [at('alpha')] }), svelthon({ path: [at('beta')] })];
+
+                for (const plugin of [alpha, beta]) plugin.load.call({ addWatchFile() {} }, `${route}?python`);
+                alpha.configureServer(server);
+
+                writeFileSync(at('alpha/handlers.py'), handlersOf(['GET', 'POST']));
+                handlers.change(at('alpha/handlers.py'));
+
+                expect(changed).toEqual([['change', route]]);
+            }));
+
         // Two modules each star importing the other, saved together, with a
         // watcher that hands each change back at once as Vite's does: each
         // changed the other while both were stale, until the stack overflowed.
