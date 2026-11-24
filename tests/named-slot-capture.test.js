@@ -46,6 +46,17 @@ test('a tag read once goes to the named slot it is given, as it is written', () 
         'tools',
         'shadow'
     ]);
+
+    // A name the default slot declares is not the named slot's, which reads
+    // the one around the component: declared beside it, Svelte read it from
+    // the other slot's function, `__brycomp_expr_1_memo is not defined`.
+    const tags = (k) => ['header', 'main'].map((one) => target.querySelector(`[data-k="${k}"] ${one} > *`).localName);
+
+    expect([slots(target)('rune'), tags('rune'), slots(target)('runeText')]).toEqual([
+        ['button', 'em'],
+        ['button', 'em'],
+        ['button', 'em']
+    ]);
 });
 
 // And `<svelte:self>`'s, which takes no `<svelte:fragment>`.

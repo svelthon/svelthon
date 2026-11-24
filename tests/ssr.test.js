@@ -77,7 +77,9 @@ describe('server rendering', () => {
             ['<button>widget</button>', 'default fallback'],
             ['<button>widget</button>', 'default fallback'],
             ['<button data-received="tools">widget</button>', 'default fallback'],
-            ['<button data-received="tools &quot;compact&quot;">widget</button>', 'default fallback']
+            ['<button data-received="tools &quot;compact&quot;">widget</button>', 'default fallback'],
+            ['<button slot="tools">button</button>', '<em>em</em>'],
+            ['<b slot="tools">button</b>', '<span>em</span>']
         ]);
         expect(html).toContain('<tool-shell><button slot="tools">shadow</button></tool-shell>');
     });

@@ -36,3 +36,15 @@ Labeled = Label
 <div data-k="shadow"><tool-shell>
     <svelte:element this={tag} disabled={disabled} slot="tools">shadow</svelte:element>
 </tool-shell></div>
+<!-- A name the default slot declares, which a named slot does not see: it
+     reads the one around the component. -->
+<div data-k="rune"><Frame>
+    {tag => "em"}
+    <svelte:element this={tag} slot="tools">{tag}</svelte:element>
+    <svelte:element this={tag}>{tag}</svelte:element>
+</Frame></div>
+<div data-k="runeText"><Frame>
+    {tag => "em"}
+    <b slot="tools">{tag}</b>
+    <span>{tag}</span>
+</Frame></div>

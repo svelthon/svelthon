@@ -2819,6 +2819,14 @@ function scopeChain(seed, indexed, refuseCompilerName) {
     // a tag HTML closes it for (`CLOSED_BY`), a `<p>` at the `<div>` after it.
     const owners = [null];
 
+    // The scopes of components' default slots hidden from what a named slot
+    // of theirs renders, a function of its own: `{tag => "em"}` written in the
+    // default slot is no name of `<button slot="tools">`, which reads the `tag`
+    // around the component, as Svelte reads it. Each shown again where the
+    // child that hid it closes (`unhides`, by the child's scope).
+    const hidden = new Set();
+    const unhides = new Map();
+
     // The `{#each}` blocks by scope: the index each iteration has, or `null`
     // while the first walk has not asked for one, and the names its iterable
     // reads.
@@ -2855,7 +2863,9 @@ function scopeChain(seed, indexed, refuseCompilerName) {
     const pop = () => {
         if (scopes.length > 1) {
             scopes.pop();
-            ids.pop();
+            const left = ids.pop();
+            hidden.delete(unhides.get(left));
+            unhides.delete(left);
             owners.pop();
             keyed.pop();
         }
@@ -2948,6 +2958,8 @@ function scopeChain(seed, indexed, refuseCompilerName) {
         const key = pythonName(name);
 
         for (let at = scopes.length - 1; at >= 0; at--) {
+            if (hidden.has(ids[at])) continue;
+
             const declared = (keyed[at] ??= keysOf(scopes[at])).get(key);
 
             if (declared !== undefined) return { at, declared };
@@ -2963,6 +2975,8 @@ function scopeChain(seed, indexed, refuseCompilerName) {
         const visible = new Map();
 
         for (let at = scopes.length - 1; at >= 0; at--) {
+            if (hidden.has(ids[at])) continue;
+
             for (const one of scopes[at]) {
                 if (!visible.has(pythonName(one))) visible.set(pythonName(one), one);
             }
@@ -3121,14 +3135,17 @@ function scopeChain(seed, indexed, refuseCompilerName) {
 
         // Whether a Svelte component holds it, whose slots Svelte fills, and
         // not an element, whose slot the browser fills from the child's own
-        // attribute, a custom element's shadow root; and one that takes a
-        // `<svelte:fragment>`, which `<svelte:self>` does not.
+        // attribute, a custom element's shadow root.
         slotted: () => COMPONENT.test(owners.at(-1) ?? ''),
-        componentSlot: () => COMPONENT.test(owners.at(-1) ?? '') && owners.at(-1) !== 'svelte:self',
 
-        // Whether the innermost scope declares one of these names, a `let:`
-        // of the component that holds it.
-        declaredHere: (names) => names.some((name) => found(name)?.at === scopes.length - 1),
+        // The component's default slot hidden while a child of a named one
+        // renders (`hidden`), from its tag until the child closes.
+        hideDefault: () => {
+            hidden.add(ids.at(-1));
+            return ids.at(-1);
+        },
+        unhidesAt: (id) => unhides.set(ids.at(-1), id),
+        unhide: (id) => hidden.delete(id),
 
         // Whether a tag of this name closes the element of the innermost scope.
         closes: (name) => closedBy(owners.at(-1), name),
@@ -3919,35 +3936,15 @@ function walk(markup, collect, onPython, seed, record, where, indexed) {
     const capture = (name, read, one, expr) => {
         const bound = `{@const ${name} = ${read}}`;
 
-        // A child a component's named slot takes, `slot="tools"`: a slot is a
-        // function of the scope around the component, where what the tag
-        // reads is declared, the tag and its `slot` left as they are written.
+        // A child a component's named slot takes, `slot="tools"`, a function of
+        // the scope around the component (`hidden`): what the tag reads is
+        // declared there, the tag and its `slot` left as they are written.
         // Beside the tag, the declaration went to the default slot's function
         // and the tag to the named one's, which read a name never declared
-        // there. One that reads a name the component itself declares, a
-        // `let:`, has it there alone: it goes with the tag in a
-        // `<svelte:fragment>` of that slot, where Svelte takes one, an
-        // element's `slot` moved to it, its quotes kept.
-        const slot = chain.slotted() ? tagValue(markup, one.start, 'slot') : null;
-
-        if (slot !== null && !slot.braced) {
-            const names = mentioned(expr);
-
-            if (!chain.declaredHere(names)) {
-                chain.memoRow(`{const ${name} = $derived(${read})}`, names);
-                return { opening: '', ending: '' };
-            }
-
-            if (chain.componentSlot()) {
-                if (!isComponent(one)) {
-                    one.slotFrom = slot.quote === '' ? slot.start : slot.start - 1;
-                    one.slotTo = slot.quote === '' ? slot.end - 1 : slot.end;
-                }
-
-                const quote = slot.quote || '"';
-
-                return { opening: `<svelte:fragment slot=${quote}${markup.slice(slot.start, slot.end)}${quote}>${bound}`, ending: '</svelte:fragment>' };
-            }
+        // there.
+        if (one.named !== undefined) {
+            chain.memoRow(`{const ${name} = $derived(${read})}`, mentioned(expr));
+            return { opening: '', ending: '' };
         }
 
         if (chain.takesConst()) return { opening: bound, ending: '' };
@@ -4630,16 +4627,6 @@ function walk(markup, collect, onPython, seed, record, where, indexed) {
                 continue;
             }
 
-            // And its `slot`, which the `<svelte:fragment>` around it took
-            // (`capture`).
-            if (tag?.slotFrom === index) {
-                const named = tagText().match(ATTRIBUTE_NAME);
-
-                if (named) cut(named[0].length);
-                index = tag.slotTo + 1;
-                continue;
-            }
-
             if (quote) {
                 // `class="badge {statut.lower()}"`, an interpolation inside a
                 // quoted attribute value. Svelte concatenates it into a string,
@@ -4991,7 +4978,8 @@ function walk(markup, collect, onPython, seed, record, where, indexed) {
                     push([]);
                     chain.own(tag.name);
                     if (tag.ending !== undefined) captures.set(chain.id(), tag);
-                }
+                    if (tag.named !== undefined) chain.unhidesAt(tag.named);
+                } else if (tag?.named !== undefined) chain.unhide(tag.named);
 
                 if (tag?.ending !== undefined && (tag.closing || selfClosing)) ending = tag.ending;
                 ended = true;
@@ -5109,6 +5097,10 @@ function walk(markup, collect, onPython, seed, record, where, indexed) {
                     continue;
                 }
             } else if (tag) {
+                const slot = chain.slotted() ? tagValue(markup, tag.start, 'slot') : null;
+
+                if (slot !== null && !slot.braced && markup.slice(slot.start, slot.end) !== 'default') tag.named = chain.hideDefault();
+
                 const source = heldSource(tag);
 
                 if (source !== null && !source.wrap) tag.held = source.read;
