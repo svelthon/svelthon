@@ -682,6 +682,29 @@ test('a coroutine’s result that comes with no engine is JavaScript’s copy, w
     expect(String(describe(pyBind(copy)))).toBe('Point:Point(7)');
 });
 
+// The same with the engine there, the module of its class not run yet when it
+// comes, a page whose other component loaded the engine: refused there, the
+// promise a JavaScript page awaited was rejected.
+test('a coroutine’s result that comes before its class is JavaScript’s copy, which Python reads rebuilt', async () => {
+    const made = encode(await routeLoad(streamed_point, 'streamed point, class later — transport')({}));
+    const [, key, [tag, promise]] = made[2];
+    const arrived = structuredClone(await promise);
+    const module = String($B.$getattr(Point, '__module__'));
+    const home = $B.imported[module];
+    let copy;
+
+    delete $B.imported[module];
+
+    try {
+        copy = await decode(['p', made[1], ['d', key, [tag, Promise.resolve(arrived)]], made[3]]).later;
+    } finally {
+        $B.imported[module] = home;
+    }
+
+    expect(copy).toEqual({ x: 7 });
+    expect(String(describe(pyBind(copy)))).toBe('Point:Point(7)');
+});
+
 test('a value no engine can rebuild yet is JavaScript’s copy, which Python reads rebuilt', () => {
     const made = devalue.stringify({ value: viewOrSelf($B.$getitem(pyBind(values()), 'point')) }, { svelthon: encode });
     const codec = globalThis[CODEC];

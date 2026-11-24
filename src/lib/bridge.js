@@ -8,7 +8,7 @@ import { createSubscriber } from 'svelte/reactivity';
 import BROWSER from 'esm-env/browser';
 import { attributeWrapper, textAttribute } from './attributes.js';
 import { CALLS } from './template-names.js';
-import { markTop, origins, codecLoaded, rebuilt, transporters, liveLoad } from './transport.js';
+import { markTop, origins, codecLoaded, rebuilt, transporters, liveLoad, transport } from './transport.js';
 
 // Held here as constants of this module: a binding imported is read through the
 // module's cell at each use, which the hot paths of a crossing paid.
@@ -3354,7 +3354,10 @@ const unpickledFor = (value, lenient = false, trusted = false) => {
                 restricted: !BROWSER && !trusted,
                 missing: (module) => {
                     missing = module;
-                }
+                },
+                // And a coroutine's result that comes naming one: decoded as a
+                // value handed at once is, a copy Python reads rebuilt.
+                unloaded: lenient ? (structure) => transport.svelthon.decode(structure, trusted) : undefined
             })
         );
     } catch (error) {
