@@ -1480,8 +1480,8 @@ instance of your class an instance of it, rebuilt by its `__reduce__`, its
 layout's data and its page's merge as `{**layout, **page}`. With one of them
 written in JavaScript, nothing says what it wrote, and two things are not so: a
 value it writes over a Python one that JavaScript reads alike, `1` over a
-layout's `1.0`, stays the Python one, and a JavaScript layout's names come after
-its Python page's. A remote function's
+layout's `1.0`, stays the Python one, and a key of integer form it writes, `"2"`,
+comes first, where JavaScript puts it. A remote function's
 answer is what the function returned: `answer["text"]` of a dict.
 
 On the server too, the page reads that value rebuilt, from the very structure
@@ -1900,7 +1900,7 @@ library at all.
 
 ## Status
 
-Validated by `npm test`, 2 229 tests as written (vitest reports more, one per
+Validated by `npm test`, 2 231 tests as written (vitest reports more, one per
 row of a `test.for`), none expected to fail:
 
 - end-to-end reactivity, and which write paths propagate;

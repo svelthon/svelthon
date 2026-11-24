@@ -1,6 +1,6 @@
 # What a server hands a page, through SvelteKit's transport (`transport.js`).
 __all__ = [
-    "values", "shared_complex", "load", "layout", "merge_layout", "merge_section", "merge_page", "walked", "pointed", "streamed", "streamed_point", "actions", "one", "two", "callables", "callables_load", "lossy", "unpicklable",
+    "values", "shared_complex", "load", "layout", "merge_layout", "merge_section", "merge_page", "wide_page", "walked", "pointed", "streamed", "streamed_point", "actions", "one", "two", "callables", "callables_load", "lossy", "unpicklable",
     "remote_lossy", "remote_batch", "remote_live", "remote_hook", "bumped", "kept", "stored", "STORE", "hooked", "Point",
     "Money", "describe", "data_of",
 ]
@@ -163,6 +163,10 @@ def merge_section(event):
 
 def merge_page(event):
     return dict(MERGED[event.kind][-1])
+
+
+def wide_page(event):
+    return {"head": 0, **{at: at for at in range(event.size)}, "tail": 1}
 
 
 def numbers():

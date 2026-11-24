@@ -3157,9 +3157,14 @@ const topOf = (dict, pojo, structure) => {
 // merged object says what a node in JavaScript wrote, so two things are not
 // as Python merges them: a value it writes over a Python node's that reads in
 // JavaScript as the Python one did, `1` over a layout's `1.0`, is the Python
-// one; and the names of a layout in JavaScript come after its Python page's.
-// One dict per merged object, which `page.data` read from Python is too.
+// one; and a key of integer form it writes, `"2"`, comes first, where
+// JavaScript puts it, a node in JavaScript after a Python one too. One dict
+// per merged object, which `page.data` read from Python is too.
 const ROUTE_DATA = new WeakMap();
+
+// A name JavaScript puts before the others in an object, whatever its order of
+// writing: an array index.
+const indexLike = (name) => /^(?:0|[1-9]\d*)$/.test(name) && Number(name) < 2 ** 32 - 1;
 
 export const routeData = (data) => {
     if (data === null || typeof data !== 'object' || VIEWED.has(data)) return pyBind(data);
@@ -3184,7 +3189,7 @@ export const routeData = (data) => {
     // holds the value of, a write of that name was left out. One leaving out
     // the very value an earlier node gives leaves the merge as keeping it
     // would, and is read as kept.
-    const entries = origins(data).flatMap((origin) => origin.entries());
+    const entries = origins(data).flatMap((origin, node) => origin.entries().map((entry) => [...entry, node]));
     const shown = new Map();
 
     entries.forEach(([name, , , js], at) => {
@@ -3192,21 +3197,68 @@ export const routeData = (data) => {
     });
 
     const named = new Map();
-    const writes = [];
+    const kept = [];
 
-    for (const [at, [name, key, value, js]] of entries.entries()) {
+    for (const [at, [name, key, value, js, node]] of entries.entries()) {
         if (!Object.hasOwn(data, name) || at > (shown.get(name) ?? Infinity)) continue;
 
-        writes.push([key, value]);
+        kept.push({ name, key, value, node });
         named.set(name, js);
     }
 
-    // And what a node in JavaScript wrote, a string key, after them.
-    for (const name of Object.keys(data)) {
-        if (!(named.has(name) && Object.is(data[name], named.get(name)))) writes.push([name, pyBind(data[name])]);
-    }
+    // Where each key goes: the place of its name in the merged object, which
+    // SvelteKit's merge gave the first node writing it, of JavaScript's too.
+    // A Python key of integer form, which JavaScript puts first, where its
+    // node wrote it, before the next name it wrote first, else after the
+    // names written before it; one a node in JavaScript wrote, first. Placed
+    // after its Python page's, a layout in JavaScript gave its names last.
+    const place = new Map(
+        Object.keys(data)
+            .filter((name) => !indexLike(name))
+            .map((name, at) => [name, at])
+    );
+    //
+    // In one pass: `before` only grows, so the next name a node wrote first is
+    // never behind the last one found, one cursor per node over its names. A
+    // search from each key again cost a route of thousands of keys of integer
+    // form seconds at each read.
+    const names = new Map();
 
-    const dict = pyDict(writes);
+    kept.forEach(({ name, node }, at) => {
+        if (!indexLike(name)) (names.get(node) ?? names.set(node, []).get(node)).push(at);
+    });
+
+    const cursors = new Map();
+    let before = -1;
+    const placed = kept.map(({ name, key, value, node }, at) => {
+        if (!indexLike(name)) {
+            before = Math.max(before, place.get(name));
+            return [place.get(name), key, value];
+        }
+
+        const ahead = names.get(node) ?? [];
+        let cursor = cursors.get(node) ?? 0;
+
+        while (cursor < ahead.length && (ahead[cursor] < at || place.get(kept[ahead[cursor]].name) <= before)) cursor += 1;
+        cursors.set(node, cursor);
+
+        const next = kept[ahead[cursor]];
+
+        return [next === undefined ? before + 0.5 : place.get(next.name) - 0.5, key, value];
+    });
+    // And what a node in JavaScript wrote, a string key.
+    const javascript = Object.keys(data)
+        .filter((name) => !(named.has(name) && Object.is(data[name], named.get(name))))
+        .map((name) => [name, pyBind(data[name])]);
+    const written = javascript.filter(([name]) => !named.has(name)).map(([name, value]) => [indexLike(name) ? -1 : place.get(name), name, value]);
+
+    // Each key written at its place first, then every write in its order, the
+    // last value of a key its own: `True` and `1` one key, placed apart.
+    const dict = pyDict([
+        ...[...placed, ...written].sort(([one], [other]) => one - other).map(([, key, value]) => [key, value]),
+        ...kept.map(({ key, value }) => [key, value]),
+        ...javascript
+    ]);
 
     ROUTE_DATA.set(data, dict);
     ADOPTED.add(data);

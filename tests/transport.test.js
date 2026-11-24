@@ -15,6 +15,7 @@ import {
     merge_layout,
     merge_section,
     merge_page,
+    wide_page,
     walked,
     pointed,
     streamed,
@@ -150,6 +151,30 @@ test('a JavaScript node writing the name of a Python key adds its own', async ()
     const served = await routeServerLoad(merge_layout, 'layout — merge')({ kind: 'int-str' });
 
     expect(String(describe(routeData({ ...served, 1: 'from-js' })))).toBe("dict:{1: 'layout-int', 'shared': 'layout', 'layout_field': 'layout only', '1': 'from-js'}");
+});
+
+// And a layout in JavaScript before its Python page: its names first, as
+// `{**layout, **page}` has them, its key of integer form among them, and the
+// page's `1` where the page wrote it, after the names before it. They came
+// after the page's. As the server renders it, crossed, and run in the browser.
+test('a layout in JavaScript before its Python page gives its names first', async () => {
+    const event = { kind: 'str-int' };
+    const layout = { 2: 'js-int', masthead: 'js', shared: 'layout' };
+    const [served, universal] = [await routeServerLoad(merge_page, 'page — merge')(event), await routeLoad(merge_page, 'page — merge')(event)];
+    const merged = [{ ...layout, ...served }, { ...layout, ...viaScript({ type: 'data', data: served }).data }, { ...layout, ...universal }];
+    const expected = "dict:{'2': 'js-int', 'masthead': 'js', 'shared': 'page', 1: 'page-int', 'page_field': 'page only'}";
+
+    expect(merged.map((data) => String(describe(routeData(data))))).toEqual([expected, expected, expected]);
+});
+
+// And a page of twenty thousand keys of integer form between two names, read
+// in one pass: each key searching its node's next name again took seconds.
+test('a route of thousands of keys of integer form is read in one pass', async () => {
+    const data = { masthead: 'js', ...(await routeServerLoad(wide_page, 'page — wide')({ size: 20000 })) };
+    const started = performance.now();
+    const keys = [...$B.make_js_iterator(routeData(data))];
+
+    expect([performance.now() - started < 1000, keys.length, keys.slice(0, 3), keys.at(-1)]).toEqual([true, 20003, ['masthead', 'head', 0], 'tail']);
 });
 
 // And a `load()` of JavaScript's that leaves a Python key out of what it

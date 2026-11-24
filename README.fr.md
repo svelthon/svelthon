@@ -1543,7 +1543,7 @@ d'un layout et celles de sa page se fusionnent comme `{**layout, **page}`. Si
 l'un des deux est écrit en JavaScript, rien ne dit ce qu'il a écrit, et deux
 choses diffèrent : une valeur qu'il met à la place d'une valeur Python que
 JavaScript lit pareil, `1` sur le `1.0` d'un layout, reste la valeur Python, et
-les noms d'un layout en JavaScript viennent après ceux de sa page Python. La
+une clé de forme entière qu'il écrit, `"2"`, vient en tête, où JavaScript la met. La
 réponse d'une fonction distante est ce que la fonction a rendu :
 `answer["text"]` d'un dict.
 
@@ -1944,7 +1944,7 @@ parsing, que seul le compilateur charge ; le README de Bryntime en donne le poid
 
 ## État
 
-Validé par `npm test`, 2 229 tests écrits (vitest en compte plus, un par
+Validé par `npm test`, 2 231 tests écrits (vitest en compte plus, un par
 rangée d'un `test.for`), aucun échec attendu :
 
 - réactivité de bout en bout, et quels chemins d'écriture propagent ;
