@@ -2060,6 +2060,8 @@ so only the ones actually named need travel.
 
 ## Licence
 
+Copyright (C) 2026 Florent Gallaire <fgallaire@gmail.com>
+
 Svelthon is MIT, the licence of Svelte and of the tooling around it. See
 `LICENSE`.
 
