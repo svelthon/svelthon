@@ -62,7 +62,10 @@ describe('the script the compiler emits', () => {
     // `browser-check.sh` is: it starts a second full run. So this file is not
     // sufficient on its own and is not meant to be — deleting that script as
     // redundant would leave a guard that looks like the class and is the rule.
-    test('and no fixture warns when compiled the way the build compiles it', async () => {
+    //
+    // Its time grows with the fixtures, every one compiled in turn: two minutes,
+    // where the suite's thirty seconds ran out on a machine whose cores were busy.
+    test('and no fixture warns when compiled the way the build compiles it', { timeout: 120000 }, async () => {
         const warned = [];
         const refused = [];
 
