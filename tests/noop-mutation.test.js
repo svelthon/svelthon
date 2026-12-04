@@ -1,26 +1,18 @@
-// **A mutator of a set or a dict that changes nothing writes nothing**, as
-// Svelte's `SvelteSet` and `SvelteMap` write nothing, so a template may read
-// through one: adding a member a set holds, discarding one it lacks, clearing an
-// empty one, `setdefault` on a key a dict holds, `pop` of one it lacks with a
-// default, an update that writes what is there already, and the same written
-// `d[k] = d[k]` or `del d[k]` of a key it lacks. Each was announced
-// as a mutation, and Svelte refused it while rendering, `state_unsafe_mutation`.
-// So was a key's `__hash__` adding a member its set holds while the set adds
-// the key it holds: the inner call was taken for a change without asking. And so
-// was the same call on a JavaScript `Set` or `Map` the component holds, whose
-// methods notified whatever they did, and then on one of another window, whose
-// methods are not this window's, and then of a `Map` whose key or value Python
-// holds as something of its own, a float, an int past 2⁵³, JavaScript's null
-// or an object, set again as it was read, and of one holding a list, a dict, an
-// instance or a function of Python's, which cross as their view or their
-// handler. A real change is still refused, and so is a list's `extend([])`,
-// which Svelte's array refuses too.
+// **A call that writes is refused while rendering, whatever it changes**, as
+// Svelte's `SvelteSet` and `SvelteMap` refuse it before they look since 5.59.2,
+// `state_unsafe_mutation`, as its `$state` always did: adding a member a set
+// holds, discarding one it lacks, clearing an empty one, a key set to the value
+// it holds, by subscript or by an update of any spelling, `del` of a key it
+// lacks, a key's `__hash__` adding a member its set holds, and the same calls on
+// a JavaScript `Set` or `Map` the component holds, of this window or another,
+// whatever Python holds in it. Svelthon let them pass while Svelte's
+// collections wrote nothing for them, and Svelte now refuses them.
 //
-// The same write passes whatever its spelling, as a run of `SvelteMap.set`
-// does: an update by keywords or by pairs, one to a dict whose keys are not all
-// strings, and a float written equal to the one held, which were refused where
-// `d["x"] = d["x"]` passed. And `intersection_update` keeping every member,
-// which the set makes through calls of its own.
+// A call that only looks writes nothing and passes, as a loop writing what
+// changes makes no call in Svelte: `setdefault` of a key held, `pop` of one
+// lacking, an update by nothing, a symmetric difference with nothing and an
+// intersection keeping every member. The Python column and Svelte's say the
+// same, row by row.
 //
 // Equal as Python shows it, though: `1.0` over `1`, `2` over `2.0` and `-0.0`
 // over `0.0` are one number to JavaScript and two on the page, which kept the
@@ -51,47 +43,47 @@ const shown = (Component, kind) => {
 test.for(
     ['Python', 'Svelte'].flatMap((language) =>
         [
-            ['set add present', '1'],
-            ['set discard absent', '1'],
-            ['set clear empty', '0'],
             ['set symmetric empty', '1'],
-            ['set add nested present', '2'],
             ['set intersection all', '1'],
             ['dict setdefault present', 'yes'],
             ['dict pop absent', 'absent'],
             ['dict update empty', 'yes'],
-            ['dict update same', 'yes'],
-            ['dict setitem same', 'yes'],
-            ['dict update keywords', 'yes'],
-            ['dict update pairs', 'yes'],
-            ['dict mixed update', 'yes'],
-            ['dict setitem same float', 'yes'],
-            ['dict del absent', 'yes'],
-            ['js set add present', '1'],
-            ['js set delete absent', '1'],
-            ['js set clear empty', '0'],
-            ['js map set same', 'yes'],
-            ['js map delete absent', '1'],
-            ['js map clear empty', '0'],
-            ['frame set add present', '1'],
-            ['frame set delete absent', '1'],
-            ['frame map set same', 'yes'],
-            ...['key', 'value'].flatMap((side) =>
-                ['float', 'big', 'null', 'object'].map((form) => [`js map same ${side} ${form}`, '1'])
-            ),
-            ['js map new value float', 'refused'],
-            ['js map new key big', 'refused'],
-            ...['list', 'dict', 'instance', 'function', 'key'].map((held) => [`js map held same ${held}`, '5']),
-            ['js map held new list', 'refused'],
-            ['set add absent', 'refused'],
-            ['set symmetric swap', 'refused'],
-            ['set add nested absent', 'refused'],
-            ['dict setdefault absent', 'refused'],
-            ['dict setitem new value', 'refused'],
-            ['js set add absent', 'refused'],
-            ['js map set new', 'refused'],
-            ['frame set add absent', 'refused'],
-            ['list extend empty', 'refused']
+            ...[
+                'set add present',
+                'set discard absent',
+                'set clear empty',
+                'set add nested present',
+                'dict update same',
+                'dict setitem same',
+                'dict update keywords',
+                'dict update pairs',
+                'dict mixed update',
+                'dict setitem same float',
+                'dict del absent',
+                'js set add present',
+                'js set delete absent',
+                'js set clear empty',
+                'js map set same',
+                'js map delete absent',
+                'js map clear empty',
+                'frame set add present',
+                'frame set delete absent',
+                'frame map set same',
+                ...['key', 'value'].flatMap((side) => ['float', 'big', 'null', 'object'].map((form) => `js map same ${side} ${form}`)),
+                ...['list', 'dict', 'instance', 'function', 'key'].map((held) => `js map held same ${held}`),
+                'js map new value float',
+                'js map new key big',
+                'js map held new list',
+                'set add absent',
+                'set symmetric swap',
+                'set add nested absent',
+                'dict setdefault absent',
+                'dict setitem new value',
+                'js set add absent',
+                'js map set new',
+                'frame set add absent',
+                'list extend empty'
+            ].map((kind) => [kind, 'refused'])
         ].map(([kind, expected]) => [language, kind, expected])
     )
 )('%s: %s while rendering shows %s', ([language, kind, expected]) => {

@@ -3193,9 +3193,6 @@ function scopeChain(seed, indexed, refuseCompilerName) {
             spaces[spaces.length - 1] = space;
         },
 
-        // Whether an element of this name holds the innermost scope.
-        within: (name) => owners.includes(name),
-
         // The namespace a tag opened in the innermost scope is in, from the
         // element around it (`elementSpace`), and how it hands on.
         spaceOf: (name, attributes) => {
@@ -4440,15 +4437,6 @@ function walk(markup, collect, onPython, seed, record, where, indexed) {
         const called = /^(__brycomp_expr_\w+)\(/.exec(read);
         const calls = callsAnything(inner);
 
-        // In a `<svelte:head>`, which Svelte compiles before the declarations
-        // of the markup and read the derived there as itself, `[object
-        // Object]` in a `<title>`: read at each render, as Svelte reads its own.
-        if (chain.within('svelte:head')) {
-            const value = calls ? read : `({ get value() { return ${read}; } }).value`;
-
-            return handed && called !== null ? `__brycomp_pybridge.handed(${value})` : value;
-        }
-
         // Weighed in its derived (`__brycomp_pybridge.reading`), and afresh beside it
         // by a getter made once with what it reads: made at each read, with
         // the functions it hands, a Python child of a JavaScript parent paid
@@ -4525,11 +4513,10 @@ function walk(markup, collect, onPython, seed, record, where, indexed) {
     const keptRead = (inner, read, through) => {
         if (!callsAnything(inner)) return readThrough(inner, read, through, true);
 
-        // The walk that only collects names reads a stand-in; and a
-        // `<svelte:head>` reads no derived declared later (`unmemoized`).
+        // The walk that only collects names reads a stand-in.
         const called = /^(__brycomp_expr_\w+)\(/.exec(read);
 
-        if (called === null || chain.within('svelte:head')) return `({ get value() { return ${through(read)}; } }).value`;
+        if (called === null) return `({ get value() { return ${through(read)}; } }).value`;
 
         chain.memoRow(`{const ${called[1]}_held = $derived(${read})}`, mentioned(inner.trim()));
 
@@ -5402,7 +5389,10 @@ function walk(markup, collect, onPython, seed, record, where, indexed) {
                 const inner = [...(seed.locals?.get(body) ?? []), ...(seed.get(body) ?? [])];
                 const identity = [...names, ...inner].some((one) => sameName(one, named)) ? `${SNIPPET_FRAME}identity_${serial}` : null;
 
-                if (identity !== null) out += derivedTag(identity, named);
+                // A snippet never changes, so it is held as itself: held in a
+                // derived, the body's read of it captured only its first value,
+                // which Svelte warns about (`state_referenced_locally`).
+                if (identity !== null) out += `{const ${identity} = ${named}}`;
                 out += `{#snippet ${snippetParameters(
                     trimmed,
                     (names, aliases, costly, rereads) => {
@@ -5682,10 +5672,14 @@ function walk(markup, collect, onPython, seed, record, where, indexed) {
                 const value = call(declared.expression, '', undefined, 'python');
 
                 // A value the block declares is followed through what is
-                // inside it (`__brycomp_pybridge.state`).
+                // inside it (`__brycomp_pybridge.state`). Its first value, as
+                // an assignment takes one, read inside a function: read in the
+                // open, Svelte warned that it captured only the first value of
+                // the names it reads (`state_referenced_locally`), under names
+                // of the compiler's.
                 out +=
                     declared.rune === 'state'
-                        ? `{let ${declared.name} = $state.raw(__brycomp_pybridge.state(${value}))}`
+                        ? `{let ${declared.name} = $state.raw(__brycomp_pybridge.state((() => ${value})()))}`
                         : `{const ${declared.name} = $derived(${value})}`;
 
                 if (record) {

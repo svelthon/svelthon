@@ -110,7 +110,7 @@ const spaced = (Component) => {
     const target = document.body.appendChild(document.createElement('div'));
     const instance = mount(Component, { target });
     const seen = () =>
-        Object.fromEntries([...target.querySelectorAll('[data-k]')].map((one) => [one.dataset.k, `${one.localName} ${one.namespaceURI}`]));
+        Object.fromEntries([...target.querySelectorAll('[data-k]')].map((one) => [one.getAttribute('data-k'), `${one.localName} ${one.namespaceURI}`]));
 
     flushSync();
     const steps = [seen()];

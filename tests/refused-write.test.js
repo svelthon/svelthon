@@ -97,35 +97,40 @@ test.for(['dict', 'dict subclass', 'instance', 'list subclass', 'set subclass', 
     }
 );
 
-// The sum shown, and how many of the container's keys were enumerated while the
-// page rendered. A write that changes nothing, known before it is made, copies
-// nothing either: each one once copied the whole container, a cost growing
-// with the square of the rows.
+// The sum shown, or the refusal, and how many of the container's keys were
+// enumerated while the page rendered. A write that changes nothing, known
+// before it is made, copies nothing either, refused as Svelte refuses it: each
+// one once copied the whole container, a cost growing with the square of the
+// rows.
 const read = (Component, kind, n) => {
     const target = document.body.appendChild(document.createElement('div'));
     let keys;
+    let refused = false;
 
     try {
         mount(Component, { target, props: { kind, n } });
         flushSync();
+    } catch (error) {
+        if (!/state_unsafe_mutation/.test(String(error?.message ?? error))) throw error;
+        refused = true;
     } finally {
         keys = stop();
     }
 
-    return { shown: target.querySelector('output').textContent, keys };
+    return { shown: refused ? 'refused' : target.querySelector('output').textContent, keys };
 };
 
 test.for([
-    ['get', 10],
-    ['get', 200],
-    ['setdefault', 200],
-    ['same value', 200],
-    ['add', 200]
-])('%s, %i times where a write would be refused, enumerates no key', ([kind, n]) => {
+    ['get', 10, String((10 * 9) / 2)],
+    ['get', 200, String((200 * 199) / 2)],
+    ['setdefault', 200, String((200 * 199) / 2)],
+    ['same value', 200, 'refused'],
+    ['add', 200, 'refused']
+])('%s, %i times where a write would be refused, enumerates no key', ([kind, n, shown]) => {
     const mine = read(RefusedReads, kind, n);
 
     expect(mine).toEqual(read(RefusedReadsNative, kind, n));
-    expect(mine).toEqual({ shown: String((n * (n - 1)) / 2), keys: 0 });
+    expect(mine).toEqual({ shown, keys: 0 });
 });
 
 // What the page showed, and what the model holds after.
