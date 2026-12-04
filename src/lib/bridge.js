@@ -43,13 +43,10 @@ const {
     pyStr,
     pyList,
     pyGetattr,
-    pyAttributeError,
-    pySetattr,
     pySetitem,
     pyContains,
     pyEquals,
     pyRaise,
-    jsMember,
     VIEW_OF,
     VIEWED,
     LIST_VIEW,
@@ -138,18 +135,14 @@ const {
     ADAPTERS,
     standsFor,
     jsCall,
-    jsMethod,
-    jsMemberValue,
     pyLeading,
     pyExport,
     STALE,
     flushExports,
     viewOf,
-    attributed,
     unproxied,
     handOver,
     // The modules'.
-    moduleNamespace,
     invoke,
     liveExport,
     registerModule,
@@ -162,7 +155,6 @@ const {
     javaScriptRow,
     starredEntries,
     lookup,
-    subscriptable,
     restOf,
     unpackStarred,
     // pickle's.
@@ -4365,159 +4357,11 @@ function directiveCallable(member) {
     return wrapped;
 }
 
-// `pep.title` inside the markup, on a dict.
-//
-// A template's expressions already differ from the same text in the script: a
-// `{#if}` goes through `__brycomp_truthy` so an empty list is false the Python way, an
-// interpolation through `__brycomp_text` so a list renders `['a', 'b']`, an iterable
-// through `__brycomp_seq`, a spread through `__brycomp_spread`. The dot joins them: it finds an
-// attribute, and failing that a key, which is what Jinja does with `foo.bar` and
-// what anyone arriving from Django or Flask already expects.
-//
-// Attribute first, so a dict's real methods keep winning: `{d.items}` is the
-// method, not a key called "items". And a name that is neither raises the
-// AttributeError it always did. The fallback never turns a typo into silence,
-// which is the one place Jinja is weaker, its `Undefined` rendering nothing.
-//
-// It is a rule of the template's **text**: the compiler rewrites every dot
-// written in the markup into a call to this, so a function of the script that a
-// template calls keeps plain Python, and a lambda written in the template keeps
-// the rule when it runs later, on a click.
-//
-// `otherwise`, when given, is a callable whose result stands for a name that is
-// neither, or that holds None, which is `undefined` at every door, as Svelte
-// takes a default for `undefined`: the default of a key in a pattern,
-// `{#each rows as {id=0}}`. Held as a value, `{"id": None}` showed nothing
-// where Svelte's `{id: undefined}` showed `0`.
-export function readAttr(target, name, otherwise) {
-    // A function a module's namespace exports, `importjs * as callbacks`, is
-    // called as JavaScript calls a member (`jsMethod`): on the receiver it is
-    // called with, so `onclick={callbacks.receiver}` is handed the element, as
-    // Svelte hands it; and on the namespace when it is called with none, so
-    // `{actions.who()}` and `use:actions.stamp` read `this` as the script's
-    // `actions.who()` does, where the function alone was called on nothing.
-    // Read as the engine reads any object's member, it would be bound to the
-    // namespace, a handler included. Asked first, a default or none: read as a
-    // record's member, `{#each [callbacks] as {receive=None}}` bound the
-    // handler to the namespace, where `{receive}` handed it the element. A
-    // function is never missing, so a default is still taken as it was.
-    //
-    // The export read once, what it is asked of the value read: a namespace a
-    // proxy stands for answers each read anew, and the read that asked was
-    // lost, `14` shown where the export gave `7`. An `undefined` read is
-    // answered too, where it went on to read again and showed `7` where the
-    // first read gave nothing: its default, as Svelte takes one for
-    // `undefined`, or None for a name the namespace has, as the engine reads
-    // it. A name it has not goes on, to the error a missing name raises.
-    if (moduleNamespace(target)) {
-        const member = target[name];
-
-        if (typeof member === 'function') return jsMethod(target, member);
-        if (member === undefined && otherwise !== undefined) return invoke(otherwise);
-        if (member !== undefined || name in target) return jsMemberValue(target, member);
-    }
-
-    // A key with a default, `{value=7}`, which Svelte takes for a member that is
-    // missing or `undefined`, read off a JavaScript record, an object or a
-    // function no Python type marks: read as JavaScript, once, a getter too, and
-    // its member handed over the way the engine hands over any JavaScript
-    // member, bound to the record (`jsMember`). Crossed, `undefined` is None, as
-    // a `null` given on purpose is, so the default is decided before. A
-    // function carrying a member was read as Python reads it, and its `null`
-    // took the default.
-    if (
-        otherwise !== undefined &&
-        target !== null &&
-        (typeof target === 'object' || typeof target === 'function') &&
-        quietPyType(target) === undefined
-    ) {
-        const member = jsMember(target, name, MISSING);
-
-        return member === MISSING ? invoke(otherwise) : member;
-    }
-
-    // With a default, so a miss costs no exception: building one on every field
-    // read of every dict would be the whole cost of this feature.
-    const found = pyGetattr(target, name, MISSING);
-    const value = found !== MISSING ? found : lookup(target, name);
-
-    if (value !== MISSING && !(value === NONE && otherwise !== undefined)) return value;
-
-    // No such key either, or None under a default: the default, or the error a
-    // missing attribute raises, built without reading it again. Read again, a
-    // `__getattr__` that answered the second time gave a value where the first
-    // read found none, and one that never answers was asked twice.
-    if (otherwise === undefined) throw pyAttributeError(target, name);
-
-    return invoke(otherwise);
-}
-
-// Whether a read through the dot finds the attribute, read once as `readAttr`
-// reads it first: the one thing that knows, as a property raising
-// `AttributeError` says it holds none and the read takes the key. Told by what
-// the class declares, the typed text went to the setter, and the key the field
-// read again on its next mount held the old one; told by an earlier read, a
-// property that came to hold one since was written past; asked twice, a name
-// `__getattr__` answers once was found, then sent to the key. A getter raising
-// anything else fails the read, and the write goes to the attribute, as a
-// refused read does not stop one.
-const readsAttribute = (target, name) => {
-    try {
-        return pyGetattr(target, name, MISSING) !== MISSING;
-    } catch {
-        return true;
-    }
-};
-
-// Whether the dot should write a key rather than an attribute: the object has
-// one of that name.
-//
-// **The probe and the write are two statements.** An exception raised by the
-// author's own `__setitem__` is not a reason to write somewhere else, and
-// neither is one raised by their `__getitem__` while the key is looked for:
-// `lookup` lets both go on. Once the key is found the destination is decided.
-const keyed = (target, name) => lookup(target, name) !== MISSING;
-
-// What a write through a dot of the template compiles to: `(obj.attr := value)`,
-// which Python's own grammar refuses the walrus, and the write half of
-// `bind:value={row.label}`. And `(obj[key] := value)` beside it.
-//
-// The write half of `readAttr`: an existing key wins over an attribute a read
-// does not find, so the write lands where the read comes from. Only an
-// *existing* key: what a missing one should do is still open, so it keeps
-// Python's own answer. A Python object is asked in the read's order and once:
-// the attribute (`readsAttribute`), then the key only for one it does not find;
-// asked first, a `__getitem__` refusing a text, rows read by index, failed a
-// write the setter takes. One whose class has no `__getitem__` holds no key and
-// is read nothing before its setter, as an assignment reads nothing. A
-// JavaScript object's attribute and key are one property, which `attributed`
-// tells without running a getter.
-//
-// They return the value, as an assignment expression must, so that a group can
-// hold several and `{count}` still reads afterwards.
-export function writeAttr(target, name, value) {
-    const toKey =
-        quietPyType(target) !== undefined
-            ? subscriptable(target) && !readsAttribute(target, name) && keyed(target, name)
-            : !attributed(target, name) && keyed(target, name);
-
-    if (toKey) {
-        // Outside the `try`, for the reason written above `keyed`.
-        pySetitem(target, name, value);
-
-        return value;
-    }
-
-    pySetattr(target, name, value);
-
-    return value;
-}
-
-export function writeItem(target, key, value) {
-    pySetitem(target, key, value);
-
-    return value;
-}
+// `pep.title` inside the markup, on a dict: an attribute, and failing that a
+// key, as Jinja reads `foo.bar`, and a write through the dot landing where the
+// read comes from. Bryntime's rule, every host's, which the compiler rewrites
+// each dot of the markup into a call of.
+export { readAttr, writeAttr, writeItem } from 'bryntime';
 
 // The engine's `slice`, which a template `:=` through a slice writes its key
 // with (`slices`), under a name of the compiler's: the author's `slice`, a
