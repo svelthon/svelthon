@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
     # A Python child that reads what its prop is: a `Price` of its parent's
     # keeps its class and its `currency`.
     value: object

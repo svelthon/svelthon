@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A row JavaScript hands over, whose `value` is missing, `undefined`, `null` or
 # set, read by a key with a default in each, a snippet and await.
 row: object = None

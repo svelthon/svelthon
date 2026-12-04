@@ -6,7 +6,7 @@
     const read = () => seen;
 </script>
 
-<script lang="python">
+<script lang="py">
     inspect(7)
 </script>
 

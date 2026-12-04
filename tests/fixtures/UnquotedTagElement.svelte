@@ -1,6 +1,6 @@
 <svelte:options customElement=unquoted-tag-element />
 
-<script lang="python">
+<script lang="py">
 # The tag written without quotes, which Svelte reads as the quoted one.
 count: int = 1
 enabled: bool = False

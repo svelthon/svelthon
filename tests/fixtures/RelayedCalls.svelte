@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
     # The same functions read by a template: by name from the JavaScript module
     # that hands them on, as a member of its namespace, and from Python.
     from relayed_source import describe as original, Price

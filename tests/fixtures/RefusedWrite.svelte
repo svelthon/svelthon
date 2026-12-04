@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A write the template makes to the component's state, which Svelte refuses
 # while it renders, caught by the author or not.
 importjs { keep } from "./kept.js"

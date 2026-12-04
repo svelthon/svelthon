@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Python parents whose snippet takes its arguments apart: a list unpacked by
 # position, and a default computed from the parameters before it. Neither
 # snippet is rendered here first, so the child's call is the first it gets.

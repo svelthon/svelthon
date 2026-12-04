@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # `**rest` over every row the fields are read from: a dict, a Python instance,
 # a mapping by protocol, and the two rows a JavaScript library hands over.
 importjs {records} from './rest_rows.js'

@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
     # Reads a shared list into a name of its own, then fails in its template.
     shared: object = None
 

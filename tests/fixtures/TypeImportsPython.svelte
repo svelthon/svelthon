@@ -6,7 +6,7 @@
     import { type default as Inline } from './TypedChildPython.svelte';
 </script>
 
-<script lang="python">
+<script lang="py">
 # The instance is handed the components under those names, a JavaScript one,
 # and its props cross as that child's.
 ByDefault: object

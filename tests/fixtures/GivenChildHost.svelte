@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # The child is handed by JavaScript, as a prop: no import here names it, and it
 # is told apart once mounted, by what it says of itself.
 Given: object = None

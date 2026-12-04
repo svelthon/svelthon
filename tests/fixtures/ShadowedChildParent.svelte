@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # `Child` imports a Python component, and the snippet's parameter of that name
 # holds whatever component it is handed: a JavaScript one reads JavaScript's
 # own values, a Python one the Python values, by every way a prop is written.

@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Names of the module bound together, in each shape an assignment can take.
 plain = 0
 a, b = 0, 0

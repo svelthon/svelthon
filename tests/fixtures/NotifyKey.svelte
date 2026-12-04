@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # `$notify` was the name of the reactive marker, held as a property on the
 # container. A Brython dict exposes its keys as properties too, so this key met
 # the mechanism and the component failed at mount. It is ordinary data: Python

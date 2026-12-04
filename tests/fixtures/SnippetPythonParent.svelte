@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # The Python parent whose snippet SnippetPythonChild renders.
 importjs SnippetPythonChild from "./SnippetPythonChild.svelte"
 kind: str = "bare"

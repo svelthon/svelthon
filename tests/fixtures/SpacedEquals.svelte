@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Whitespace before an attribute's `=`, which Svelte reads as it reads it after
 # the `=`: a space, a tab and a line break, before a braced value, a quoted one,
 # and an unquoted one an expression is glued onto.

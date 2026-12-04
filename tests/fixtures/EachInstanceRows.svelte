@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Rows a block filters by an attribute of each of its instances, computed
 # again on a row added, and the same filter called from JavaScript, outside
 # any reaction. The rows kept are the few added, so computing them is what

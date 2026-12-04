@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # The child a tag holds is read once, as Svelte reads a tag, however many
 # props it is handed: `Box.Child` may be a getter.
 holder: object = None

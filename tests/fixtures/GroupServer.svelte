@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Groups whose model already holds a selection when the server renders them:
 # a checkbox group, a radio group, and a group of floats.
 picked = ["b"]

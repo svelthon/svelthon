@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 def collect(fn):
     # Answers a function of a different signature, which is what an ordinary
     # decorator does: the name keeps its spelling and stops holding the `def`.

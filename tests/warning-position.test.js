@@ -55,7 +55,7 @@ test('joining the generated lines changes nothing Svelte parses', () => {
     const differ = [];
 
     for (const name of readdirSync('tests/fixtures').filter((one) => one.endsWith('.svelte'))) {
-        const found = readFileSync(`tests/fixtures/${name}`, 'utf8').match(/<script lang="python">([\s\S]*?)<\/script>/);
+        const found = readFileSync(`tests/fixtures/${name}`, 'utf8').match(/<script lang="py">([\s\S]*?)<\/script>/);
         if (!found) continue;
 
         let script;
@@ -78,7 +78,7 @@ test('every generated line can be joined to the next', () => {
     const bad = [];
 
     for (const name of readdirSync('tests/fixtures').filter((one) => one.endsWith('.svelte'))) {
-        const found = readFileSync(`tests/fixtures/${name}`, 'utf8').match(/<script lang="python">([\s\S]*?)<\/script>/);
+        const found = readFileSync(`tests/fixtures/${name}`, 'utf8').match(/<script lang="py">([\s\S]*?)<\/script>/);
         if (!found) continue;
 
         let script;

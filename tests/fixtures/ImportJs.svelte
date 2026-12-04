@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 importjs Child from "./ImportJsChild.svelte"
 importjs {fade as fondu} from "svelte/transition"
 importjs * as easing from "svelte/easing"

@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A set updated from a source that itself swaps one member for another, so the
 # set ends as large as it began, called three ways.
 kind: str = "update"

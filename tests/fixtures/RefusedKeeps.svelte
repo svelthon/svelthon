@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A write the template makes, which Svelte refuses, to each kind of object a
 # refusal puts back: a dict, a dict's subclass, an instance, a list's and a
 # set's subclass, a function and a class, each holding `n`.

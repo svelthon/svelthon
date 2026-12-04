@@ -16,7 +16,7 @@
     export const names = [state, derived, effect, Caption, props].map((one) => one.name);
 </script>
 
-<script lang="python">
+<script lang="py">
 count = 1
 </script>
 

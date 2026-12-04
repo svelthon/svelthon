@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # What a binding can write to besides a name: an attribute, an item, the same
 # item reached through the dot, and an item of a row an {#each} handed out.
 class Person:

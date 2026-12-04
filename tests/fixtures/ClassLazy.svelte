@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # The classes a lazy iterable yields, as the list `list()` makes of it gives.
 names = ["on", "", "wide"]
 flags = {"on": 1, "wide": 2}

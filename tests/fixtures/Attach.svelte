@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 importjs {mark} from "./attach_mark.js"
 
 label = "one"

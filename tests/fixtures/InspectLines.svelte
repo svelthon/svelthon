@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # `inspect(…)` laid out over several lines, as a formatter writes a long call:
 # the same rune as on one line.
 count = 0

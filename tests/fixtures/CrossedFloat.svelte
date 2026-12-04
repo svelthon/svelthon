@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A Python child writing floats into a prop its parent binds.
 value: object = bindable(0.25)
 

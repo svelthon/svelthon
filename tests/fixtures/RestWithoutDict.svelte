@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # `**rest` of a Python row that is not a mapping is its attributes, which a row
 # without a `__dict__` does not have: an instance of a class with `__slots__`,
 # a str, an int, None. `kind` picks the row, since each raises.

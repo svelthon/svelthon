@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A walrus inside a destructuring default, binding a name of the pattern: in a
 # comprehension, a generator and a lambda's default it binds the default's own
 # scope, and in a lambda's body the lambda's. What each row shows is what the

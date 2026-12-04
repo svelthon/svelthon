@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Rows walked through enumerate(), which makes its pairs anew at each walk, in
 # a keyed block whose key counts how often it runs.
 importjs { count } from "./counting.js"

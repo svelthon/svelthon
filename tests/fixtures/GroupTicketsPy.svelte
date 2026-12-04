@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 __js__ = {"./group_tickets.js": ["tickets"]}
 
 picked = []

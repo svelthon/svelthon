@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Each field of the parent's JavaScript object handed on twice, once under a
 # name that starts with `on`: the handlers' branch.
 importjs Confirm from "./CallbackPropsConfirm.svelte"

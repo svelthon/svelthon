@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A positional pattern with a default and a star, handed rows of JavaScript's:
 # an element absent, `undefined` or a hole, takes the default, as it does
 # without the star; `null`, and Python's `None`, are values. And a row too

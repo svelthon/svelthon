@@ -4,7 +4,7 @@
     props: { level: { type: 'Number', reflect: true } },
 }} />
 
-<script lang="python">
+<script lang="py">
 # A prop its element reflects, written by the page and by the component itself,
 # in halves. The witness is `ReflectElementNative.svelte`.
 level: float = 1

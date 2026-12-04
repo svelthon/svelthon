@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Containers a block declares, changed inside: through a binding on a member,
 # by a method, and one level down. The block can be destroyed and made again.
 ready = True

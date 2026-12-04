@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # One value written bare and between either quotes: to a child written in
 # Python, to one written in JavaScript, and to the DOM. Svelte warns about the
 # quotes on a component, and reads the value itself.

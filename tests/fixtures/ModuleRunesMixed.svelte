@@ -5,7 +5,7 @@
     export const { derived, label } = { derived: 'd', label: 'l' };
 </script>
 
-<script lang="python">
+<script lang="py">
 count = 0
 </script>
 

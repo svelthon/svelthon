@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # The target of an {#each} destructures, and a destructuring holds expressions.
 # `limite` is read from the module by the defaults below, and read again inside
 # the block: a default is evaluated where the loop is written, so the name it

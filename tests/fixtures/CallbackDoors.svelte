@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A callback JavaScript built, handed to a Python component as a prop and as an
 # argument to one of its functions: called with Python's 0.25, it receives a
 # JavaScript number, as the same callback handed to a module's function does.

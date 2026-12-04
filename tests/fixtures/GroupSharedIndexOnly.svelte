@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # One object in the inner loop of the two rows of an outer loop that names no
 # row, only its index, keyed by it or not: that index keeps the rows apart.
 class Row:

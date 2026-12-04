@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Keys that call a function a default made, which reads a name an element
 # after it binds: the key binds that name too, the row's and not the
 # component's.

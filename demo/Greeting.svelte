@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 name: str          # required
 punct: str = "!"   # used when the parent passes nothing
 

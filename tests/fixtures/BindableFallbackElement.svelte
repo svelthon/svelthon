@@ -1,6 +1,6 @@
 <svelte:options customElement={{ tag: 'bindable-fallback-element', shadow: 'none' }} />
 
-<script lang="python">
+<script lang="py">
 # A custom element's props with a default, which the page clears, or the
 # component: a string, and a float that crosses as an integer.
 value: object = "default"

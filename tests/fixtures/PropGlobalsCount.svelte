@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A module that counts its names, or hands its namespace on, writes no prop:
 # its doors read and never write.
 label: str

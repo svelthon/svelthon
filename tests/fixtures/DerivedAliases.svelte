@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # The markers under another name, called and used as a decorator: the
 # identity, which marks no declaration, so one after them still holds what a
 # `:=` wrote before its binding, for a derived as for an effect.

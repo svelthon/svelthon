@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A choice the model already holds, which only itself is equal to: a NaN, or an
 # instance of a subclass of float, int or str whose `==` takes its own class
 # only; and the plain float, int and str beside them.

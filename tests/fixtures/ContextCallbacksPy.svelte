@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A Python child reading what a Python parent shared: the callables it set,
 # with their attributes and their Python answers.
 shared = get_context("instance")

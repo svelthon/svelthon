@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # The third position for the same object: not an element, a key. Hashable by
 # identity, mutable in its attributes, and neither `__hash__` nor `__eq__` is
 # redefined, so mutating it does not invalidate the entry.

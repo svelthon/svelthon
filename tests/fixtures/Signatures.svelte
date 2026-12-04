@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Every shape a handler's signature can take. The DOM offers one argument, the
 # event, and each of these has to receive exactly what Python would give it: a
 # `def` of no parameters must not be handed the event, and a `*args` must be

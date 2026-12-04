@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # The same, to a child handed as a prop.
 Picked: object
 config: object

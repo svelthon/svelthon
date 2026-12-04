@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A field unpacked by key whose default is a lambda written bare: its colon is
 # the lambda's, not the one that renames a key.
 pass

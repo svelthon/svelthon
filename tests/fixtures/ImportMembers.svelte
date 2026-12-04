@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Callbacks handed to functions reached through an imported namespace or
 # default export, in every shape a callback comes in, and what such a member
 # keeps: its receiver, its identity, its live binding, a class among them.

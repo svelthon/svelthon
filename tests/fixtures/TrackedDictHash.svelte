@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A key whose `__hash__` logs each call, in a dict the page reads and in one
 # nothing watches.
 log = []

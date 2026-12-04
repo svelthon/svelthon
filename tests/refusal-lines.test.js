@@ -13,7 +13,7 @@ const FILE = 'src/App.svelte';
 
 // The script starts on line 3, so its first line is the file's fourth.
 const refused = (script) =>
-    preprocess(`<!-- a comment -->\n\n<script lang="python">\n${script}\n</script>\n\n<p>ok</p>\n`, [python()], { filename: FILE }).then(
+    preprocess(`<!-- a comment -->\n\n<script lang="py">\n${script}\n</script>\n\n<p>ok</p>\n`, [python()], { filename: FILE }).then(
         () => null,
         (error) => error.message
     );

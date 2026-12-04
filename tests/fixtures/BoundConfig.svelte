@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A configuration handed to JavaScript: a number and a callback the framework
 # keeps and calls itself, which is the shape of a transition's options.
 class Ticker:

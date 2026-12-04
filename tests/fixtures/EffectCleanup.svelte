@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # What an effect hands back is a Python value, and Python has more callables
 # than JavaScript does. Every row below is one of them, plus the two shapes that
 # are not callable at all and must be left alone.

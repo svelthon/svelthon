@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A JavaScript value a parent hands over, walked by {#each}, and by the
 # script's `for`, which is Python's.
 data: object = None

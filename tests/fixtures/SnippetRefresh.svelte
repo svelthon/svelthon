@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 importjs {source, advance, read} from "./refresh_source.js"
 
 kind: str = "attribute"

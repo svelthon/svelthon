@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Each prop written by a way of binding a module name that is no target: at the
 # module's level as it runs, or by `edit()`.
 m_def: str

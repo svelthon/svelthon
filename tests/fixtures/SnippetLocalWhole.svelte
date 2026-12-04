@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A snippet of this markup is Python, so a whole float it is handed stays one.
 </script>
 

@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A snippet of this markup rendered by its name and through an alias: what it is
 # handed is the same either way, a callable as itself and a float as a float.
 def selected():

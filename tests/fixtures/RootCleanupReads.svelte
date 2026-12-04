@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A pre root that stops itself the first time it runs, which is while it is
 # made, and whose cleanup reads a name of one kind when it runs, as a Python
 # closure reads a global: the cleanup runs before the first flush.

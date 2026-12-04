@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A key written bare in a pattern is a name, read as Python reads one, normalized:
 # `ﬁeld` is `field`, `𝐊ey` is `Key` and `ｅx` is `ex`. A quoted key is a string,
 # kept as written.

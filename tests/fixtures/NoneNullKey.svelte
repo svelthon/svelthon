@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
     from javascript import NULL
 
     # None and JavaScript's null are two values Python tells apart, alone or

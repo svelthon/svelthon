@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Two controls standing for one choice, which is what a form does when it shows
 # the same option in two sections — and a reset puts every one of them back at
 # once, without firing `change` on any.

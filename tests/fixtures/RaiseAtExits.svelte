@@ -1,7 +1,7 @@
 <script module>
 import { through } from './through.js';
 </script>
-<script lang="python">
+<script lang="py">
 # Python raising at the exit `where` names, where Svelte calls it (`on_mount`,
 # `on_destroy`, an action) or JavaScript does (an export); and an `except`
 # around a JavaScript function that calls back Python which raises, imported

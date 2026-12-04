@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A Python child that writes its prop in a function, called or not yet, beside
 # a derived of it, which Svelte holds as it holds the prop.
 ticket: str

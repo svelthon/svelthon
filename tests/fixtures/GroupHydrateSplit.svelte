@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Three radios of one name: two bound to `picked`, the server checking the
 # first, and one bound to `alternative`.
 picked = "email"

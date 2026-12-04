@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Each iterable a builtin makes as it goes, handed to a JavaScript child alone,
 # in a dict and in a list, and beside it the list `list()` makes of the same:
 # the child reads them all alike.

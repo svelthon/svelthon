@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
     # Not a custom element: the `host` read here is the library's, which the
     # star brings.
     from star_host import *

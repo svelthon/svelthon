@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # The prop direction, one container of each kind.
 one: dict = None
 two: list = None

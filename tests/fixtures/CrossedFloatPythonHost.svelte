@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A Python parent binding the same value: what it reads is the float the child
 # wrote, `15.0` included.
 importjs CrossedFloat from "./CrossedFloat.svelte"

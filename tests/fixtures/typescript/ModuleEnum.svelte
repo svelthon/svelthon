@@ -3,7 +3,7 @@
     export enum state { Ready = 7, Later = state.Ready + 1 }
 </script>
 
-<script lang="python">
+<script lang="py">
 count = 1
 </script>
 

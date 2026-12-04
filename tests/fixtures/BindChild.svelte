@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 value: str = bindable()
 tag: str = bindable("default")
 

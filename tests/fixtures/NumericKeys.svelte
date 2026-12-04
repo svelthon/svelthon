@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A dict keeps its string keys as ordinary JavaScript properties and everything
 # else in a hash table. The reactive walk read the properties, so the children of
 # a table indexed by id were never handed the watch: mutating one changed the

@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Every kind of name a component publishes, deleted and bound again. Each row
 # holds one contract: once deleted, a read raises NameError and the name is
 # not in globals(), whatever its getter converts or computes; a write brings

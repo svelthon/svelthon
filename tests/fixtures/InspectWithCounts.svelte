@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # `inspect_with(logger, *values)` evaluates each role where Svelte does: the
 # values when it inspects, the logger when it logs. The counters live outside
 # the state, so measuring writes nothing reactive.

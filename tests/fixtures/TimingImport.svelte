@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A component whose import is in a branch not taken.
 if False:
     import timing_never

@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A function that counts its own names writes no prop: `locals()` there is the
 # function's, not the module's.
 label: str

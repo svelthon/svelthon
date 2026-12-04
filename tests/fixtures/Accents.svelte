@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Python 3 accepts these names and so does Svelthon, which means every sign the
 # dialect adds to Python has to accept them too, not only `=`.
 élèves = ["Zoé"]

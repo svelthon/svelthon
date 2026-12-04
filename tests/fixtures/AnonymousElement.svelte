@@ -1,6 +1,6 @@
 <svelte:options customElement={{ shadow: "open" }} />
 
-<script lang="python">
+<script lang="py">
 # An element with no tag, which the page registers from `Component.element`.
 count: int = 1
 enabled: bool = False

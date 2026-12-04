@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A Python parent handing EachComputedRows the dict its rows are computed from.
 importjs EachComputedRows from "./EachComputedRows.svelte"
 shared = {f"k{i}": [i] for i in range(5)}

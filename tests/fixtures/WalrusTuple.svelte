@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # The inline form, mounted: what the markup pass produces has to reach the DOM.
 a = 0
 b = 0

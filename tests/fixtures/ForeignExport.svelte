@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # An exported name a decorator binds to a JavaScript function.
 importjs { two } from "./foreign_two.js"
 

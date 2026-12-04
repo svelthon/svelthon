@@ -6,7 +6,7 @@
     }
 } />
 
-<script lang="python">
+<script lang="py">
 # Declared by the written-out form, the only one that sets `shadow`: its props
 # are observed all the same, however the braces are laid out. The words
 # `props:` inside `extend`, and the `}}` of the object nested there, are not an

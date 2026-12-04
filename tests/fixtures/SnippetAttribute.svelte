@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Snippets held under an attribute and a key, rendered by that path: read as
 # Python reads an attribute, not as a JavaScript property.
 importjs {createRawSnippet} from "svelte"

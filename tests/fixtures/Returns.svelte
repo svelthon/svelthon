@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # What a JavaScript function hands back to Python. The outbound half of the
 # boundary — Python values going out — was always converted; the inbound half
 # was not, so a number came back as a raw JSObject that could not even be

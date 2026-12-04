@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A row unpacked by key, `as {id, name}`, beside the same row read by the dot.
 # The two spell one thing, so every row below renders the same both ways.
 class Cat:

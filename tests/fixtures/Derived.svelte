@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 first = "Ada"
 last = "Lovelace"
 # The expression form, which is the common case.

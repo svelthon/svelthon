@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A JavaScript array whose iteration is its own, walked by the template, or by
 # Python's `for` for the witness.
 importjs { makeRows } from "./stateful_rows.js"

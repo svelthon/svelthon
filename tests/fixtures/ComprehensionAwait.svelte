@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A comprehension holding an `await`, in `on_mount`: the page shows the list.
 shown = ""
 

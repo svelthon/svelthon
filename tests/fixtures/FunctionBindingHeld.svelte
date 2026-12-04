@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # The halves of a function binding are evaluated once, where the binding is
 # made: the getter keeps the text it was made with, the setter its count.
 text = "initial"

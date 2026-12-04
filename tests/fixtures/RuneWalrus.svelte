@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A `:=` of the name inside its own declaration, in a default, a decorator's
 # argument, the marker's argument or a comprehension, for a derived as for an
 # effect: the declaration's binding writes over it, as Python's does.

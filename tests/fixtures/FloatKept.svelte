@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A float the markup hands to Svelte and Python then reads again: each place
 # the value goes back into Python, and one where it goes out to the DOM.
 half = 0.5

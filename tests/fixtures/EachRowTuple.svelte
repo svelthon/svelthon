@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A row that is a tuple, replaced by an equal one, under a key of its identity,
 # a key of its value, or none.
 keying: str = "identity"

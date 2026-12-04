@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # What `{@debug}` logs: a list and a dict changed in place, a number assigned,
 # a derived, and a name Python reads under another spelling (`ﬁeld` is
 # `field`); and where it stands, between words and at the end of an element;

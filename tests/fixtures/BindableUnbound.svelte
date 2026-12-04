@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A list, a dict or an instance written into a bindable prop no parent binds,
 # which Svelte keeps as its own copy of what the write handed over.
 value: object = bindable(None)

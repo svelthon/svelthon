@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Data a parent holding `bind:this` reads through the instance's API, then
 # changed in place by the component.
 conf = {"count": 0, "rate": 0.5, "none": None}

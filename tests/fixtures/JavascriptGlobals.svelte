@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Names the generated code reached JavaScript's globals by, bound by the script
 # as any Python name: `Object` and `Symbol` stopped the component loading,
 # `globalThis` made `js` the author's value, and `Infinity` the arity of a

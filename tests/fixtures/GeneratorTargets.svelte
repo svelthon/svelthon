@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Generators the template makes, whose `for` target is a key or an attribute
 # of the block's row: resumed once the row is replaced, each reads and writes
 # the row the block holds then, as Python's own generator would.

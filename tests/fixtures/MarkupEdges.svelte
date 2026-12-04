@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Markup Svelte accepts, written the way an author may: a comment at the end
 # of an expression and of a block's head, a trailing comma in a pattern, and
 # directive-looking words inside a quoted value.

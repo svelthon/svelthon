@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A Python parent binding a child it holds by a name it assigned, Python or
 # Svelte, and clearing it.
 importjs Child from "./BindableFallback.svelte"

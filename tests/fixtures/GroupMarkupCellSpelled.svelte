@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # One name declared in two blocks is two cells, two groups, however the
 # binding spells it: in parentheses, before a comment, or in another spelling
 # Python reads as the same name.

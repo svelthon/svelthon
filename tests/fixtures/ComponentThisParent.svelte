@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # `<svelte:component this={…}>` holds its child as a tag does, and so does a
 # lone interpolation between quotes, which Svelte reads as the same expression.
 importjs Child from './ShadowedPythonChild.svelte'

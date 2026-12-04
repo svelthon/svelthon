@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A selection whose class answers `in` for itself: by a rule of its own, always
 # or never; and a plain list beside them. The box shows what `in` says.
 rule: str = "fold"

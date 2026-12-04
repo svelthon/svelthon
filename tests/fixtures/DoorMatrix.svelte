@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # The Python parent of the mounted crossing matrix: a value of the kind a test
 # names, handed through the door it names, by name, in a spread, through the
 # context or as a snippet's argument, to a child written in Python or in

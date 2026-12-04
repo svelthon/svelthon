@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A snippet of this markup rendered by its name and through an alias, handed
 # values a JavaScript number cannot carry: a whole float and two subclasses.
 class Price(float):

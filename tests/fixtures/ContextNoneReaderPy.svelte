@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 absent = get_context("absent")
 </script>
 

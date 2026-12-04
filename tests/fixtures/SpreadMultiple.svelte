@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A select made multiple by a spread, or by its own attribute, whose model holds
 # None or a number.
 held: str = "none"

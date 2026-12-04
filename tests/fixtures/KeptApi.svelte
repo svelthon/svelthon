@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # An instance function a parent keeps, whose name the component binds to
 # another function, then deletes.
 @export

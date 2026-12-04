@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A Python parent binding a Python child's prop, and clearing it.
 importjs Child from "./BindableFallback.svelte"
 

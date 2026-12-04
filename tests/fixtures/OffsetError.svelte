@@ -3,7 +3,7 @@
     const unused = 1;
 </script>
 
-<script lang="python">
+<script lang="py">
 value = 0
 
 

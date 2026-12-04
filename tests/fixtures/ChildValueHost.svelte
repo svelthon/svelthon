@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A NaN or an instance of a subclass of float, int or str handed to a component
 # written in JavaScript, by `value`, by a binding, and by another name.
 importjs ChildValueLeaf from "./ChildValueLeaf.svelte"

@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Renders the snippet its parent gives it, with a float, None and a callable
 # that takes nothing, and a snippet nobody has to give.
 children: object = None

@@ -30,7 +30,7 @@ import { python as pythonPreprocessor, svelthon } from '../src/lib/svelthon.js';
 // plugin holds (`api.compileSvelte`), with the code preprocessed and the
 // environment, as vite-plugin-svelte asks itself.
 describe('every component an element', () => {
-    const python = '<script lang="python">\nv: int = 0\nflag: bool = False\n</script>\n<b>{v}</b>';
+    const python = '<script lang="py">\nv: int = 0\nflag: bool = False\n</script>\n<b>{v}</b>';
     const native = '<script>\nlet { v = 0, flag = false } = $props();\n</script>\n<b>{v}</b>';
     const client = { name: 'client' };
     // vite-plugin-svelte's configuration, its compile set as its own sets it,
@@ -181,7 +181,7 @@ describe('every component an element', () => {
         const filename = '/app/Many.svelte';
         const names = Array.from({ length: 9 }, (_, at) => `item${at + 1}`);
         const prepared = (source) => preprocess(source, [pythonPreprocessor()], { filename }).then((one) => one.code);
-        const codes = await Promise.all(names.map((name) => prepared(`<script lang="python">\n${name}: int = 0\n</script>\n<b>{${name}}</b>`)));
+        const codes = await Promise.all(names.map((name) => prepared(`<script lang="py">\n${name}: int = 0\n</script>\n<b>{${name}}</b>`)));
         const javascript = await prepared('<script>\nlet { native = 0 } = $props();\n</script>\n<b>{native}</b>');
         const props = async (code) => /create_custom_element\(\s*\w+,\s*\{\s*(\w+):/.exec((await api.compileSvelte({ filename, ssr: false }, code, api.options, client)).compiled.js.code)?.[1];
 
@@ -199,7 +199,7 @@ describe('every component an element', () => {
     ])('two variants of one file are given each its own props%s', async ([, after]) => {
         const api = configured(true);
         const filename = '/app/Variant.svelte';
-        const variant = (name) => `<script lang="python">\n${name}: int = 0\n</script>\n<b>{${name}}</b>`;
+        const variant = (name) => `<script lang="py">\n${name}: int = 0\n</script>\n<b>{${name}}</b>`;
         const codes = await Promise.all(['first', 'second'].map(async (name) => (await preprocess(variant(name), [pythonPreprocessor(), ...after], { filename })).code));
         const props = async (code) => /create_custom_element\(\s*\w+,\s*\{\s*(\w+):/.exec((await api.compileSvelte({ filename, ssr: false }, code, api.options, client)).compiled.js.code)?.[1];
 

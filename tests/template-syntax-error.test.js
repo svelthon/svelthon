@@ -10,7 +10,7 @@ import { preprocess } from 'svelte/compiler';
 import { python } from '../src/lib/svelthon.js';
 
 const refused = async (markup) => {
-    const source = `<script lang="python">\nok = True\ncount = 0\nitems = []\n</script>\n${markup}`;
+    const source = `<script lang="py">\nok = True\ncount = 0\nitems = []\n</script>\n${markup}`;
 
     try {
         await preprocess(source, [python()], {});
@@ -90,7 +90,7 @@ test.for([
 
 // A sign inside a string is not a habit: the expression is valid Python.
 test('control: a string holding the signs compiles', async () => {
-    const source = `<script lang="python">\nx = ""\n</script>\n{"a ? b : c && !d" + x}\n`;
+    const source = `<script lang="py">\nx = ""\n</script>\n{"a ? b : c && !d" + x}\n`;
 
     await expect(preprocess(source, [python()], {})).resolves.toBeDefined();
 });

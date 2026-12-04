@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A method read off a JavaScript object and handed to Svelte as a callback: an
 # event handler, an attachment, a transition.
 model: object = None

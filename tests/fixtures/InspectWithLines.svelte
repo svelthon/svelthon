@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # `inspect_with` as a formatter lays it out, the logger on a line of its own.
 count = 0
 

@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 price = get_context("price")
 whole = get_context("whole")
 label = get_context("label")

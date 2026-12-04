@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 rows = [{"n": 1}]
 record = {"nested": {"n": 1}}
 

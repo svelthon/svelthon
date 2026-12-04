@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # The boolean attributes the table had left out, given an empty list and a
 # full one, written directly and spread.
 on: bool = False

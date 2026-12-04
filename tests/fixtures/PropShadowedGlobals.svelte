@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 ticket: str = ""
 archive = {"ticket": {"state": "new"}}
 

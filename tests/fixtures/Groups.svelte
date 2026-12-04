@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # `bind:group` on the three shapes that used to fail differently, plus one group
 # per row of an {#each} — the case Svelte's own group identity cannot express.
 class Box:

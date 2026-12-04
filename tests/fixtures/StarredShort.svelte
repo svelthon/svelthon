@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A row a starred target cannot unpack: too short, or no iterable. `kind`
 # picks it, since each raises.
 kind: str = ""

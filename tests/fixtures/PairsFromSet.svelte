@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A dict fed pairs from a set: the key and the value land in it, not the pair.
 # A set holds only what hashes, so the value is an instance. And pairs that are
 # objects of the author's, which say through `__iter__` what they give.

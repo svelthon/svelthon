@@ -3,7 +3,7 @@
     import * as held from './queried_child.js';
 </script>
 
-<script lang="python">
+<script lang="py">
     # A Python child imported under a query: by `importjs`, by the
     # `<script module>`, or through a JavaScript module that re-exports it,
     # under a query that holds both quotes too.

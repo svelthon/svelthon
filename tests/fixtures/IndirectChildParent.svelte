@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Children reached through a module that re-exports them, or through a
 # namespace: no file the compiler reads tells their language, and they are
 # told apart once mounted.

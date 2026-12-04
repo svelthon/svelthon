@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # `inspect_with` is `$inspect(…).with(fn)` with the callable in front. The
 # callback is handed the kind — "init" or "update" — and then the values.
 #

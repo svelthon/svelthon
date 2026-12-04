@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # An action handed a state its parent owns, as it is or inside a Python
 # container, and one handed data of Python's own: the parent's action, or this
 # one's in Python.

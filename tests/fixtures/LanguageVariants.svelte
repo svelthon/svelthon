@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Each card imported under a query the test plugin answers with the other
 # card's text (`tests/variants.js`), and under one that keeps its language.
 importjs ToPython from "./LanguageCardNative.svelte?language=python"

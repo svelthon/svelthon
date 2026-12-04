@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A tag read once, given to a named slot of `<svelte:self>`, which takes no
 # `<svelte:fragment>`. Both are Svelte 4's, which Svelte 5 still renders.
 importjs Tool from "./NamedSlotTool.svelte"

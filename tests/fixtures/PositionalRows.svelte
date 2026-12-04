@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Rows Python iterates, taken apart by position in an {#each}, a keyed one, a
 # `then` and inside braces, as Python unpacks them; and a key of the index
 # alone, which takes no row apart.

@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # `(name := value)` is the one assignment Python allows inside an expression, so
 # the one a handler can hold. Here it writes the component's name.
 open = False

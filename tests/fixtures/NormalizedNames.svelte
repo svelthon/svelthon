@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Identifiers as Python reads them, normalized to NFKC: a ligature and an accent
 # written in two code points name what their plain spelling names, in the markup
 # as in the script, a name the markup declares included, read or written.

@@ -37,7 +37,7 @@ const mounted = (component) => {
 test.for([
     ['f-string style', '<style>Ada</style>'],
     ['f-string script', '<script>Ada</script>'],
-    ['language', '<script lang=python>Ada</script>'],
+    ['language', '<script lang=py>Ada</script>'],
     ['comment', 'ADA']
 ])('a tag quoted in %s is text', ([where, cpython]) => {
     expect(mounted(QuotedBlocks).querySelector(`[data-k="${where}"]`).textContent).toBe(cpython);
@@ -129,7 +129,7 @@ test('an element closes where Svelte closes it', () => {
 
     for (const parent of parents) {
         for (const next of names) {
-            const content = `<${parent}>x<${next}>y</${next}>\n<script lang="python">\nx = 1\n</script>`;
+            const content = `<${parent}>x<${next}>y</${next}>\n<script lang="py">\nx = 1\n</script>`;
 
             expect(pythonScript(content) !== null, `<${parent}> then <${next}>`).toBe(closing_tag_omitted(parent, next));
         }

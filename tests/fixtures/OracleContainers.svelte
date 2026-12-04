@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # The differential oracle's container matrix. A case is a shape, a holder, a
 # write and a read, `"list|module name|append|len"`: `tests/oracle.py` runs
 # this same script under CPython, and `tests/oracle-containers.test.js` mounts

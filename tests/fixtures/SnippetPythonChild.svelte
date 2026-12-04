@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A Python child rendering the snippet its Python parent gave, by its name,
 # through an alias, under a key, and kept in a JavaScript object, read back as
 # a field, a getter, a field of a field and an alias of the field: handed

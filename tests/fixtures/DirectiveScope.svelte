@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Directives whose callee or whose options no earlier test reached: a name the
 # markup declared, options in a container, an export the module replaces.
 importjs { mark, replace, native_options, leased, first, second } from './directive_live.js'

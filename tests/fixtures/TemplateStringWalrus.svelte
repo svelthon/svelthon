@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 count = 0
 shown = ""
 caption = "Ada"

@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { python } from '../src/lib/svelthon.js';
 
-const component = (count) => `<script lang="python">\ncount = ${count}\n</script>\n<p>{count}</p>`;
+const component = (count) => `<script lang="py">\ncount = ${count}\n</script>\n<p>{count}</p>`;
 
 const generated = (code) => {
     const id = code.match(/from ["'](virtual:svelthon\/[^"']+)["']/)[1];

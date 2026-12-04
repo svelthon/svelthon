@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A JavaScript collection changed by its own method with a key whose conversion
 # is refused.
 importjs { makeKey, makeCollection, arm, inspect } from "./conversion_once.js"

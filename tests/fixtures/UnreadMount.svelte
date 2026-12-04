@@ -1,7 +1,7 @@
 <script module>
 import { record } from './lifecycle_log.js';
 </script>
-<script lang="python">
+<script lang="py">
 # An `on_mount` that answers a generator, not a cleanup: Svelte reads no
 # cleanup there, and nothing walks it.
 def lazy():

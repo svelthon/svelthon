@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Svelte 5 reads `bind:value={x}` and `bind:value="{x}"` as the same thing, and
 # its own fixtures write the quoted form. The scanner used to see two doors, and
 # every rule lived behind one of them.

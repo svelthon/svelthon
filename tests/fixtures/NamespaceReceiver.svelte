@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Functions of a JavaScript namespace that read `this`: called with none, on
 # the namespace, as the script calls them; called on an element, as Svelte
 # calls a handler, on that one.

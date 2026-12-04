@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Three checkboxes in document order, so the clicks can be made in any order and
 # the answer compared with what Svelte gives for the same markup.
 picked = []

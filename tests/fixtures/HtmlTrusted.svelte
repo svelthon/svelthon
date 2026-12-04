@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # `{@html}` handed what an application's Trusted Types policy made. The
 # witness is `HtmlTrustedNative.svelte`.
 markup: object

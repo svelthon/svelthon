@@ -1,7 +1,7 @@
 <script module>
 import { record } from './lifecycle_log.js';
 </script>
-<script lang="python">
+<script lang="py">
 # What Svelte does not read is left unread: a generator a cleanup, a hook, an
 # action's `update` and `destroy` or a transition's `tick` answers is never
 # walked.

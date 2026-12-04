@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # An instance API: a function that returns a float, a coroutine, and one
 # written with the call form of `@export`.
 count = 0

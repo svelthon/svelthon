@@ -5,7 +5,7 @@
     }
 </script>
 
-<script lang="python">
+<script lang="py">
 # What a directive names is a function: one from JavaScript, a def of this
 # component, or a def of a Python module, named with its dot. Each row below
 # names one of them, and each one runs.

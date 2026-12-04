@@ -2,7 +2,7 @@
 const fractional = Promise.resolve(0.42);
 const absent = Promise.resolve(null);
 </script>
-<script lang="python">
+<script lang="py">
 import javascript
 from browser import aio
 

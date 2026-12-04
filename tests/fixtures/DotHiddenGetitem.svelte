@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A mapping whose metaclass hides `__getitem__` from a read of the class, or
 # raises while it is read: `obj["answer"]` never asks the metaclass, so it is
 # 42 in `python3`, and so is `obj.answer` in the markup.

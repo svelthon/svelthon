@@ -2,7 +2,7 @@
     import Exposed from './Exposed.svelte';
 </script>
 
-<script lang="python">
+<script lang="py">
 # The parent side: `bind:this` fills a name with the child itself, and what it
 # finds there is whatever the child exported.
 mine = None

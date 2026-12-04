@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Props written through a door of the namespace no rule of the compiler names,
 # `__getattribute__`: the door is read-only at run time.
 ticket: str

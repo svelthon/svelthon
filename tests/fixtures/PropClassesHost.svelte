@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A Python parent passing its child a value of its own, of the kind a test names.
 importjs Child from "./PropClassesChild.svelte"
 from prop_classes_shared import Shared

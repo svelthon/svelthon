@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A container taken out, left behind while its child changes, then put back.
 # `inner` lives in a closure, so no name watches it: taken out, it is a dead end.
 leaf = []

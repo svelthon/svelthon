@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # An action written in Python answers in each shape Svelte reads `update` and
 # `destroy` off: a dict, an instance, a function carrying both, an instance
 # that is callable itself, and a dict that is, its entries read and not its

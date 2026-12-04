@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Two boxes of one group, one of which a script takes out of the page while the
 # component stays mounted.
 picked = []

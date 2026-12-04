@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # The rows of a block computed from a dict of lists, a list of dicts, and a
 # prop, each in four ways, counting how often they are computed: a change
 # inside one row, then a row added.

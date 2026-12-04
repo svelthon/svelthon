@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Names JavaScript's `Object.prototype` spells, which Python's builtins do not
 # hold, bound by the module.
 constructor = 1

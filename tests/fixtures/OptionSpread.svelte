@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # An option whose value comes from a spread, the value the model holds: a plain
 # float, int or str, a NaN, or an instance of a subclass.
 kind: str = "float"

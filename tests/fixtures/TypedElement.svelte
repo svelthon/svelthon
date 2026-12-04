@@ -1,6 +1,6 @@
 <svelte:options customElement="typed-element" />
 
-<script lang="python">
+<script lang="py">
 # A custom element whose props are declared with their types: an attribute
 # arrives as the number, the flag or the list the annotation names.
 start: int = 0

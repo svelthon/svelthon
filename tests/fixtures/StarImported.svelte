@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Names bound by an import no statement lists, then a list among them
 # appended to in place.
 from starred_rows import *

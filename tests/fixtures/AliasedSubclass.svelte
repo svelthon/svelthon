@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A list subclass holding an attribute, mutated through an alias kept in a
 # closure: nothing ever reads `box.rows` again, so the handover that happens at
 # read time cannot cover this one. The initial walk is the only route.

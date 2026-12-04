@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # The Python counterpart, word for word, of tests/fixtures/JsAttrs.svelte.
 attrs = {"data-n": "0"}
 items = ["a"]

@@ -2,7 +2,7 @@
     import { key } from './computed_rest_keys.js';
 </script>
 
-<script lang="python">
+<script lang="py">
 # A row unpacked by a computed key and the rest: the key read is the key left
 # out. The witness is `ComputedRestNative.svelte`.
 rows = [{"first": 1, "second": 2, "third": 3}]

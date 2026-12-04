@@ -2,7 +2,7 @@
     import { cubicOut } from 'svelte/easing';
 </script>
 
-<script lang="python">
+<script lang="py">
     importjs { tweened } from "svelte/motion"
     importjs Child from "./Child.svelte"
     from helpers import double

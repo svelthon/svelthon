@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 kind: str = "item"
 tick: object = None
 items = [1.5]

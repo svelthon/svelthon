@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # An ordinary module's cache, filled from the template and from a derived, and
 # emptied by a handler. The witness is `PlainModuleCacheNative.svelte`.
 import plain_cache

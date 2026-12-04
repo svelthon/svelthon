@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Two rows handed one default list: two targets holding one value. Each row
 # offers its own choice. The second loop reaches the same rows by index, the
 # third by a keyed block that can be reordered.

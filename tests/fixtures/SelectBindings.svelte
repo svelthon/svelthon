@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Three selects over one set of options: a multiple one, and a single one bound
 # in each spelling. The options are floats, ints or dicts holding a float.
 kind: str = "float"

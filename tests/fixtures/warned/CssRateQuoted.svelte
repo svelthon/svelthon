@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # The CSS custom property of CssRates written between quotes, `--rate="{value}"`,
 # which Svelte warns about on a component and reads as the braced one.
 importjs Child from "../CssRateChild.svelte"

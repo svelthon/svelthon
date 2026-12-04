@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 kind: str = "if"
 bag = ["old", "other"]
 

@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # One rule and no option: compose, lowercase, keep every letter, digit and mark.
 # Django folds accents to ASCII and drops what will not fold.
 titles = [

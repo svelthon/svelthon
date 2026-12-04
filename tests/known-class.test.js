@@ -22,7 +22,7 @@ test.for([
     ['a string among text', '<p class="x {"active"}">x</p>', "<p class=\"x {'active'}\">x</p>"],
     ['a name, which may be any', '<p class={name}>x</p>', '<p class={name}>x</p>']
 ])('Svelte warns of the selectors a class written as %s cannot take, as of its own', async ([, py, js]) => {
-    const pySource = `<script lang="python">\non = True\noff = False\nname = "active"\n</script>\n${py}\n${style}`;
+    const pySource = `<script lang="py">\non = True\noff = False\nname = "active"\n</script>\n${py}\n${style}`;
     const jsSource = `<script>\nlet on = true;\nlet off = false;\nlet name = 'active';\n</script>\n${js}\n${style}`;
     const code = (await preprocess(pySource, [python()], { filename: 'Classes.svelte' })).code;
 

@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 import models
 importjs {greeting, facts} from "#lib/greet.remote.py"
 </script>

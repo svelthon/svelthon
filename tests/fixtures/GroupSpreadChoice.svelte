@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A box whose value comes from a spread, a value only itself is equal to, which
 # the model already holds.
 kind: str = "price"

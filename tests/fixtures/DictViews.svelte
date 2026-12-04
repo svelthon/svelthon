@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # The three live views of a dict, kept in names, read on paragraphs of their
 # own so a name that notifies cannot repaint one that does not.
 data = {"first": [1]}

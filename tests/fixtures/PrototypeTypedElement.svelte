@@ -1,6 +1,6 @@
 <svelte:options customElement="prototype-typed" />
 
-<script lang="python">
+<script lang="py">
 # Props annotated with classes of the author's spelled like properties of
 # `Object.prototype`: no type Svelte converts to.
 class constructor:

@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A container changed through `super()`: the method is looked up on the super
 # object, and the container it changes is that object's `__self__`.
 class Rows(list):

@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A box whose `value` is an instance of a subclass, followed or not by a spread
 # that gives it the plain value of the same text.
 kind: str = "count"

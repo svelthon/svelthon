@@ -7,7 +7,7 @@ const capture = (mutate, stop) => {
     kept = { mutate, stop };
 };
 </script>
-<script lang="python">
+<script lang="py">
 # A root that reads a list, and a way to mutate the list after the component
 # is gone.
 rows = []

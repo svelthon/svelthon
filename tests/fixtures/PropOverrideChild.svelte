@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A prop the child writes to: an override until the parent passes a new value,
 # and the declared default once the parent passes nothing again.
 amount: float = 0.25

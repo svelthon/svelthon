@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # The witness for SetMember.svelte, and the only difference is that the set is
 # named: `Bag(set)` redefines nothing.
 class Box:

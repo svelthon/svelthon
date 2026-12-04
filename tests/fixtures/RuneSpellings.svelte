@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # The markers spelled as Python reads them, by their NFKC form: full-width, a
 # ligature, mathematical letters, two on one line, and a string holding one,
 # which stays the author's.

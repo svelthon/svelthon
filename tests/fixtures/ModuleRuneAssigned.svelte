@@ -20,7 +20,7 @@
     export const names = [state, derived, effect, inspect, props, host].map((one) => one.name).concat(local());
 </script>
 
-<script lang="python">
+<script lang="py">
 count = 1
 </script>
 

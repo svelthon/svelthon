@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 set_context("amount", 0.42)
 set_context(0.5, "half")
 set_context("absent", None)

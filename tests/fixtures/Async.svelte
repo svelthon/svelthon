@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 from browser import aio
 
 plain = "no"

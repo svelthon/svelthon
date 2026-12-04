@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Elements to Svelte that no lowercase letter starts: their class follows
 # Python's truth, an empty list being false, however it is written.
 classes = {"active": [], "visible": True}

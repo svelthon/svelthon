@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Two props a JavaScript parent fills with a fractional number, or with null.
 import javascript
 

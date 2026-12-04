@@ -4,7 +4,7 @@
     import { on_mount, on_destroy } from './lifecycle_hooks.js';
 </script>
 
-<script lang="python">
+<script lang="py">
     value = 0
 </script>
 

@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # What a component's `async def` export resolves to, and what an `aio.Future`
 # it returns resolves to, is converted as a synchronous export's return value is.
 from browser import aio

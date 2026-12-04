@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 big = 2 ** 70
 mul = 3037000500 * 3037000500
 floor = -7 // 2

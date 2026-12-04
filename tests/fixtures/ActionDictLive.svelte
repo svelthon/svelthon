@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # An action whose `update` puts new callbacks in the dict it returned. The
 # witness is `ActionDictLiveNative.svelte`.
 importjs { acquire } from "./action_resources.js"

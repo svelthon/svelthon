@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # The same object in the same position as KeyMember.svelte, put there *after*
 # the watch began. The initial walk hands the watch to both halves of an entry;
 # an insertion has to keep that invariant rather than restate half of it.

@@ -1,7 +1,7 @@
 <script module>
 import { record } from './lifecycle_log.js';
 </script>
-<script lang="python">
+<script lang="py">
 from browser import aio
 
 

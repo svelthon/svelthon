@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Positional patterns read as JavaScript reads them: as many elements as the
 # pattern names positions, a hole being one and a trailing comma none, and each
 # element once, a default included.

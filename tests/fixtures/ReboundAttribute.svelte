@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A list read through an attribute, replaced or deleted, and the old one
 # changed: what the effect reads is the new list, or the fallback, and the old
 # one is nobody's business. A module name is the witness.

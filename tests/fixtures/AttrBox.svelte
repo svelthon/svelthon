@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # The witness for SlotBox.svelte: the same component without the two `__slots__`
 # lines, which is the whole difference.
 class Box:

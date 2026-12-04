@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # The type of the prop it is handed, beside the CSS custom property its parent
 # writes into the wrapper around it.
 number: object

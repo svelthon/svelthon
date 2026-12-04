@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Classes written as strings and as choices between strings, read by Svelte for
 # the selectors they may take.
 on = True

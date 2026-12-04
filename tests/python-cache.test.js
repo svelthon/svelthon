@@ -165,7 +165,7 @@ test('a Python component whose body is asked first after a save is served the bo
     });
     const client = server.environments.client;
     const saved = (word) => {
-        writeFileSync(file, `<script lang="python">\nimport helper\nlabel = "${word}"\n</script>\n\n<p>{label}</p>\n`);
+        writeFileSync(file, `<script lang="py">\nimport helper\nlabel = "${word}"\n</script>\n\n<p>{label}</p>\n`);
         server.watcher.emit('change', file);
     };
     // The component compiled, as its transform does, and the body it imports.

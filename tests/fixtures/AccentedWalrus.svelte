@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A call whose name ends on a letter `\w` does not know, with a walrus in its
 # arguments. The witness differs by one character: `cafe`.
 #

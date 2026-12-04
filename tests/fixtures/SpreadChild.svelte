@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 number: int = 0
 title: str = "missing"
 year: int = 0

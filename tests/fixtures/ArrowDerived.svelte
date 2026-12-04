@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
     count = 1
 
     # `=>` is the derived, written the way the state above it is written: one

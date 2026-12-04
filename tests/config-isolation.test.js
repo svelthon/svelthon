@@ -16,7 +16,7 @@ import { preprocess } from 'svelte/compiler';
 
 import { python, svelthon } from '../src/lib/svelthon.js';
 
-const COMPONENT = `<script lang="python">
+const COMPONENT = `<script lang="py">
 import shapes
 
 x = 1

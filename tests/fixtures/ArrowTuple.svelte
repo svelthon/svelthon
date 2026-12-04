@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 a = 1
 b = 2
 assigned = a, b

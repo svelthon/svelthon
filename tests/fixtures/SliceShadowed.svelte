@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A `slice` of the author's, which a subscript never calls: `items[0:1] = [9]`
 # writes the slice whatever `slice` names, and so does a template `:=`.
 items = [1, 2, 3]

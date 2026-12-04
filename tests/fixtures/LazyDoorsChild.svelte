@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 import lazy_doors
 value: object = None
 kind: str = ""

@@ -1,7 +1,7 @@
 <script module>
 import { record } from './lifecycle_log.js';
 </script>
-<script lang="python">
+<script lang="py">
 # A child taken out of its container, then mutated.
 kind: str = "list"
 child = []

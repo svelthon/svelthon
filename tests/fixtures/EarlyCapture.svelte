@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # The mutator is taken off the list inside the factory, before the list has a
 # module-level name and therefore before anything watches it.
 def make():

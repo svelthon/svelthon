@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Held tags under a dynamic parent that renders nothing, in a block and in a
 # snippet, and beside a snippet their element declares, in a `<div>` and in an
 # `<svg>`. The witness is `HeldWhereNative.svelte`.

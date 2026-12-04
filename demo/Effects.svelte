@@ -3,7 +3,7 @@
     import Js from './EffectJs.svelte';
 </script>
 
-<script lang="python">
+<script lang="py">
 # An effect belongs to an owner, and a function called at any moment has none.
 # Svelte answers "whoever is initialising", and it can, because it has a current
 # owner at run time. Svelthon wires effects at compile time and has none, so an

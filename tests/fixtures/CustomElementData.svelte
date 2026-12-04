@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 importjs {PROBE} from "./custom_probe.js"
 
 data = ["a", "b"]

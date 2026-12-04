@@ -2,7 +2,7 @@
     import Card from './SnippetCard.svelte';
 </script>
 
-<script lang="python">
+<script lang="py">
 # What a snippet is for: writing a piece of markup once and rendering it where
 # it is needed, with arguments. Every form, live, in the order an author meets
 # them. The code shown is held as strings so the braces reach the page instead

@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Patterns with a default over rows holding None, which takes the default as
 # JavaScript takes it for `undefined`, by the rule of every door.
 pairs = [[{"first": 5}, None], [{"first": 6}, 7]]

@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Slices a template `:=` writes through, as `items[0:1] = [9]` writes one, and
 # a key whose colon cuts no slice, a lambda's.
 items = [1, 2, 3]

@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Names the template declares in one spelling and reads in another that Python
 # takes for the same name (NFKC): a snippet's parameter both ways, an each item,
 # index and key, an await value, a template rune, a snippet rendered in a block.

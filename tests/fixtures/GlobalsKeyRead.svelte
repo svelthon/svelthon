@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 @export
 def write(value):
     global future

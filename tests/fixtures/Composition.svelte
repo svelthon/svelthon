@@ -4,7 +4,7 @@
     import Row from './Row.svelte';
 </script>
 
-<script lang="python">
+<script lang="py">
 class Item:
     def __init__(self, label, qty):
         self.label = label

@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A `__setattr__` that stores a *copy* of what it was given, which is an ordinary
 # way to defend an invariant, and keeps an alias to what it stored.
 #

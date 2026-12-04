@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # The dot in the markup finds a key as well as an attribute, the way Jinja's
 # does. In the script it does not, and a function of the script stays script
 # wherever it is called from: the rule belongs to the text of the markup.

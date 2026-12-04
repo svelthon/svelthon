@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A list a JavaScript parent binds, replaced and then grown by the child.
 rows: list = bindable([])
 

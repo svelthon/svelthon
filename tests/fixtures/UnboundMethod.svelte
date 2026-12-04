@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Two spellings of one mutation. The second reads `append` off the *type*, so
 # the list being changed is an argument rather than the receiver, and the watch
 # never saw it: the data grew and the page did not.

@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # What a parent holding `bind:this` may call, and what it may not. Only the
 # decorated ones cross; the rest stay the component's own business.
 count = 0

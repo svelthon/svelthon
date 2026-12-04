@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A key replaced by a value Python calls equal keeps its block, and with it
 # what the field holds; a different value makes a new one.
 ident = (1,)

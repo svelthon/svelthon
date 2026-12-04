@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # The same reads in the template and in a handler: an attribute of an instance
 # nobody watches, and one of a class through an instance the component watches.
 class Tile:

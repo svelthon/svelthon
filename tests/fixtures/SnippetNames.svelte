@@ -2,7 +2,7 @@
     import Taker from './SnippetTaker.svelte';
 </script>
 
-<script lang="python">
+<script lang="py">
 # A snippet handed to a child by its name, in every shape that reaches for it.
 tags = ["x", "y"]
 pick = True

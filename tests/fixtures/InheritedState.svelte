@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # State on a base class, read through an instance, a subclass, or an instance
 # of the base itself, written on the base or shadowed by a class between.
 kind: str = "instance"

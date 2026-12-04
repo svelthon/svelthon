@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Every mount of the child subscribes to the store's list, and no unmount ever
 # unsubscribes. `alive` is the roll call the children keep, and is right;
 # `subscribed` is what the list itself believes, and only ever goes up.

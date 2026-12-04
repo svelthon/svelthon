@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # The four template sites that were still JavaScript once expressions had moved
 # to Python: an {#each} iterable, {#key}, a declaration, {@html}.
 

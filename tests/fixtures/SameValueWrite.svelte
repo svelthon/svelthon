@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 kind: str = "state"
 tick: object = None
 ratio: float = 1.5

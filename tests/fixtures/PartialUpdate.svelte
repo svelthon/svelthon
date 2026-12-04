@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # The witness for PartialAugment.svelte, and the only difference is the line
 # inside `partial`: a method call rather than an augmented assignment, with the
 # same generator and the same caught error.

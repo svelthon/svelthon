@@ -4,7 +4,7 @@
     const answer = 42;
     const closing = '-->';
 </script>
-<script lang="python">
+<script lang="py">
 # Comment delimiters are the author's text inside a block, a comment only in
 # the markup: the commented module above is not the module.
 wrapped = "<!-- kept -->"

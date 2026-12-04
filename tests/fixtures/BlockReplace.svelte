@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A list a block declares, which a child replaces through a binding and then
 # leaves to the block when it goes.
 importjs BlockReplaceChild from "./BlockReplaceChild.svelte"

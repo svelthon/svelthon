@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # An effect's name written past its declaration, by `=` or by `del`: the
 # name's alone, and the effect keeps running the body it was declared with.
 notify: object

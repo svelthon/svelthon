@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
     # Rebinds a name of its own to a shared list as it goes, in its cleanup.
     shared: object = None
 

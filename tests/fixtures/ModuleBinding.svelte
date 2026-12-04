@@ -17,7 +17,7 @@
     export { same };
 </script>
 
-<script lang="python">
+<script lang="py">
 @export
 def read():
     # The name and the call, side by side: the call is the witness that the

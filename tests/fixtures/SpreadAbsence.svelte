@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # The same attributes written twice: gathered into a dict, and again on the
 # element beside it. Gathering them must not change what they mean.
 presses = 0

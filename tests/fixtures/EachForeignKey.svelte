@@ -3,7 +3,7 @@
     const external = { version: 0 };
 </script>
 
-<script lang="python">
+<script lang="py">
 # Rows handed anew, the same row in them, or the same rows computed again,
 # under a key that reads a JavaScript object's field, changed before: each walk
 # is a new row.

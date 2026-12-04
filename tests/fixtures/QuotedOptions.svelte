@@ -1,7 +1,7 @@
 <script module>
     const example = '<svelte:options customElement="quoted-example" />';
 </script>
-<script lang="python">
+<script lang="py">
 # An option written in a string of a script is the author's text, not the
 # component's option: nothing reads it, nothing rewrites it.
 level: int = 1

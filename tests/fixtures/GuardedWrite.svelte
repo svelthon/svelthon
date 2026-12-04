@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # An object that answers the subscript and refuses the write. In a template the
 # dot finds the key on the way in, so it has to write the key on the way out —
 # and carry back what the write says, rather than looking for somewhere else to

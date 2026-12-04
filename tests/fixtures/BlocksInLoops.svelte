@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A style and a script inside a loop are elements of the loop: the names it
 # declares reach the expressions after them, and their attributes are markup.
 rows = ["Ada"]

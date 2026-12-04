@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # `extend` consumes what the generator yielded before it raised, so the list
 # holds [1] even though the call did not finish. The notification used to run
 # only after a normal return, so the author caught the exception, the data had

@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A multiple select bound to a JavaScript array holding a NaN, an option for
 # each of its values.
 importjs { values } from "./foreign_nan.js"

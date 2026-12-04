@@ -28,12 +28,12 @@ const blocks = (name) =>
         .map(([, language, body], index) => ({ language, body, index }))
         .filter((one) => !ABBREVIATED.test(one.body));
 
-// A `.svelte` block is markup; only the `<script lang="python">` inside it is
+// A `.svelte` block is markup; only the `<script lang="py">` inside it is
 // this compiler's business, and a block without one is template alone.
 const script = (one) => {
     if (one.language === 'python') return one.body;
 
-    const found = one.body.match(/<script lang="python">([\s\S]*?)<\/script>/);
+    const found = one.body.match(/<script lang="py">([\s\S]*?)<\/script>/);
 
     return found === null ? null : found[1];
 };

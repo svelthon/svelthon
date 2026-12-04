@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Handlers read off a JavaScript object whose field the parent replaces in
 # place, by a member, between quotes, chosen by a conditional or an `or`, and
 # called by a lambda.

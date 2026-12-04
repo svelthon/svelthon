@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A name `__getattr__` refuses the first time it is asked and answers after,
 # on a dict that holds no key of it: read once, it is missing. Counted
 # untracked, as a render may not write state.

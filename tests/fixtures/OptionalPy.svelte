@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A Python child whose prop is optional, read with its default while the parent
 # passes nothing, and picked when its button is clicked.
 ticket: str = "fallback"

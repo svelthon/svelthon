@@ -49,7 +49,7 @@ test('a large template is rewritten in linear time', () => {
 // a custom element, and that parse counts the lines before each expression.
 test('the markup hook a build runs grows with the template', () => {
     const pre = python();
-    const script = '<script lang="python">\nrows = [1, 2]\nn = 1\n</script>\n';
+    const script = '<script lang="py">\nrows = [1, 2]\nn = 1\n</script>\n';
     const preprocessed = (n) => {
         const blocks = Array.from({ length: n }, (_, i) => `{#each rows as row}{#if row > ${i}}<b>{row + n}</b>{/if}{/each}`);
         const content = script + blocks.join('\n');

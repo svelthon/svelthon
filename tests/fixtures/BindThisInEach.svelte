@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # `bind:this` on an element of an `{#each}`, its target read off the row, a
 # dict's and an instance's. The witness is `BindThisInEachNative.svelte`.
 class Holder:

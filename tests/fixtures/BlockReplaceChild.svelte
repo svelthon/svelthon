@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Puts a list of its own in the binding its parent hands it.
 rows: object <=>
 fresh = [1]

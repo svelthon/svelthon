@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A value set apart from its `=` by blanks, which names an attribute that
 # changes what the binding beside it does: it is the value, never the
 # attribute it names. Svelte's witness is SpacedValueNamesNative.svelte.

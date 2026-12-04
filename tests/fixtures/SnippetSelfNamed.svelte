@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Snippets whose own scope binds the snippet's name: a parameter, by a
 # default, a pattern, both, or a spelling Python reads as the same name, and a
 # bare one; and a value the body declares, as state, as a derived, or from a

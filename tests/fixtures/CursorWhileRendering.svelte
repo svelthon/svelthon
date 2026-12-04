@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A cursor the component holds, which writes its index as it advances. Walked
 # by the template, the write is one to the component's state while it renders;
 # taken into a list by the script first, nothing is written while it renders.

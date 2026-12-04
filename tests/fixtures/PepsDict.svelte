@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 peps = [
     {"number": 8, "title": "Style Guide for Python Code", "year": 2001},
     {"number": 703, "title": "Making the GIL Optional", "year": 2023},

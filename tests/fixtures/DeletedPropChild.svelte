@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Props the child deletes, and its parent passes again.
 label: str = "a"
 level: int = bindable(1)

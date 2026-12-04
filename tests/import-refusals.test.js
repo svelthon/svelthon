@@ -17,7 +17,7 @@ import { compile } from '../src/lib/compile.js';
 const FILE = 'src/App.svelte';
 
 const compiled = (written) =>
-    preprocess(`<script lang="python">\nx = 1\n${written}\n</script>\n\n<p>{x}</p>\n`, [python()], {
+    preprocess(`<script lang="py">\nx = 1\n${written}\n</script>\n\n<p>{x}</p>\n`, [python()], {
         filename: FILE
     });
 
@@ -35,7 +35,7 @@ test.for([
 
 // The line is counted from where the body starts, after the tag's `>`: an
 // opening tag written over two lines made every line of the Python one too few.
-test.for([['<script lang="python">\nx = 1\nimport json\n', 3], ['<script\n    lang="python">\nx = 1\nimport json\n', 4]])(
+test.for([['<script lang="py">\nx = 1\nimport json\n', 3], ['<script\n    lang="py">\nx = 1\nimport json\n', 4]])(
     'the line is the file s own, for a tag laid out as %j',
     async ([opening, line]) => {
         await expect(preprocess(`${opening}</script>\n\n<p>{x}</p>\n`, [python()], { filename: FILE })).rejects.toThrow(

@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A write the template makes, which Svelte refuses, to the second element of a
 # JavaScript array whose first is a getter or a hole.
 importjs { makeRows } from "./refused_rows.js"

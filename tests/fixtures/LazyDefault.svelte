@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A default that reads an earlier name of its own pattern gets that name through
 # a function, and has to get the value itself: every kind a row may hold, read
 # once directly and once through the default.

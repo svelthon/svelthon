@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 importjs {first, second} from "./read_order.js"
 
 kind: str = "default"

@@ -9,7 +9,7 @@ import { preprocess, compile } from 'svelte/compiler';
 import { python, svelthon } from '../src/lib/svelthon.js';
 
 const line = '<p>{word.upper()} and {count + 1}</p><img src={pic}>';
-const script = '<script lang="python">\nword = "a"\ncount = 1\npic = "p.png"\n</script>\n\n';
+const script = '<script lang="py">\nword = "a"\ncount = 1\npic = "p.png"\n</script>\n\n';
 const source = `${script}${line}\n`;
 
 const configured = (warningFilter, dynamicCompileOptions) => {
@@ -148,7 +148,7 @@ test.for([
     // And on the last line of a file that ends without a newline, which the
     // declarations written after the markup share.
     for (const ending of ['\n', '']) {
-        const text = `<script lang="python">\nlabel = "Hello"\npicture = "p.png"\n</script>\n\n${markup}${ending}`;
+        const text = `<script lang="py">\nlabel = "Hello"\npicture = "p.png"\n</script>\n\n${markup}${ending}`;
         const api = configured();
         const { code, map } = await preprocess(text, [python()], { filename });
         const { compiled } = await api.compileSvelte({ filename }, code, api.options, undefined, map);

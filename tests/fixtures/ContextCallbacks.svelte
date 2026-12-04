@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Callables shared by context, read by a JavaScript child and by a Python one.
 class Doubler:
     def __init__(self):

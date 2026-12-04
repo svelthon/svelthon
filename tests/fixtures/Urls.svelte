@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # The word the three engines share, with the platform behind it — and without
 # the `/` that Django and Jinja both leave through.
 tag = "a/b"

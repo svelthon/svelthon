@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A name the script assigned holds whichever child it is handed, and is told
 # apart once mounted: a Python child reads the Python values, a JavaScript one
 # JavaScript's own, by every way a prop is written.

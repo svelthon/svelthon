@@ -2,7 +2,7 @@
     export const badge = 'from the module script';
 </script>
 
-<script lang="python">
+<script lang="py">
 label: str
 </script>
 

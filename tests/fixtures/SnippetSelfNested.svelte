@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A snippet whose body declares a snippet of its own name, handed to a Python
 # child: it is announced as itself, and its arguments stay Python's.
 importjs SnippetTypesConsumer from "./SnippetTypesConsumer.svelte"

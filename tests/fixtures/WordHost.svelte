@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # The word, in a string, in the places an ordinary program writes it. None of
 # them is a read of the injected `host`, and a component that held any of them
 # used to emit `$host()` and fail to compile outside a custom element.

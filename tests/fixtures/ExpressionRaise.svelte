@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 import raising_mod
 zero = 0
 

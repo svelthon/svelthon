@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # An object that leaves a class, by new bases or by a new `__class__`, read by
 # an effect that then writes the class it left, a few times at most; and a
 # method its new class is given afterwards.

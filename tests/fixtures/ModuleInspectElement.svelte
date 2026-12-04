@@ -5,7 +5,7 @@
     const inspect = (value) => value;
 </script>
 
-<script lang="python">
+<script lang="py">
     amount: int = inspect(1)
 </script>
 

@@ -8,7 +8,7 @@ function grow() {
 }
 </script>
 
-<script lang="python">
+<script lang="py">
 value__ = 7
 
 

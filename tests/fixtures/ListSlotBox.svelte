@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A list subclass with a slot. Brython keeps it as an array, its elements at the
 # indices and its slot beside them. The methods read the slot through
 # `object.__getattribute__`, so no ordinary attribute read hands it the watch:

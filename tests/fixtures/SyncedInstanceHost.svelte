@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
     importjs SyncedInstanceChild from "./SyncedInstanceChild.svelte"
 
     class Counter:

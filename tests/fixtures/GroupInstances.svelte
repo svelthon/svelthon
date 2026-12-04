@@ -2,7 +2,7 @@
     import GroupBox from './GroupBox.svelte';
 </script>
 
-<script lang="python">
+<script lang="py">
 # Two instances of one component, handed the same empty list. The binding text is
 # `selected` in both, and the list they start from is one object — so neither the
 # expression nor the value tells the two groups apart.

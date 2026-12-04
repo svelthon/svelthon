@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A list bound at module level by each statement that assigns a value, then
 # appended to by a handler, with no `global`: Python needs none to mutate in
 # place. `plain` is the witness. One paragraph per name, so a name that

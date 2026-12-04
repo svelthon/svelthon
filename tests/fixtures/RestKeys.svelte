@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A key taken by a computed key and left out of `**rest`: an int, a str and a
 # bool, on JavaScript rows, and the int on a dict.
 importjs {years, flags} from './rest_keys.js'

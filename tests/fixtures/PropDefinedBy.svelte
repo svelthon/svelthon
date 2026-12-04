@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Props written by what a definition evaluates as it runs, a default, a
 # lambda's default, a decorator's argument, in the module's scope; and props
 # named as Object's own members, with a default computed and with none.

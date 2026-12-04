@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Hooks bound by `=` rather than by `def`: the value the name holds once the
 # script has run is the hook, whichever statement bound it.
 log: object = None

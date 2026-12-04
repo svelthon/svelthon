@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # The same function under another name: the witness for ImportedBindable.
 importjs {bindable as calculate} from "./imported_bindable.js"
 value: int = calculate(7)

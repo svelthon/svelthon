@@ -158,7 +158,7 @@ describe('the walrus', () => {
 // catastrophic, and silently so.
 describe('overMarkup walks the markup and nothing else', () => {
     const component = [
-        '<script lang="python">',
+        '<script lang="py">',
         'sizes = {"a": 1}',
         'label = f"{sizes}"',
         '</script>',
@@ -204,7 +204,7 @@ describe('overMarkup walks the markup and nothing else', () => {
     // never handed to the script hook at all.
     test('a closing tag may hold whitespace before its bracket', () => {
         const spaced = [
-            '<script lang="python">',
+            '<script lang="py">',
             'sizes = {"a": 1}',
             '</script >',
             '<p>{label}</p>',
@@ -326,7 +326,7 @@ describe('the collector', () => {
 // What the editor colours. The ranges are the answer the compiler already
 // computes, borrowed rather than guessed at a second time.
 describe('pythonRanges', () => {
-    const component = '<script lang="python">\nname = "x"\n</script>\n\n<p>{name}</p>\n';
+    const component = '<script lang="py">\nname = "x"\n</script>\n\n<p>{name}</p>\n';
 
     test('finds the expression inside the markup', () => {
         const ranges = pythonRanges(component);
@@ -366,7 +366,7 @@ describe('pythonRanges', () => {
     });
 
     test('a component with no markup expression has none', () => {
-        expect(pythonRanges('<script lang="python">\nname = "x"\n</script>\n<p>plain</p>')).toEqual([]);
+        expect(pythonRanges('<script lang="py">\nname = "x"\n</script>\n<p>plain</p>')).toEqual([]);
     });
 });
 
@@ -476,7 +476,7 @@ describe('moduleImports', () => {
     });
 
     test('an instance script is not a module script', () => {
-        expect(moduleImports('<script lang="python">\nx = 1\n</script>')).toEqual([]);
+        expect(moduleImports('<script lang="py">\nx = 1\n</script>')).toEqual([]);
     });
 
     // Quoted in a comment, a block is documentation: the one below it is read.
@@ -583,14 +583,14 @@ describe('a declaration in a string of a script', () => {
 describe('the attributes that select a script', () => {
     test('a word module inside another attribute does not make the module script', () => {
         const source =
-            '<script lang="python" generics="T extends { module: string }">\nx = 1\n</script>\n' +
+            '<script lang="py" generics="T extends { module: string }">\nx = 1\n</script>\n' +
             "<script module>\n    const shared = 'ok';\n</script>";
 
         expect(moduleImports(source)).toEqual(['shared']);
     });
 
-    test('lang=python inside another attribute does not make a Python script', () => {
-        expect(pythonScript('<script title="lang=python">\nconst x = 1;\n</script>')).toBeNull();
+    test('lang=py inside another attribute does not make a Python script', () => {
+        expect(pythonScript('<script title="lang=py">\nconst x = 1;\n</script>')).toBeNull();
     });
 
     test('control: context="module" still does', () => {
@@ -602,7 +602,7 @@ describe('the attributes that select a script', () => {
 // component's, inside an element or a block it is an element, and in a string,
 // an attribute's value or a comment it is text.
 describe('the script of a component', () => {
-    const PYTHON = "<script lang='python'> x = 1 </script>";
+    const PYTHON = "<script lang='py'> x = 1 </script>";
     const MODULE = "<script module> const shared = 'ok'; </script>";
 
     test.for([

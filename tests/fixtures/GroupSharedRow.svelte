@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # One object in two rows: Svelte keeps a group per iteration, so each row's
 # boxes are a group of their own, writing the shared field in turn.
 class Row:

@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Containers a component owns through its props' defaults, bindable or not,
 # and names deleted with `del`.
 rows: list = bindable([])

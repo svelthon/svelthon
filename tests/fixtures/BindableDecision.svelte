@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A bindable prop the child proposes a value for, a list, a dict or a number,
 # which the parent's setter may refuse, normalize or accept.
 value: object = bindable()

@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # An `on_mount` the component binds to another function after it is made and
 # before the first flush.
 record: object

@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A dict whose key is a number, handed to a JavaScript child as a prop.
 importjs MappingKeysChild from './MappingKeysChild.svelte'
 

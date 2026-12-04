@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A function in a key is equal to itself alone: a new one from the same factory
 # makes a new block, the same one in a new container keeps it.
 kind: str = "tuple"

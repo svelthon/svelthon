@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
     # A Python parent's snippet, rendered by a Python child.
     importjs Child from "./DocumentChild.svelte"
 </script>

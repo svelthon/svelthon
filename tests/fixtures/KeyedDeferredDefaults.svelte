@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Keyed `{#each}` over patterns whose default waits for a row unpacked by key
 # or around a star: the key reads the names the default binds, as the block
 # does. An explicit `NULL` is a value, and no default stands in for it.

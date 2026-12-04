@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # The three spellings of a derived, deleted, then written: absent, then holding
 # the value for good, with no body left to come back to.
 base = 1

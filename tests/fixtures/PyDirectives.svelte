@@ -15,7 +15,7 @@
     }
 </script>
 
-<script lang="python">
+<script lang="py">
 # Every directive here takes its value in Python. `use:` and `transition:` name
 # their function in the directive, so the value is only an options dict — and a
 # Brython dict exposes its keys as JavaScript properties, which is what lets

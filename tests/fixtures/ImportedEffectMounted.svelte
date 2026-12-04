@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
     # `effect` imported from JavaScript, beside a hook: the `$effect` the hook is
     # run by was read by Svelte as a store of the import, and the component did
     # not mount.

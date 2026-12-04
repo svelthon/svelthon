@@ -1,5 +1,5 @@
 // A `>` inside a quoted value of the `<script>` tag. The tag was read up to the
-// first `>`, quotes or not: with the value ahead of `lang="python"` the markup
+// first `>`, quotes or not: with the value ahead of `lang="py"` the markup
 // pass saw no Python and left the template JavaScript's, so `{#if rows}` read an
 // empty list as true, while the script pass, handed Svelte's own reading of the
 // attributes, compiled it as Python. With `lang` first, the body was taken to

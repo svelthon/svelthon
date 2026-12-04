@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Every spelling a group value can be written in, on one component, with
 # something under each of them that moves. The witness beside it is
 # `GroupQuotedNative.svelte`, the same markup in Svelte's own language: what it

@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 class Row:
     def __init__(self):
         self.name = "ok"

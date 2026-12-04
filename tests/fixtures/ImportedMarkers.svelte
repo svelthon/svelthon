@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Functions imported from JavaScript under a marker's name are the author's:
 # a call to one is a call, assigned or alone, and its value is data.
 importjs {inspect} from './imported_markers.js'

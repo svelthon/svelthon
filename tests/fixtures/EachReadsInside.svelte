@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Rows a block computes by reading inside them, one way per `kind`, and a
 # change inside one row that moves, drops or brings a row: the block shows
 # what the computation gives now (`expected`).

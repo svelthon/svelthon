@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # State kept on a function's attributes or a class's, or on an instance's, the
 # witness: Python lets each hold it, and each mutation below is written in
 # Python.

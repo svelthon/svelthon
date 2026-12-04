@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A linked list built by a loop and held by a name: the watch takes every node
 # in hand at mount, and a change at the tail climbs every link back up.
 size: int = 20000

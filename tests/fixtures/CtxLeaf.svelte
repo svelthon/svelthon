@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 theme = get_context("theme")
 missing = get_context("nope")
 </script>

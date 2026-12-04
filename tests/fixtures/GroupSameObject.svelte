@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # One object two boxes stand for, whose `==` says no even to itself: Python's
 # `in` and `list.remove` take it by identity first.
 initial: bool = False

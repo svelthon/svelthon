@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 model: object
 act: object = None
 </script>

@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Two checkboxes of one group, keyed by a float a snippet is handed.
 bag = {0.5: [], -0.0: []}
 </script>

@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # One Python callback through every position a JavaScript child can receive it
 # by, and a library call beside them; a callback prop that writes; an
 # attachment whose expression re-runs while naming the same function.

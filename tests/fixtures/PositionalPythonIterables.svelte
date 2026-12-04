@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Python iterables a snippet's positional pattern takes apart, as Python
 # unpacks them: as far as the pattern reads, and never a step further.
 def counted():

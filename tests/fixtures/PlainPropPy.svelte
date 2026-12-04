@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # An object JavaScript hands as a prop, read in an attribute, a text and an
 # expression, beside a count that renders the page again.
 obj: object

@@ -1,7 +1,7 @@
 <script module>
 import { record } from './lifecycle_log.js';
 </script>
-<script lang="python">
+<script lang="py">
 # Roots used while the body runs: one stopped by its name, one kept under
 # another name and stopped later. A root's destructor is its name's as soon as
 # its `def` has run.

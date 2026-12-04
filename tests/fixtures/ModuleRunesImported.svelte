@@ -5,7 +5,7 @@
     export { derived };
 </script>
 
-<script lang="python">
+<script lang="py">
 name = "x"
 </script>
 

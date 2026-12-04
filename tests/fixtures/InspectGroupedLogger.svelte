@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Callables handed to `inspect_with` in parentheses that group them, which
 # change nothing in Python: each logs as the bare one does. They record outside
 # the component, since Svelte forbids writing to state from inside `$inspect`.

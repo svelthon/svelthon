@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A directive naming a module: the value beside it is Python, but the name
 # itself is read as JavaScript, where `import` binds nothing.
 import directive_mod

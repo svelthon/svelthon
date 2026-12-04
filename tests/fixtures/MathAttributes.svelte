@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # MathML's attributes are text: a fence's `open` is its delimiter, by name, by
 # spread or by a call's spread, where HTML's `open` is a truth. And an HTML
 # element in a formula, under a text integration point or an SVG

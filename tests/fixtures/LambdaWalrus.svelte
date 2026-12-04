@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # `date` bound by a walrus inside a lambda is the lambda's own: the helper of
 # that name stays the module's.
 extract = lambda row: (date if (date := row.get("date")) else "missing")

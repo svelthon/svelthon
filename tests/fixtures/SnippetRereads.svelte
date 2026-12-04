@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Snippet parameters and the names a pattern takes, read where they are read:
 # a JavaScript row changed in place, then rendered again for another reason.
 # And a call the author wrote held until what it reads changes. The witness is

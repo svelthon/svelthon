@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 class Acc:
     def __init__(self, n):
         self.n = n

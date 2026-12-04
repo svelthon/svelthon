@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A decorator above `@derived` that imports a store for the first time: the
 # store's own declarations mark their namespace, not this one, whose binding
 # is still the declaration's.

@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A declaration whose decorator raises: the derived is never written.
 def decorate(fn):
     raise ValueError("rejected")

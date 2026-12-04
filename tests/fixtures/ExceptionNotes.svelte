@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # An exception's notes, read by the page, added in each way Python allows: the
 # method, the method kept as a value, the method reached through the type. And
 # what the engine writes on an exception as it raises it: its cause, its

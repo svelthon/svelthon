@@ -16,7 +16,7 @@ const room = mkdtempSync(join(tmpdir(), 'svelthon-children-'));
 
 afterAll(() => rmSync(room, { recursive: true, force: true }));
 
-const parent = `<script lang="python">\nimportjs Child from "./Child.svelte"\nprice = 0.5\n</script>\n\n<Child {price} />\n`;
+const parent = `<script lang="py">\nimportjs Child from "./Child.svelte"\nprice = 0.5\n</script>\n\n<Child {price} />\n`;
 const child = join(room, 'Child.svelte');
 const filename = join(room, 'Parent.svelte');
 
@@ -30,7 +30,7 @@ test('the child read is a dependency, and its language decides the prop', async 
     expect(forJavaScript.dependencies).toContain(child);
     expect(forJavaScript.code).not.toMatch(/__brycomp_expr_child_/);
 
-    writeFileSync(child, '<script lang="python">\nprice: float\n</script>\n<p>{price}</p>\n');
+    writeFileSync(child, '<script lang="py">\nprice: float\n</script>\n<p>{price}</p>\n');
 
     const forPython = await compiled();
 

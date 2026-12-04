@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A name read off a sequence by a target with a default: the sequence refuses a
 # string key, which says it holds no such name, a subclass's as much. A
 # `__getitem__` of the author's that refuses says something else.

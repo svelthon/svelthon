@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A pre effect whose cleanup reads a global as it runs, which a component
 # unmounted before its first flush runs at once.
 capture: object

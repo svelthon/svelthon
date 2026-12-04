@@ -25,7 +25,7 @@ test.for(['title=bind:checked', 'title = class:active', 'title=style:color', 'ti
     'a value spelled as a directive is kept as text: <input %s>',
     async (attribute) => {
         const markup = `<input ${attribute}>`;
-        const { code } = await preprocess(`<script lang="python">\nx = 1\n</script>\n${markup}`, python(), {
+        const { code } = await preprocess(`<script lang="py">\nx = 1\n</script>\n${markup}`, python(), {
             filename: 'src/Probe.svelte'
         });
 

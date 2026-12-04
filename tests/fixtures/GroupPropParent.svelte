@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # `group` on a component is an ordinary prop, and its binding crosses as any
 # other does: the JavaScript child reads a number, or nothing for None, and
 # what it writes back is a float.

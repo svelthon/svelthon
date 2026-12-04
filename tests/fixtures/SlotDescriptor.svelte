@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # One slot written and deleted by four routes. The last two go through the
 # member descriptor, which writes the storage without `$setattr`.
 path: str = "assignment"

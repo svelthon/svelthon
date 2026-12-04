@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Attributes glued to what comes before them, as Svelte reads them: after a
 # spread, an attachment or a shorthand, which a name read across their braces
 # became part of, and after a value this pass writes braced, a shorthand or a

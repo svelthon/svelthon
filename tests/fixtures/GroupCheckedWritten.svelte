@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A box and a radio whose `checked` the markup writes, both groups empty: what
 # Svelte wrote is the markup's, not a reader's click, so the model stays empty.
 boxes = []

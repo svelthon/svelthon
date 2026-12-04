@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A derived runs when its value is read, and only then: deleting its name
 # reads no value.
 @derived

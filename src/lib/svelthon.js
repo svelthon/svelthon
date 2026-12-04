@@ -7,6 +7,7 @@ import * as nodeModule from 'node:module';
 
 import {
     overMarkup,
+    PYTHON_LANG,
     declaresPython,
     pythonScript,
     strayPythonScript,
@@ -232,7 +233,7 @@ function refuseStrayPython(content, filename, root) {
     if (at === -1) return;
 
     throw new SyntaxError(
-        `svelthon — this \`<script lang="python">\` stands inside an element or a block, ` +
+        `svelthon — this \`<script lang="py">\` stands inside an element or a block, ` +
             `where Svelte reads it as an element of the page and not as the component's ` +
             `script, so the markup would stay JavaScript. Move it to the top level of the ` +
             `file, outside every element and every block; an element whose closing tag is ` +
@@ -994,7 +995,7 @@ export function python(options = {}) {
         markup({ content, filename }) {
 
             // The template language follows the script language, with no third
-            // mode: a component without `lang="python"` is a JavaScript
+            // mode: a component without `lang="py"` is a JavaScript
             // component and stays one, exactly as a .js file is untouched by
             // TypeScript. Python semantics are opt-in, per file, by declaring
             // Python, never injected behind an author's back.
@@ -1123,11 +1124,11 @@ export function python(options = {}) {
         script({ content, attributes, filename }) {
             // Read as `pythonScript` reads the tag, by names in any case: Svelte
             // hands them over as written, and the two passes have to agree that
-            // `<script LANG="python">` is Python.
+            // `<script LANG="py">` is Python.
             const named = (wanted) => Object.keys(attributes).find((key) => key.toLowerCase() === wanted);
             const langKey = named('lang');
 
-            if (langKey === undefined || attributes[langKey] !== 'python') return;
+            if (langKey === undefined || attributes[langKey] !== PYTHON_LANG) return;
 
             const { [langKey]: lang, [CALL]: call, ...rest } = attributes;
             const about = calls.take(call);
@@ -1200,7 +1201,7 @@ export function python(options = {}) {
             generated.set(body, { ...withPrelude(module, map, prelude), own, numbering: slots.get(own), component: filename });
 
             // The content is JavaScript now, so the tag must stop claiming
-            // otherwise. Leaving `lang="python"` in place is invisible to the
+            // otherwise. Leaving `lang="py"` in place is invisible to the
             // Svelte compiler, which parses the content as JavaScript either
             // way, but every tool downstream reads the attribute and refuses:
             // `svelte-check`, installed by 93% of SvelteKit projects, would

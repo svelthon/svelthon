@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 picked = ["a"]
 choice = "a"
 </script>

@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # An exported name its own functions bind again, and give back.
 @export
 def action():

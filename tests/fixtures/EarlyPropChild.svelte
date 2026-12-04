@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A pre effect whose cleanup reads the prop its Python parent passes, its
 # decorator spelled over two lines, as Python lets it be.
 n: object

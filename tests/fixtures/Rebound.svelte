@@ -1,7 +1,7 @@
 <script module>
 import { record, recordOld } from './rebound_log.js';
 </script>
-<script lang="python">
+<script lang="py">
 # `old` keeps the first list after `rows` is rebound to another one.
 rows = []
 old = rows

@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # An attachment handed by a spread, under Svelte's attachment key, onto an
 # element and to a JavaScript child that spreads it onto its own. The witness
 # is `AttachSpreadNative.svelte`.

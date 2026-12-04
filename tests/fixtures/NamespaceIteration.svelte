@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Iterating the module's globals() while the module binds a name ends the walk,
 # as CPython ends it; replacing a value does not.
 value = 1

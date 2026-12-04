@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A Python parent handing None to a JavaScript child it holds by a name it
 # assigned, by every way a prop is written, and to the child its import names.
 importjs Native from "./HeldNoneChild.svelte"

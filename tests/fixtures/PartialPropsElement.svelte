@@ -7,7 +7,7 @@
     },
 }} />
 
-<script lang="python">
+<script lang="py">
 # One prop configured by the author, after a trailing comma and beside a name
 # the script does not declare: the other two are observed all the same. The
 # witness is `PartialPropsElementNative.svelte`.

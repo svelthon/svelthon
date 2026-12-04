@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A read the template makes that calls a mutator of a set, a dict or a list,
 # or of a JavaScript `Set` or `Map`, changing nothing, or something.
 importjs { jsSet, jsMap, frameSet, frameMap, crossing } from "./js_collections.js"

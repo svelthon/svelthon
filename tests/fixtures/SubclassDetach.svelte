@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # One child in a list, a dict or a set, or in a subclass of one, then taken
 # out: what reads the container is told about the child while it holds it,
 # and not once it has left.

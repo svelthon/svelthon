@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # What a teardown reads after a change that runs its effect again: a name as
 # Svelte hands it, the value before; a dict, a list and an instance changed in
 # place as they are now; what the run kept for it, what the run saw; and a dict

@@ -137,7 +137,7 @@
         while ((block = blocks.exec(code))) {
             parts.push(...markup(code.slice(cursor, block.index)));
             parts.push(...markup(block[1]));
-            parts.push(...(/lang=["']python["']/.test(block[1]) ? python(block[2]) : js(block[2])));
+            parts.push(...(/lang=["']py["']/.test(block[1]) ? python(block[2]) : js(block[2])));
             parts.push(...markup(block[3]));
             cursor = block.index + block[0].length;
         }

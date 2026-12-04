@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 rows = [1, 2]
 </script>
 

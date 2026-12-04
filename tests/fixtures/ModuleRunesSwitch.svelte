@@ -12,7 +12,7 @@
     }
 </script>
 
-<script lang="python">
+<script lang="py">
 count = 0
 </script>
 

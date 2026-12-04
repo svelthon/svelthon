@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # An `__eq__` of the author's that raises. Deciding which member of a group is
 # selected asks Python's `==`, so the failure belongs to the author and has to
 # reach them — answering "not equal" would be plausible and wrong.

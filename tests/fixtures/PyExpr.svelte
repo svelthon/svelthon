@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 class Item:
     def __init__(self, label):
         self.label = label

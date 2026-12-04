@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Rows the iterable makes at each call, a tuple holding a row the component
 # watches, keyed by the tuple itself; and the same row walked by `enumerate()`,
 # whose pairs are made anew at each walk and keep their block.

@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
     # A root whose name holds its destructor, under the name of a hook.
     importjs {record} from "./lifecycle_log.js"
 

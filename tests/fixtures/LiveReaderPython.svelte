@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A Python child handed the same dict, as a prop and through a context.
 state: object = None
 </script>

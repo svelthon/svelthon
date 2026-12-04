@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
     # A Python child a JavaScript library kept and Python read back: by name
     # off an object, through a getter, deeper down, off a namespace, or handed
     # back by a function, beside the child imported as it is.

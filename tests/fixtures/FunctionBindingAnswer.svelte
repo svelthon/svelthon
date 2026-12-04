@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # What a setter answers is nobody's: a generator it returns is never walked,
 # answered at once or by a coroutine.
 text = "initial"

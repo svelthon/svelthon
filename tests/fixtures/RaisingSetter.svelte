@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A `__setattr__` and a `__delattr__` of the author's that act and then raise. An
 # exception undoes neither, so the page has to follow the model. A flag chooses
 # which pair raises, so the witness differs by that word alone.

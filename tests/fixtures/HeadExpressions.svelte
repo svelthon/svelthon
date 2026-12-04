@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A head whose title and attributes read an expression at the markup's level,
 # which the pass holds in a derived everywhere else, a spread a call makes
 # among them.

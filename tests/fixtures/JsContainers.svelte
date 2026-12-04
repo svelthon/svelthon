@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A JavaScript container Python holds, changed by its own methods: a `Set` and a
 # `Map` under a module name, a `Set` held by an instance, and one a class of the
 # author's keeps behind a method of its own.

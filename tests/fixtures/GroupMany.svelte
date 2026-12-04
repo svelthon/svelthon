@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Two hundred checkboxes in one group, mounted together: what putting them in
 # document order costs, and that the order is still the document's.
 rows = list(range(200))

@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A default in a destructuring reads the names beside it, not only the ones the
 # module holds. `first` is here so a target that binds its own `first` can be
 # seen to mask it.

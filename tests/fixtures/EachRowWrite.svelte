@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Bound selects whose model Svelte writes as it mounts, in a keyed block: the
 # key and a read of each row count how often they run.
 importjs { count } from "./counting.js"

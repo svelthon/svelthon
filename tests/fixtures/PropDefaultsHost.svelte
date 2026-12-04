@@ -2,7 +2,7 @@
     import PropDefaults from './PropDefaults.svelte';
 </script>
 
-<script lang="python">
+<script lang="py">
 # A Python parent binding the child's bindable list.
 items = [1]
 child = None

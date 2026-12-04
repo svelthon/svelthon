@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A row is a mapping by its class, not by a field or a property called `keys`.
 
 

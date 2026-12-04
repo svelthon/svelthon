@@ -7,7 +7,7 @@
     export enum Ticket { Ready = 7 }
 </script>
 
-<script lang="python">
+<script lang="py">
 count = 1
 </script>
 

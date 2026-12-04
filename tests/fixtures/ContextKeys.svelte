@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A context key is equal as a dict key is: another literal, an equal number
 # of another type or an equal tuple finds the entry, and a NaN finds only
 # its own.

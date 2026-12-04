@@ -31,7 +31,7 @@ const bodyOf = (code) => code.match(/from "(virtual:svelthon\/[^"]+)"/)[1];
 describe('the props a written-out customElement option is given', () => {
     const written = (props) =>
         `<svelte:options customElement={{\n    tag: 'x-el',\n    props: ${props},\n}} />\n\n` +
-        `<script lang="python">\nfirst: str = "a"\nmiddle: int = 1\nlast: str = "z"\n</script>\n\n<p>{first}</p>\n`;
+        `<script lang="py">\nfirst: str = "a"\nmiddle: int = 1\nlast: str = "z"\n</script>\n\n<p>{first}</p>\n`;
 
     const read = (source) => {
         const { code } = python().markup({ content: source, filename: 'X.svelte' });
@@ -55,7 +55,7 @@ describe('the props a written-out customElement option is given', () => {
     // And `{null}`, which declares nothing, is left to Svelte, which skips it:
     // written out as props, it made an element where Svelte makes none.
     test('customElement={null} is left as it is written', () => {
-        const source = '<svelte:options customElement={null} />\n\n<script lang="python">\nfirst: str = "a"\n</script>\n\n<p>{first}</p>\n';
+        const source = '<svelte:options customElement={null} />\n\n<script lang="py">\nfirst: str = "a"\n</script>\n\n<p>{first}</p>\n';
 
         expect(python().markup({ content: source, filename: 'X.svelte' }).code).toContain('<svelte:options customElement={null} />');
     });
@@ -72,24 +72,24 @@ test('a custom element prop takes its type from its own annotation, not a class 
 });
 
 // The template language follows the script language, with no third mode: a
-// component without `lang="python"` is a JavaScript component and stays one.
+// component without `lang="py"` is a JavaScript component and stays one.
 // Python semantics are opt-in, per file — never injected behind an author's back.
 describe('the preprocessor decides by the script tag', () => {
     const pre = python();
 
-    test('a component without lang="python" is left untouched', () => {
+    test('a component without lang="py" is left untouched', () => {
         expect(pre.markup({ content: '<script>let a = 1</script>\n<p>{a}</p>', filename: 'A.svelte' }))
             .toBeUndefined();
     });
 
     test('a component with it has its markup rewritten', () => {
         const out = pre.markup({
-            content: '<script lang="python">\ncount = 0\n</script>\n<p>{count}</p>',
+            content: '<script lang="py">\ncount = 0\n</script>\n<p>{count}</p>',
             filename: 'B.svelte'
         });
 
         expect(out.code).toContain('__brycomp_expr_0_memo');
-        expect(out.code).toMatch(/<script [^>]*\blang="python">/);
+        expect(out.code).toMatch(/<script [^>]*\blang="py">/);
     });
 
     // HTML allows whitespace before the `>` of a closing tag and Svelte's parser
@@ -103,7 +103,7 @@ describe('the preprocessor decides by the script tag', () => {
         ([closing]) => {
             expect(() =>
                 pre.markup({
-                    content: `<script lang="python">\ncount = 0\n${closing}\n<p>{count}</p>`,
+                    content: `<script lang="py">\ncount = 0\n${closing}\n<p>{count}</p>`,
                     filename: 'Spaced.svelte'
                 })
             ).toThrow(/only recognises `<\/script>`/);
@@ -131,7 +131,7 @@ describe('the preprocessor decides by the script tag', () => {
                 // Svelte's own answer, which the script hook below cannot be
                 // talked out of: this is the half the detector has to match.
                 script: ({ attributes }) =>
-                    void (script = attributes.lang === 'python' ? 'python' : 'untouched')
+                    void (script = attributes.lang === 'py' ? 'python' : 'untouched')
             },
             { filename }
         );
@@ -142,13 +142,13 @@ describe('the preprocessor decides by the script tag', () => {
     const body = (tag) => `${tag}\ncount = 0\n</script>\n<p>{count}</p>`;
 
     test.for([
-        ['double quotes', body('<script lang="python">'), 'python', 'python'],
-        ['single quotes', body("<script lang='python'>"), 'python', 'python'],
+        ['double quotes', body('<script lang="py">'), 'python', 'python'],
+        ['single quotes', body("<script lang='py'>"), 'python', 'python'],
         // Svelte's parser takes an unquoted value and hands the hook
-        // `lang: 'python'`. The detector required the quotes, so the body was
+        // `lang: 'py'`. The detector required the quotes, so the body was
         // compiled as Python and the template around it was left JavaScript.
-        ['no quotes at all', body('<script lang=python>'), 'python', 'python'],
-        ['a newline before the attribute', body('<script\n    lang="python">'), 'python', 'python'],
+        ['no quotes at all', body('<script lang=py>'), 'python', 'python'],
+        ['a newline before the attribute', body('<script\n    lang="py">'), 'python', 'python'],
         // The one row that disagrees on purpose. Whitespace around `=` is legal
         // HTML, Svelte's *preprocessor* silently never calls the script hook for
         // it, and Svelte's *parser* then refuses the file outright with
@@ -156,28 +156,28 @@ describe('the preprocessor decides by the script tag', () => {
         // save. Read wide anyway: a detection narrower than HTML is a second
         // grammar to keep in step, and the day Svelte relaxes, this reads what
         // Svelte reads.
-        ['spaces around the equals', body('<script lang = "python">'), 'python', 'not called'],
+        ['spaces around the equals', body('<script lang = "py">'), 'python', 'not called'],
         // `\blang` matched inside `data-lang`, a hyphen being no word character.
-        ['a prefix on the name', body('<script data-lang="python">'), 'javascript', 'untouched'],
-        ['a suffix on the value', body('<script lang="python3">'), 'javascript', 'untouched'],
+        ['a prefix on the name', body('<script data-lang="py">'), 'javascript', 'untouched'],
+        ['a suffix on the value, the long name', body('<script lang="python">'), 'javascript', 'untouched'],
         ['another language', body('<script lang="ts">'), 'javascript', 'untouched'],
         // And the three places the text can sit without being a tag at all. A
         // component that shows a code sample declared Python by quoting one.
         [
             'quoted in a JavaScript string',
-            '<script>const e = \'<script lang="python">\';</script>\n<p>{1}</p>',
+            '<script>const e = \'<script lang="py">\';</script>\n<p>{1}</p>',
             'javascript',
             'untouched'
         ],
         [
             'quoted in a style body',
-            '<style>/* <script lang="python"> */</style>\n<p>{1}</p>',
+            '<style>/* <script lang="py"> */</style>\n<p>{1}</p>',
             'javascript',
             'not called'
         ],
         [
             'quoted in an HTML comment',
-            '<!-- <script lang="python">x = 1</script> -->\n<p>{1}</p>',
+            '<!-- <script lang="py">x = 1</script> -->\n<p>{1}</p>',
             'javascript',
             'not called'
         ]
@@ -191,7 +191,7 @@ describe('the preprocessor decides by the script tag', () => {
     test('a tag inside a comment declares nothing', () => {
         expect(
             pre.markup({
-                content: '<!-- <script lang="python"> -->\n<script>let a = 1</script>\n<p>{a ? 1 : 0}</p>',
+                content: '<!-- <script lang="py"> -->\n<script>let a = 1</script>\n<p>{a ? 1 : 0}</p>',
                 filename: 'C1.svelte'
             })
         ).toBeUndefined();
@@ -201,7 +201,7 @@ describe('the preprocessor decides by the script tag', () => {
     // counted on the file the author is looking at.
     test('and a comment before a real tag keeps the line count', () => {
         const out = pre.markup({
-            content: '<!-- doc\n<script lang="python">\n-->\n<script lang="python">\ncount = 0\n</script>\n<p>{count}</p>',
+            content: '<!-- doc\n<script lang="py">\n-->\n<script lang="py">\ncount = 0\n</script>\n<p>{count}</p>',
             filename: 'C2.svelte'
         });
 
@@ -230,14 +230,14 @@ describe('the preprocessor decides by the script tag', () => {
     });
 
     // The content is JavaScript now, so the tag must stop claiming otherwise.
-    // Leaving `lang="python"` is invisible to the Svelte compiler and fatal to
+    // Leaving `lang="py"` is invisible to the Svelte compiler and fatal to
     // everything downstream that reads the attribute — `svelte-check` first.
     // The attribute the markup pass adds for the script pass goes with it.
     test('and drops the lang attribute, keeping the others', async () => {
         const filename = resolve(fixtures, 'BlockScope.svelte');
         const source = readFileSync(filename, 'utf8').replace(
-            '<script lang="python">',
-            '<script lang="python" generics="T">'
+            '<script lang="py">',
+            '<script lang="py" generics="T">'
         );
         const { code } = await preprocess(source, [pre], { filename });
 
@@ -245,11 +245,11 @@ describe('the preprocessor decides by the script tag', () => {
     });
 
     // An attribute's name is read in any case, by both passes: the markup was
-    // compiled for `<script LANG="python">` while the script went through as
+    // compiled for `<script LANG="py">` while the script went through as
     // JavaScript, and the page said `rows is not defined`.
     test('and reads the attribute in any case, as the markup pass does', async () => {
         const filename = resolve(fixtures, 'BlockScope.svelte');
-        const source = readFileSync(filename, 'utf8').replace('<script lang="python">', '<script LANG="python">');
+        const source = readFileSync(filename, 'utf8').replace('<script lang="py">', '<script LANG="py">');
         const { code } = await preprocess(source, [pre], { filename });
 
         expect(code.match(/<script\b[^>]*>/)[0]).toBe('<script>');
@@ -264,14 +264,14 @@ describe('the preprocessor decides by the script tag', () => {
 // line 58 of a ten-line file: loud, and about nothing they had written.
 describe('a Python <script module> is refused, with the answer', () => {
     const component = (attrs) =>
-        `<script ${attrs} lang="python">\nshared = 0\n</script>\n` +
-        `<script lang="python">\ncount = 1\n</script>\n<p>{count}</p>`;
+        `<script ${attrs} lang="py">\nshared = 0\n</script>\n` +
+        `<script lang="py">\ncount = 1\n</script>\n<p>{count}</p>`;
 
     const refused = (attributes) => () =>
         python().script({ content: 'shared = 0\n', attributes, filename: 'src/Thing.svelte' });
 
     test('the modern spelling is refused', () => {
-        expect(refused({ module: true, lang: 'python' })).toThrow(
+        expect(refused({ module: true, lang: 'py' })).toThrow(
             /a <script module> cannot hold Python/
         );
     });
@@ -279,13 +279,13 @@ describe('a Python <script module> is refused, with the answer', () => {
     // Svelte 5 still parses Svelte 4's spelling, so the same mistake arrives
     // under two names and has to be caught under both.
     test('and so is the one Svelte 4 used', () => {
-        expect(refused({ context: 'module', lang: 'python' })).toThrow(
+        expect(refused({ context: 'module', lang: 'py' })).toThrow(
             /a <script module> cannot hold Python/
         );
     });
 
     test('the message names the file and the file kind to use instead', () => {
-        expect(refused({ module: true, lang: 'python' })).toThrow(
+        expect(refused({ module: true, lang: 'py' })).toThrow(
             /belongs in a \.svelte\.py module.*\(src\/Thing\.svelte\)/
         );
     });
@@ -483,7 +483,7 @@ describe('the plugin resolves what Vite cannot', () => {
         expect(bodyOf(code).startsWith(`${VIRTUAL_PREFIX}${name}?`)).toBe(true);
         expect(served.code).toContain('$B');
         expect(served.map.sources[0]).toContain('BlockScope.svelte');
-        expect(served.map.sourcesContent[0]).toContain('<script lang="python">');
+        expect(served.map.sourcesContent[0]).toContain('<script lang="py">');
     });
 });
 
@@ -842,8 +842,8 @@ describe('hot update invalidates the generated module too', () => {
     // state lost, and ran ahead of the child; or, taken for compiled as before,
     // was updated never, though a stylesheet its own style imports had changed.
     describe('a parent and the children it imports', () => {
-        const parent = '<script lang="python">\nimportjs Child from "./Child.svelte"\n</script>\n<Child />\n';
-        const pythonChild = '<script lang="python">\nx = 1\n</script>\n<p>{x}</p>\n';
+        const parent = '<script lang="py">\nimportjs Child from "./Child.svelte"\n</script>\n<Child />\n';
+        const pythonChild = '<script lang="py">\nx = 1\n</script>\n<p>{x}</p>\n';
         const javascriptChild = '<script>let x = 1;</script>\n<p>{x}</p>\n';
 
         const inRoom = async (body) => {
@@ -915,7 +915,7 @@ describe('hot update invalidates the generated module too', () => {
                         { file: at(name), modules }
                     );
 
-                writeFileSync(at('Holder.svelte'), '<script lang="python">\nChild: object\n</script>\n<Child amount={1.5} />\n');
+                writeFileSync(at('Holder.svelte'), '<script lang="py">\nChild: object\n</script>\n<Child amount={1.5} />\n');
                 await compiled('Holder.svelte');
                 await compiled('Child.svelte');
 
@@ -979,7 +979,7 @@ describe('hot update invalidates the generated module too', () => {
                 const changed = [];
                 const written = (python, child) =>
                     python
-                        ? `<script lang="python">\nimportjs Child from "./${child}"\n</script>\n<p>python</p>\n`
+                        ? `<script lang="py">\nimportjs Child from "./${child}"\n</script>\n<p>python</p>\n`
                         : `<script>\nimport Child from './${child}';\n</script>\n<p>javascript</p>\n`;
 
                 for (const [name, child] of imports) {
@@ -1059,7 +1059,7 @@ describe('hot update invalidates the generated module too', () => {
             ['moved from beside it to the path', 'helper.py', 'lib/helper.py']
         ])('and the watcher changes it when a module it imports is %s', ([, from, to]) =>
             inRoom(async ({ at }) => {
-                const component = '<script lang="python">\nimport helper\nvalue = helper.value\n</script>\n<p>{value}</p>\n';
+                const component = '<script lang="py">\nimport helper\nvalue = helper.value\n</script>\n<p>{value}</p>\n';
                 const handlers = {};
                 const changed = [];
                 const server = {
@@ -1155,7 +1155,7 @@ describe('hot update invalidates the generated module too', () => {
                     const shared = Symbol.for('svelthon.path');
                     const kept = globalThis[shared];
                     const source = importer.endsWith('.svelte')
-                        ? '<script lang="python">\nfrom note import text\n</script>\n<p>{text()}</p>\n'
+                        ? '<script lang="py">\nfrom note import text\n</script>\n<p>{text()}</p>\n'
                         : 'from note import text\n';
 
                     writeFileSync(at(importer), source);

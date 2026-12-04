@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
     # A radio whose value, None, comes from a spread, which the model holds.
     attrs = {"value": None}
     choice = None

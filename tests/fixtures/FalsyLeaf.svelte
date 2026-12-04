@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Every falsy value Python has, carried by a prop, by a prop's default, and by a
 # context. `0`, `""`, `False` and `[]` are values an author writes on purpose,
 # and each is the one input that tells `??` from `||` — `0 ?? x` is `0`, and

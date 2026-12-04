@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # The cases, each a link the browser check follows by client navigation, and
 # the JavaScript containers around Python values.
 import models

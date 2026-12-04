@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # The type of the value its parent hands it.
 value: object = None
 </script>

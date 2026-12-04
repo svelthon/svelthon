@@ -35,7 +35,7 @@ export default defineConfig({
 
     optimizeDeps: {
         // Vite's dependency scanner runs ahead of the plugin pipeline: it reads
-        // the HTML entries, finds `<script lang="python">` and hands the Python
+        // the HTML entries, finds `<script lang="py">` and hands the Python
         // to a JavaScript parser, then fails on `./store.py` because no file of
         // that name is meant to be loaded directly. Its only job here is to
         // discover bare imports, so we name them and skip the scan entirely.

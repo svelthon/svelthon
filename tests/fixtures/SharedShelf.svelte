@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A child a list subclass hands out from its class, read through the
 # instance: it is the instance's to show after the instance is emptied.
 class Box:

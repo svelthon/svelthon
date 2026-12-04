@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A generator in its own parentheses whose element is a walrus: the `for` is
 # the generator's clause, and the walrus assigns each element.
 sink: object

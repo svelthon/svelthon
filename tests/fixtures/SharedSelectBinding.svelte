@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Two selects bound to one list, one a spread makes multiple and one it leaves
 # single, in either order: the list is the multiple one's choices and the
 # single one's chosen value.

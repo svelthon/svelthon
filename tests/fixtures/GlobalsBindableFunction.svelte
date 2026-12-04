@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
     # The same name as a function the component exports, whose binding is not
     # made yet when the default is first written.
     value: object <=> None

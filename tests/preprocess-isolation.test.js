@@ -40,7 +40,7 @@ describe('two projects in one process', () => {
             for (const word of ['FIRST_PROJECT', 'SECOND_PROJECT']) {
                 const root = join(temporary, word);
                 const filename = join(root, 'src', 'Card.svelte');
-                const source = `<script lang="python">\nword = "${word}"\n</script>\n<p>{word}</p>\n`;
+                const source = `<script lang="py">\nword = "${word}"\n</script>\n<p>{word}</p>\n`;
 
                 mkdirSync(join(root, 'src'), { recursive: true });
                 writeFileSync(filename, source);
@@ -102,7 +102,7 @@ describe('a claim of one project does not refuse another', () => {
     test('a component', async () => {
         const original = process.cwd();
         const [first, second] = [join(temporary, 'names-a'), join(temporary, 'names-b')];
-        const source = '<script lang="python">\nword = "x"\n</script>\n<p>{word}</p>\n';
+        const source = '<script lang="py">\nword = "x"\n</script>\n<p>{word}</p>\n';
 
         for (const one of [join(first, 'src'), join(second, 'src', 'card')]) mkdirSync(one, { recursive: true });
         for (const file of [join(first, 'src', 'card-part.svelte'), join(second, 'src', 'card-part.svelte')]) {
@@ -259,7 +259,7 @@ describe('each half keeps its own project', () => {
                 const preprocessor = settled(plugin, root, python());
                 const filename = join(root, 'src', 'Card.svelte');
 
-                writeFileSync(filename, `<script lang="python">\nimport choice\nword = choice.label\n</script>\n<p>{word}</p>\n`);
+                writeFileSync(filename, `<script lang="py">\nimport choice\nword = choice.label\n</script>\n<p>{word}</p>\n`);
 
                 expect(() => plugin.load.call({ addWatchFile() {} }, join(root, 'src', 'choice.py'))).not.toThrow();
 
@@ -290,7 +290,7 @@ describe('each half keeps its own project', () => {
             for (const { root, plugin, preprocessor } of projects) {
                 const filename = join(root, 'src', 'Card.svelte');
 
-                writeFileSync(filename, `<script lang="python">\nword = "${root}"\n</script>\n<p>{word}</p>\n`);
+                writeFileSync(filename, `<script lang="py">\nword = "${root}"\n</script>\n<p>{word}</p>\n`);
 
                 const { code } = await preprocess(loaded(plugin, filename), [preprocessor], { filename });
 
@@ -314,7 +314,7 @@ describe('each half keeps its own project', () => {
             const file = join(root, 'src', 'Card.svelte');
 
             mkdirSync(join(root, 'src'), { recursive: true });
-            writeFileSync(file, `<script lang="python">\nword = "${word}"\n</script>\n<p>{word}</p>\n`);
+            writeFileSync(file, `<script lang="py">\nword = "${word}"\n</script>\n<p>{word}</p>\n`);
             return file;
         };
         const [own, borrowed] = [card(host, 'HOST_CARD'), card(child, 'CHILD_CARD')];
@@ -356,7 +356,7 @@ describe('each half keeps its own project', () => {
         mkdirSync(join(temporary, 'library'), { recursive: true });
         writeFileSync(join(temporary, 'library', 'relayed_palette.py'), 'color = "launch"\n');
         writeFileSync(join(root, 'src', 'relay.py'), 'from relayed_palette import color\n');
-        writeFileSync(component, '<script lang="python">\nfrom relayed_palette import color\n</script>\n<p>{color}</p>\n');
+        writeFileSync(component, '<script lang="py">\nfrom relayed_palette import color\n</script>\n<p>{color}</p>\n');
 
         try {
             process.chdir(temporary);
@@ -388,7 +388,7 @@ describe('each half keeps its own project', () => {
             const file = join(dir, 'src', 'Card.svelte');
 
             mkdirSync(join(dir, 'src'), { recursive: true });
-            writeFileSync(file, `<script lang="python">\nword = "${word}"\n</script>\n<p>{word}</p>\n`);
+            writeFileSync(file, `<script lang="py">\nword = "${word}"\n</script>\n<p>{word}</p>\n`);
             return file;
         };
         const [owned, shared] = [card(app, 'OWNED_CARD'), card(common, 'SHARED_CARD')];
@@ -428,7 +428,7 @@ describe('each half keeps its own project', () => {
         const environment = { moduleGraph: { getModuleById: (id) => ({ id }), invalidateModule: (mod) => invalidated.push(mod.id) } };
 
         mkdirSync(app, { recursive: true });
-        writeFileSync(file, '<script lang="python">\nword = "SPLIT_CARD"\n</script>\n<p>{word}</p>\n');
+        writeFileSync(file, '<script lang="py">\nword = "SPLIT_CARD"\n</script>\n<p>{word}</p>\n');
 
         try {
             process.chdir(app);
@@ -445,7 +445,7 @@ describe('each half keeps its own project', () => {
             const id = code.match(/virtual:svelthon\/[^"']+/)[0];
             const body = served(plugin, code);
 
-            writeFileSync(file, '<script lang="python">\nword = "SAVED_CARD"\n</script>\n<p>{word}</p>\n');
+            writeFileSync(file, '<script lang="py">\nword = "SAVED_CARD"\n</script>\n<p>{word}</p>\n');
             plugin.hotUpdate.call({ environment }, { file, modules: [] });
 
             expect([body.includes('SPLIT_CARD'), invalidated]).toEqual([true, ['\0' + id]]);
@@ -464,7 +464,7 @@ describe('each half keeps its own project', () => {
         const [root] = roots('server-root');
         const file = join(root, 'src', 'App.svelte');
 
-        writeFileSync(file, '<script lang="python">\nlabel = "SERVED_FROM_ITS_ROOT"\n</script>\n<p>{label}</p>\n');
+        writeFileSync(file, '<script lang="py">\nlabel = "SERVED_FROM_ITS_ROOT"\n</script>\n<p>{label}</p>\n');
         symlinkSync(join(original, 'node_modules'), join(root, 'node_modules'));
         process.chdir(temporary);
 
@@ -494,7 +494,7 @@ describe('each half keeps its own project', () => {
         const original = process.cwd();
         const first = join(temporary, 'files-a');
         const filename = join(first, 'src', 'Card.svelte');
-        const source = '<script lang="python">\nword = "MOVED"\n</script>\n<p>{word}</p>\n';
+        const source = '<script lang="py">\nword = "MOVED"\n</script>\n<p>{word}</p>\n';
 
         mkdirSync(join(first, 'src'), { recursive: true });
         writeFileSync(filename, source);
@@ -531,7 +531,7 @@ describe('an edit reaches its module, whatever the process is in', () => {
     const project = (name) => {
         const root = join(temporary, name);
         const filename = join(root, 'src', 'Card.svelte');
-        const source = `<script lang="python">\nword = "${name}"\n</script>\n<p>{word}</p>\n`;
+        const source = `<script lang="py">\nword = "${name}"\n</script>\n<p>{word}</p>\n`;
 
         mkdirSync(join(root, 'src'), { recursive: true });
         writeFileSync(filename, source);
@@ -601,7 +601,7 @@ describe('a relative path is the project’s, whatever the process is in', () =>
     };
     // The module as Python reaches it, its body left to the import statement.
     const imported = (body) => body.match(/import "([^"]*peps\.py)\?python"/)?.[1];
-    const source = '<script lang="python">\nimport peps\n</script>\n<p>{peps.answer}</p>\n';
+    const source = '<script lang="py">\nimport peps\n</script>\n<p>{peps.answer}</p>\n';
 
     test.for([[false], [true]])('the preprocessor’s search path, moved: %s', async ([moved]) => {
         const original = process.cwd();
@@ -688,8 +688,8 @@ describe('a relative path is the project’s, whatever the process is in', () =>
 
 describe('two versions of one file preprocessed at once', () => {
     const filename = join(temporary, 'Same.svelte');
-    const first = '<script lang="python">\nalpha = 1\n</script>\n<p>{alpha + 1}</p>\n';
-    const second = '<script lang="python">\nbeta = 2\n</script>\n<p>{beta * 3}</p><p>{beta + 4}</p>\n';
+    const first = '<script lang="py">\nalpha = 1\n</script>\n<p>{alpha + 1}</p>\n';
+    const second = '<script lang="py">\nbeta = 2\n</script>\n<p>{beta * 3}</p><p>{beta + 4}</p>\n';
 
     // Each version's component and the module its `script` hook filed, read at
     // the moment that hook returns, which is when Vite would ask for it.

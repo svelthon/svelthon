@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # The same effect in both of its spellings, the decorator and the arrow, each at
 # the top of the component, where an effect is written. Both run.
 n = 0

@@ -2,7 +2,7 @@
     import CrossChild from './CrossChild.svelte';
 </script>
 
-<script lang="python">
+<script lang="py">
 # One container of each kind, asked about wherever it can travel: made here,
 # handed to another module's function, read back out of that module, returned by
 # it, and passed down as a component prop.

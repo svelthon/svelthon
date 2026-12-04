@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Targets of a template `:=` with blanks before a step, which Python allows.
 class Box:
     pass

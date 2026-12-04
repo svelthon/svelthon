@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # The same mutation, written five ways. Four of them call the special method by
 # name; the fifth is the indexed statement Brython compiles to its own entry
 # point, and is the witness.

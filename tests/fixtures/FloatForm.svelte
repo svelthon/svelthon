@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A select over dicts holding a float, and a checkbox group over floats: a
 # binding compares a container by identity, so neither may be copied on the
 # way out.

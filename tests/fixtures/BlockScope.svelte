@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A block is not a scope in Python: every name below belongs to the module, and
 # the only difference between them is indentation.
 plain = 0

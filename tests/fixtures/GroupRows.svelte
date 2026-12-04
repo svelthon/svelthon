@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Two rows of one form, each with its own selection list. The two share the
 # component instance and the text of the binding — `row["selected"]` — and share
 # nothing else, which is exactly the pair a group registry keyed on those two

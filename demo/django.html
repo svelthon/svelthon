@@ -482,7 +482,7 @@
 
         <div class="panel sv">
             <div class="label">Svelthon</div>
-<pre>&lt;script lang="python"&gt;
+<pre>&lt;script lang="py"&gt;
 peps: list
 status: str
 &lt;/script&gt;
@@ -522,7 +522,7 @@ status: str
         <code class="inline">{@render children()}</code>. Layouts nest, so a section can add its own
         without the pages knowing.</p>
 
-<pre class="solo">&lt;script lang="python"&gt;
+<pre class="solo">&lt;script lang="py"&gt;
 children: object
 &lt;/script&gt;
 
@@ -577,7 +577,7 @@ children: object
     <p>This is the real difference, and it is not in the template at all. Assign to a module-level
         name in Python, and everything reading it re-renders.</p>
 
-<pre class="solo">&lt;script lang="python"&gt;
+<pre class="solo">&lt;script lang="py"&gt;
 count = 0
 
 def increment():

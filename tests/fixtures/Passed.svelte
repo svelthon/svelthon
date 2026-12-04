@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # The two places a template expression used to stay JavaScript: what an
 # `{#await}` awaits, and what a `{@render}` hands to a snippet. Every expression
 # here is Python that JavaScript cannot even parse or resolve.

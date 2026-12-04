@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # The names of `inherited_names.py`, in a component.
 bound = 1
 

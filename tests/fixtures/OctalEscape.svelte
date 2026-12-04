@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 x = 1
 bold = f"\033[1m{x}"
 </script>

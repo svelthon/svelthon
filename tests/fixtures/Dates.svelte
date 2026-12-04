@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Django's `|date`, with Intl behind it. Every test passes a locale, so what is
 # checked is our wiring rather than the machine's language.
 def probe(fn):

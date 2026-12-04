@@ -5,7 +5,7 @@
     const LABEL = 'came from JavaScript';
 </script>
 
-<script lang="python">
+<script lang="py">
 # JavaScript names, read from Python.
 shouted => LABEL.upper()
 </script>

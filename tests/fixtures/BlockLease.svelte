@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A list the parent shares, declared by a block that comes and goes.
 shared: object
 ready = True

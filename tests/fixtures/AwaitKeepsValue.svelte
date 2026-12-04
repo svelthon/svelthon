@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # What `{#await}` hands its names is Python's own value, as a name bound by
 # `await` holds it: the same object, of its own class, whether the value is
 # there already or a coroutine returns it, and the exception itself in `catch`.

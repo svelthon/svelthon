@@ -2,7 +2,7 @@
     import SnippetReceiver from './SnippetReceiver.svelte';
 </script>
 
-<script lang="python">
+<script lang="py">
 # Snippets used above a `<style>` and declared below it: one handed to a child,
 # one rendered here with an argument whose class is the author's.
 class Price(float):

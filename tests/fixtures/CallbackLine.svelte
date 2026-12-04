@@ -6,7 +6,7 @@
 -->
 <p>ready</p>
 
-<script lang="python">
+<script lang="py">
 importjs {keep} from './kept_callback.js'
 import handler_store
 import handler_reactive

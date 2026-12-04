@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Python data a JavaScript child reads, given as props and through a context,
 # and changed in place on both sides.
 importjs LiveReader from "./LiveReader.svelte"

@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A pre root that stops itself the first time it runs, which is while the root
 # is being made: it must be destroyed once made, its cleanup run, and run no
 # more.

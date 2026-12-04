@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A class whose `__eq__` answers an int, which Python reads as true. Ordinary
 # Python: `__eq__` may return anything.
 class Token:

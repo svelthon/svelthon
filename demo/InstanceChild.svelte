@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A counter with a field beside it. Everything a parent and a child can exchange
 # passes through props; the field is here for the one thing that cannot, since
 # "be focused now" is an act and not a value.

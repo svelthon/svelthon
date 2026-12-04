@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # The same rows with no index written: the group still needs the iteration's,
 # and the loop is given one.
 class Row:

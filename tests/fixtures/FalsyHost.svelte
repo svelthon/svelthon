@@ -2,7 +2,7 @@
     import FalsyLeaf from './FalsyLeaf.svelte';
 </script>
 
-<script lang="python">
+<script lang="py">
 # A context holding the two falsy values a lookup can be asked for, and a child
 # given falsy props explicitly — which is a different question from the child's
 # own defaults: `0` passed is a value, `0` defaulted is a value, and absence is

@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A JavaScript function reached through `__js__`, called both ways.
 __js__ = {"./foreign_keywords.js": ["measure", "counted", "defaulted"]}
 

@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Keys written as Python string literals with a prefix, which Python reads as
 # the string they spell: each row also holds the key the prefix was taken into,
 # so a read by the wrong key shows.

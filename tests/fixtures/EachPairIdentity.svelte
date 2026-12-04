@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Pairs an iterable makes anew at each walk, the same rows in them, under a key
 # read off the pair itself: each walk is new rows. Or, `keying` "mixed", read
 # off its members for the first row and off the pair for the others.

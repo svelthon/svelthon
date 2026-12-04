@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Declarations sharing their line with another statement, before or after
 # them, and a read of the name between a `:=` and the binding: Python, as
 # Python runs it.

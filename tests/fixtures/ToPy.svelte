@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # `to_py` is the boundary in the other direction: a JavaScript value read as
 # Python. Three shapes reach it and they are not the same question.
 class Carte:

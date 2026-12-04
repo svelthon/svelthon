@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 price: float
 whole: float
 label: str

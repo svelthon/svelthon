@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 emoji_len = len("😀")
 emoji_ord = ord("😀")
 rev = "abcdé"[::-1]

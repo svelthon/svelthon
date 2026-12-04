@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 import leak_store
 
 # Reading the shared list is what subscribes this component to it.

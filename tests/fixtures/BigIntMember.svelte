@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A set the template reads through, adding a large int it holds already.
 flags = {2 ** 70}
 

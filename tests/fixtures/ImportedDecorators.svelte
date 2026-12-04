@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Decorators imported from JavaScript under the names of two markers: the
 # library's, which hand the function back, and no rune of ours.
 importjs {derived, effect} from "./imported_decorators.js"

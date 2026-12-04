@@ -10,7 +10,7 @@ const SOURCES = [
     '{@debug count} {@debug count',
     '{@debug count} {@debug count} {@debug count',
     ' \n{@debug count} {@debug count',
-    '{@debug count} {@debug count\n<script lang="python">\ncount = 1\n</script>'
+    '{@debug count} {@debug count\n<script lang="py">\ncount = 1\n</script>'
 ];
 
 const outcome = async (run) => {

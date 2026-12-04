@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 importjs OnPrefixedChild from "./OnPrefixedChild.svelte"
 
 # `on` followed by a lowercase letter is what marks a handler, and it catches

@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # One config handed to a JavaScript child by name and in a spread, and an
 # option whose value is a dict handed to its element in a spread.
 importjs SpreadConfigChild from "./SpreadConfigChild.svelte"

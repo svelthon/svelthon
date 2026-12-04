@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
     importjs PrintedChild from "./PrintedChild.svelte"
 
     class Money:

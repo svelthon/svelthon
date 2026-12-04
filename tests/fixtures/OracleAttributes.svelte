@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # The differential oracle's attribute matrix. A case is a holder, a read and a
 # write, `"class|getattr|setattr"`: `tests/oracle.py` runs this same script
 # under CPython, case by case, and `tests/oracle-attributes.test.js` mounts it

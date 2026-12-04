@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A value handed to a custom element's `value` property, by name or by a spread:
 # a NaN, an instance of a subclass of float, int or str, or a plain one.
 kind: str = "price"

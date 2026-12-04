@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # The rows come from JavaScript: a parent hands them in, so nothing of Brython's
 # has converted them on the way.
 items: list = []

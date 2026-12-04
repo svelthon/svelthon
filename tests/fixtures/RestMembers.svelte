@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A method of a JavaScript record, taken by `**rest` or read by the dot, runs
 # with the record as `this`, as JavaScript calls it.
 importjs {rows, typed} from './rest_members.js'

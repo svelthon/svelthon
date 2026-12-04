@@ -6,7 +6,7 @@
     const Ｒow = Shelf;
 </script>
 
-<script lang="python">
+<script lang="py">
     # Children held by a name written as Python reads it otherwise: `Ｃ`, `Ｄ`
     # and `Ｐ` are fullwidth letters, each the ASCII letter once NFKC has read
     # it.

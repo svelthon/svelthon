@@ -7,7 +7,7 @@
 **Svelte and SvelteKit in Python.**
 
 ```svelte
-<script lang="python">
+<script lang="py">
 count = 0
 
 def increment():
@@ -54,7 +54,7 @@ def load(event):
 ```
 
 ```svelte
-<script lang="python">
+<script lang="py">
 data: dict
 </script>
 
@@ -118,7 +118,7 @@ export default defineConfig({
 });
 ```
 
-Write `<script lang="python">` and that is it. [SvelteKit](#sveltekit) has the
+Write `<script lang="py">` and that is it. [SvelteKit](#sveltekit) has the
 rest of that configuration and what each line buys.
 
 ### Working on Svelthon itself
@@ -303,7 +303,7 @@ combining accent give the same slug, and `homo¹` gives `homo1`.
 
 ```
  Counter.svelte
-   └── <script lang="python">
+   └── <script lang="py">
          │
          │  Svelte preprocessor (src/lib/svelthon.js)
          ↓
@@ -426,11 +426,11 @@ whitespace. In Python it is syntax, and an indented block is an error.
 So Svelthon unindents the block for you, and **both of these compile**:
 
 ```svelte
-<script lang="python">
+<script lang="py">
 count = 0
 </script>
 
-<script lang="python">
+<script lang="py">
     count = 0
 </script>
 ```
@@ -594,7 +594,7 @@ the slices, the comprehensions, the f-strings, the truth of an object with
 inside Svelte's engine are plumbing.
 
 **The template language follows the script language, with no third mode.** A
-component without `lang="python"` is a JavaScript component and stays one, even
+component without `lang="py"` is a JavaScript component and stays one, even
 when it imports a `.py` store: its `{value}` is Svelte's `{value}`, and a Python
 list renders as JavaScript renders it. Nothing is injected behind an author's
 back, exactly as TypeScript does not leak into a `.js` file.
@@ -677,7 +677,7 @@ is assigned to, so `...rest` is refused.
 
 A Python component has a single instance `<script>`. Children are therefore
 imported in a `<script module>`, whose declarations stay visible to the markup.
-That block is JavaScript: `<script module lang="python">` is refused, naming the
+That block is JavaScript: `<script module lang="py">` is refused, naming the
 `.svelte.py` module that shares state between instances, because one component
 compiles to one Python module and two would overwrite each other.
 
@@ -686,7 +686,7 @@ compiles to one Python module and two would overwrite each other.
     import Row from './Row.svelte';
 </script>
 
-<script lang="python">
+<script lang="py">
 rows = [Item("a", 1), Item("b", 2)]
 </script>
 
@@ -1223,7 +1223,7 @@ it, its script still Python.
 ```svelte
 <svelte:options customElement="my-stepper" />
 
-<script lang="python">
+<script lang="py">
 count = 0
 
 
@@ -1928,10 +1928,10 @@ a reader subscribes to the object rather than to the derived (see
 ## Editor support
 
 Not a gap in Svelthon, but worth knowing: the Svelte TextMate grammar falls back
-to **JavaScript** for an unrecognised `lang`, so `<script lang="python">` is not
+to **JavaScript** for an unrecognised `lang`, so `<script lang="py">` is not
 left uncoloured: it is coloured wrongly, `#` comments included.
 
-The grammar already lists `coffee` beside `ts`, so adding `python` upstream in
+The grammar already lists `coffee` beside `ts`, so adding `py` upstream in
 `svelte-language-tools` follows an existing precedent. A grammar injection
 shipped as a small editor extension is the other route.
 
@@ -2013,7 +2013,7 @@ npm run build
 ### A non-obvious setting in `vite.config.js`
 
 `optimizeDeps.entries: []`, since Vite's dependency scanner runs **ahead** of the
-plugin pipeline: it reads the HTML entries, hits `<script lang="python">` and
+plugin pipeline: it reads the HTML entries, hits `<script lang="py">` and
 hands the Python to a JavaScript parser, then fails on `./store.py`, which no
 file of that name is meant to serve. Its only job here is to discover bare
 imports, so the scan is skipped and the one package worth pre-bundling is named.

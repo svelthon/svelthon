@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Markup written as the text of a textarea, a component's tag among it, and
 # an expression in what would be a boolean attribute.
 name = "Ada"

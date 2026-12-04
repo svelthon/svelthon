@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
     # Both hooks held by a derived, one by the arrow, the other decorated.
     importjs Hooks from "./lifecycle_hooks.js"
 

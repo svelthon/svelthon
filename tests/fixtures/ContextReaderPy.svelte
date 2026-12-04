@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 amount = get_context("amount")
 half = get_context(0.5)
 under_none = get_context(None)

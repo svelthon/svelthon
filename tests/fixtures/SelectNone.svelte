@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A multiple select whose model holds None, JavaScript's null, or something
 # else, and an option whose value is each of the first two.
 from javascript import NULL

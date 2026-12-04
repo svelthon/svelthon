@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 class Pep:
     def __init__(self, number, title, year):
         self.number = number

@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A bound method is read anew each time, and two are equal when they bind the
 # same object to the same function: the same one again keeps the block, one on
 # another object makes a new one. Alone, in a tuple, a builtin's, and a

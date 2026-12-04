@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Every name the compiler publishes into a component's namespace, declared here
 # by the author instead. Each must come back as the value written below: the
 # injection steps aside, exactly as a Python module defining `list` shadows the

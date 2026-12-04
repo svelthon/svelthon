@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Unquoted values spelled as attribute names: a box of a group whose title is
 # `checked`, and a plain button whose title is `is`.
 held: list = None

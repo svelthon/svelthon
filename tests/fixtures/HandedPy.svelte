@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A Python forwarder handing a JavaScript record's fields to a Svelte child and
 # to a Python one: named, spread, between quotes, from a row and a snippet's
 # parameter, as a CSS property, and to a child the script holds; and in a sum,

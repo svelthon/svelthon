@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A derived nothing reads, beside generators the script makes: the derived
 # stays lazy, as Svelte's does, and raising is what would show it ran. And a
 # generator suspended inside a `with`, which the namespace still holds when

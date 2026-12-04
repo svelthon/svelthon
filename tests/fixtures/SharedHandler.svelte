@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A coroutine built once and handed back by a DOM handler. Clicking twice hands
 # the same object over twice; the counter is in the Python body, so what is
 # measured is the body running.

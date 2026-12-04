@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A derived and an effect whose decorator hands back a callable instance or a
 # bound method: called the way Python calls them, and still reactive.
 class Callback:

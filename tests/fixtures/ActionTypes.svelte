@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # An action handed `1` then `1.0`, or `0.0` then `-0.0`: one number to
 # JavaScript, two values to Python, which shows each by its type and its repr.
 # `expected` notes each write that changes what Python shows.

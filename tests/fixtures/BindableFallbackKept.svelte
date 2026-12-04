@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Defaults whose JavaScript form is not the value Python wrote: a float that
 # crosses as an integer, and a list that crosses as its view.
 DEFAULT_ROWS = [1, 2]

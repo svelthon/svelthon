@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 words = ["kit", "python"]
 </script>
 

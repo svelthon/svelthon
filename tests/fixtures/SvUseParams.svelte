@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 def mark(node, params):
     node.dataset.mark = params["k"]
     return None

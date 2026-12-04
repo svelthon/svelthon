@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Checkboxes of one group whose `type` is written with character references,
 # each a checkbox as Svelte reads it, and one written plainly.
 picked = ["ok"]

@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 total = 0
 items = []
 

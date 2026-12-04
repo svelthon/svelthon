@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A child held by a prop rather than named by its import, handed a value of a
 # subclass of float.
 Child: object = None

@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # The writes a declaration can be mistaken for: a decorator above the marker
 # that writes another derived, the two targets of one declaration, and a
 # write of the name the declaration makes before its binding, which the

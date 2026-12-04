@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Held tags in every place one stands: at the root, in an element, in a
 # component's children, in a snippet, alone in a keyed `{#each}` that
 # `animate:` asks for. The witness is `HeldTransitionsNative.svelte`.

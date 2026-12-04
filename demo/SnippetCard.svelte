@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A child that renders whatever snippet it was given, under whichever name.
 # An annotation is what declares a prop, exactly as it declares a dataclass
 # field; the type itself is not checked.

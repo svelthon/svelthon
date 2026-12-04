@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # An operation taken off the **type**, kept as a value, and given its target at
 # the call. The witness calls the same operation through the type in place.
 rows = []

@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Every name reached through `import *`, which binds names nothing can list
 # before the module runs.
 from directive_life import *

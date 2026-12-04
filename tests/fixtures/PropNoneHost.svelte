@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A Python parent passing None, and javascript.NULL, to a Python child whose
 # prop has a default, by name and in a spread.
 import javascript

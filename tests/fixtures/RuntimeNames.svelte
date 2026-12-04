@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # The words the generated preamble imports from the runtime, used as an author
 # would use them. They arrived bare in the component's own scope, so each of
 # these lines gave `Identifier 'x' has already been declared` and the component

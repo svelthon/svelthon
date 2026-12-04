@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Every shape of Python callable, reached at the root of a template expression:
 # a prop to a JavaScript child, a handler, an attachment, and what an attachment
 # hands back as its cleanup.

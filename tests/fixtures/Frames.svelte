@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # `_sys`, not `sys`. Brython installs `_sys` itself, the way it installs
 # `browser`, so it is there with nothing shipped alongside the engine. `sys` is a
 # stdlib module, and Svelthon does not ship a stdlib: a need that is identified

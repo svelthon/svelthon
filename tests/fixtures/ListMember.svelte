@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # The witness for SetMember.svelte, and the only difference is the container.
 class Box:
     def __init__(self):

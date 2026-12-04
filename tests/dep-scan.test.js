@@ -39,11 +39,11 @@ const JAVASCRIPT = "\n    import { cubicOut } from 'svelte/easing';\n";
 const IMPORTS = { code: 'import "svelthon/bridge";\nimport "svelte/motion";', moduleType: 'js' };
 
 test.each([
-    [`<script data-lang="js" lang="python">${PYTHON}</script>`, PYTHON, IMPORTS],
-    [`<script data-note="lang='js'" lang="python">${PYTHON}</script>`, PYTHON, IMPORTS],
-    [`<script generics="lang='js'" lang="python">${PYTHON}</script>`, PYTHON, IMPORTS],
-    [`<script data-note="lang='python'">${JAVASCRIPT}</script>`, JAVASCRIPT, null],
-    [`<script data-type="text/x" lang="python">${PYTHON}</script>\n<script module>${JAVASCRIPT}</script>`, JAVASCRIPT, null]
+    [`<script data-lang="js" lang="py">${PYTHON}</script>`, PYTHON, IMPORTS],
+    [`<script data-note="lang='js'" lang="py">${PYTHON}</script>`, PYTHON, IMPORTS],
+    [`<script generics="lang='js'" lang="py">${PYTHON}</script>`, PYTHON, IMPORTS],
+    [`<script data-note="lang='py'">${JAVASCRIPT}</script>`, JAVASCRIPT, null],
+    [`<script data-type="text/x" lang="py">${PYTHON}</script>\n<script module>${JAVASCRIPT}</script>`, JAVASCRIPT, null]
 ])('the script Vite numbers 0 in %s', (source, script, expected) => {
     const [scan] = configured({ viteVersion: '8.2.1', rolldownVersion: '1.0.0' }).rolldownOptions.plugins;
     const dir = mkdtempSync(join(tmpdir(), 'svelthon-scan-'));
@@ -70,7 +70,7 @@ test.for([
     const component = join(dir, 'App.svelte');
 
     try {
-        writeFileSync(component, `${module}<script lang="python">${script}</script>\n`);
+        writeFileSync(component, `${module}<script lang="py">${script}</script>\n`);
         expect(scan.transform(script, `virtual-module:${component}?id=${module ? 1 : 0}`)).toEqual(IMPORTS);
     } finally {
         rmSync(dir, { recursive: true, force: true });
@@ -109,7 +109,7 @@ test('and Vite 8 is handed no esbuild option, which it warns of', () => {
 // scan reads the files of Python's imports as it reads JavaScript's, whichever
 // way a `.py` is reached, by the scanner of Vite itself.
 const DECLARES = '__js__ = {"devalue": ["stringify"]}\n\ndef sample():\n    return stringify(7)\n';
-const COMPONENT = '<script lang="python">\nfrom reading import sample\n</script>\n<p>{sample()}</p>\n';
+const COMPONENT = '<script lang="py">\nfrom reading import sample\n</script>\n<p>{sample()}</p>\n';
 const MOUNTED = "import App from './App.svelte';\nconsole.log(App);\n";
 
 test.for([

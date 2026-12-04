@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A dict whose class says what its items are, read by the page as CPython's
 # `urlencode` and `json.dumps` read it: through `items()`, a refusal included.
 class Selected(dict):

@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # The rows of an `{#each}` read from one list, then from another: a change
 # inside the list read now is followed, and not one inside the list read before.
 a = [1]

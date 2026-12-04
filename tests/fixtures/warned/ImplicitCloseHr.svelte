@@ -1,5 +1,5 @@
 <p>intro<hr>
-<script lang="python">
+<script lang="py">
 # The paragraph is closed by the `<hr>`, as Svelte closes it: this script stands
 # at the top level, and the markup is Python.
 name = "Ada"

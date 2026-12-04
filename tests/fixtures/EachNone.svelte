@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A list not handed over yet: None, walked by an `{#each}` with and without its
 # `{:else}`.
 items = None

@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # What a Svelte parent hands, read as the dict and the list it holds.
 data: dict
 items: list

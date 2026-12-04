@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 row: object
 prefix: str = ">"
 </script>

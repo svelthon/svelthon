@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 importjs {compiled} from "#lib/compiler.js"
 size = compiled("x = 6 * 7\n")
 </script>

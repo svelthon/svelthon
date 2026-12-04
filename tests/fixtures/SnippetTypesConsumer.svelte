@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A Python child that renders the snippet it is handed with Python values: a
 # float, and instances of subclasses of float and of str.
 children: object

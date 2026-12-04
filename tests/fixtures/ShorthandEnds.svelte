@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # None is what shows the difference: the expanded pair turns it into undefined on
 # the way to the DOM, and an unexpanded `bind:` hands Svelte the Python object
 # itself, which the field then displays.

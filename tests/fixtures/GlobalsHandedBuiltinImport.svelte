@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 importjs { max } from "./builtin_names.js"
 
 items = [3, 1, 2]

@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A JavaScript parent's record, read in a loop's row, a snippet's parameter and
 # a spread, beside a count that renders the page again.
 entry: object

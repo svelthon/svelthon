@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Held `<svelte:element>`s inside an `<svg>`, a `<foreignObject>` and a
 # `<math>`, at the root and in a block. The witness is
 # `HeldNamespacesNative.svelte`.

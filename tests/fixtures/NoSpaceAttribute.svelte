@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # HTML lets an attribute follow a quoted value with no space, and Svelte's
 # parser follows HTML. The scanner read the name with a class that did not
 # exclude the quote, so `title="y"onclick` was the name, and it matched no rule:

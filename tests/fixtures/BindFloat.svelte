@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A Brython `int` is a JavaScript number, a `float` is an object. Only a binding
 # hands a value straight to the DOM, so it is the one place where the difference
 # shows — as `08-motion/01-spring` did, two sliders at 0.5 under labels reading

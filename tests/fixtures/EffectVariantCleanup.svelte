@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # The three decorators emit the same teardown lines, so a cleanup recognised for
 # one is recognised for all three. Written down rather than assumed: they are
 # three code paths in the generator, and the nesting `@effect.root` adds is the

@@ -15,7 +15,7 @@
     }
 </script>
 
-<script lang="python">
+<script lang="py">
 def double(n):
     return n * 10
 

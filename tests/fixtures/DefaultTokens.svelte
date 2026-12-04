@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Functions a default makes, reading a name an element after it binds: one
 # row's taking of the default leaves the functions another row made be, and a
 # function the default makes in passing leaves the field read again.

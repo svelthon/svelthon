@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A column that is sometimes empty is the ordinary way to reach these: the value
 # is None, and None is not a date.
 when = None

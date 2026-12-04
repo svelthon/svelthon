@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Both coordinates of the window's scroll bound to members of one dict, X
 # first; `WindowScrollYX.svelte` binds Y first. The witness is
 # `WindowScrollNative.svelte`, and the page that compares them `scroll.html`.

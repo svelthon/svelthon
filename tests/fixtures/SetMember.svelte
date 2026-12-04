@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 class Box:
     def __init__(self):
         self.value = 0

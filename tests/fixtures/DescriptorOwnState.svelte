@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Descriptors of the author's whose __get__ computes the value read from their
 # own state, changed in place: a number, or a list they hold. One declared in
 # the script, one made by a factory and changed through the method it hands

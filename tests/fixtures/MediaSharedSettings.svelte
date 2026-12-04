@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Three settings of a player bound to members of one dict and of one instance,
 # which a controller sets together; Chromium hands back each change by an event
 # of its own, later. The witness is `MediaSharedSettingsNative.svelte`, and the

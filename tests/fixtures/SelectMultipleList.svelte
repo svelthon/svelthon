@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 selected = [0.25]
 
 

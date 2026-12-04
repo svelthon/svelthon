@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Two options of the same text: an instance of a subclass, and the plain value
 # the model holds.
 kind: str = "price"

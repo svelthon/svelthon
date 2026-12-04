@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A handler that is a function of another module. Read from Python, it arrives
 # wrapped by Brython's interop, and that wrapper answers for its own signature —
 # which is not the one the author declared.

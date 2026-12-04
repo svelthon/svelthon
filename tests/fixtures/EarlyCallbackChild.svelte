@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A Python component that renders no component, and hands its parent a
 # function reading one of its globals.
 publish: object

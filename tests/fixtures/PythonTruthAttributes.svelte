@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Values Python finds false and JavaScript finds true, on the attributes the DOM
 # and Svelte read for truth: the boolean ones, and `class`.
 class Selection:

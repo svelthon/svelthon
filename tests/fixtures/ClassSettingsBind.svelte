@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A class used as a namespace of settings, an attribute of it bound to a field
 # and read on the class: bound by `class`, and by `=`, the witness.
 way: str = "class"

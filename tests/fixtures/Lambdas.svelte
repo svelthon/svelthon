@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A handler written as a Python lambda, in the two shapes that matter: one that
 # closes over a block variable, and one that reads the event.
 peps = [703, 484]

@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A JavaScript action a Python function installs and returns, as a wrapper
 # that does more at the install: its `update` is JavaScript's.
 importjs {typed} from "./action_log.js"

@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 class Stored:
     def __init__(self):
         object.__setattr__(self, "_kept", js.Object.new())

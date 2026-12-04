@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A memoryview reads its buffer, as a dict's view reads its dict: what changes
 # the buffer, by any route, is what the view shows. A slice is a view too.
 source = bytearray(b"ab")

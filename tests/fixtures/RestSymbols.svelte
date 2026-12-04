@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # The rest of a JavaScript row keeps its enumerable symbols, as JavaScript's
 # own rest does, and a symbol taken by a computed key is left out of it.
 importjs {rows, token} from './rest_symbols.js'

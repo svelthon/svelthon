@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A list or a set whose elements a walrus stands in bare, in a handler: each
 # assigns the component's name, as Python's grammar lets it stand there.
 sink: object

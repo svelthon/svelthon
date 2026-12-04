@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A list subclass whose `__getitem__` hands out a child its storage does not
 # hold, kept on the class so that nothing but the list leads to it: what an
 # index shows is what indexing it gives, emptied or not.

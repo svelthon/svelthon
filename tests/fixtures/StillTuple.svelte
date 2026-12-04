@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # One tuple held by every row of a watched list, and read by a block of each row:
 # a tuple of numbers, or one holding a list, which changes, or one of a
 # subclass, whose attributes do.

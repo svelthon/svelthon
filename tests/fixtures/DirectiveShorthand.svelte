@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # `class:name` and `style:name` written short, beside their long spelling.
 active = None
 empty = []

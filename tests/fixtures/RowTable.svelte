@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A lookup table of rows, and a handler that updates every row once: "mark all
 # as read".
 kind: str = "dict"

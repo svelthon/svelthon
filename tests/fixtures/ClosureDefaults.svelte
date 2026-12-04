@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A default that makes a function reading a name an element after it binds:
 # the function reads the name once it is bound, as JavaScript's and Python's
 # do, where a read while the default is taken raises.

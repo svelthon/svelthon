@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 n = 1
 
 def bump():

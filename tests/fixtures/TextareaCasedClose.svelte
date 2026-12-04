@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Textareas closed in another case, which Svelte reads as their own closing
 # tags, each followed by a control whose attribute is a Python expression.
 flag = False

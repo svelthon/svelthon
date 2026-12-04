@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 importjs {inspect, Inspector, back, service, registry, add, remove} from './engine_crossing.js'
 importjs * as Library from './engine_crossing.js'
 importjs library from './engine_crossing.js'

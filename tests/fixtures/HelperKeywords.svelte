@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Each injected helper called the way its documented signature reads. The README
 # writes `to_json(value, indent=None)`, so an author writes `indent=2`.
 rows = [1, 2, 3, 4]

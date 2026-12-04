@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
     # Two snippets whose names Python reads as the ones the compiler gives the
     # tags it holds: `𝓢`, a mathematical letter, is `S` once NFKC has read it.
     importjs Child from "./SnippetArgsChildNative.svelte"

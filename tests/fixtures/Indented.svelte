@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
     importjs {cubicOut} from "svelte/easing"
 
     name = "world"

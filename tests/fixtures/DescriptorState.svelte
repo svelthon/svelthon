@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A property or a method replaced on a class, or shadowed by one between it and
 # the instance, changes what the instance reads, as a class constant replaced
 # does: the witness.

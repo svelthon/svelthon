@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A quoted group value is built twice: once by Svelte for the node, once by the
 # compiler for the model. Every input here is one the two used to disagree on.
 data = {"id": 7}

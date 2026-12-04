@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A value written as text around an interpolation, from a counter the parent
 # hands over, which answers anew at each call: on a radio, the binding last
 # or first, and on a checkbox, with one interpolation or two.

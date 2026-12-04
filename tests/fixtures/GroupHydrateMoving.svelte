@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A radio and a checkbox whose values answer anew at each call. The witness is
 # `GroupHydrateMovingNative.svelte`.
 importjs { next_value } from "./group_moving.js"

@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A boundary around a Python child that raises, with its `onerror` written in
 # Python, and a way to fix the cause before `reset`.
 importjs Divides from "./Divides.svelte"

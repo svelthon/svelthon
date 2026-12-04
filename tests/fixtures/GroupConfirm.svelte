@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A radio group the server checks, beside a confirmation that renders the page
 # again without touching the choice.
 picked = "a"

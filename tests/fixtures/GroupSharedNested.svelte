@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # One object in the inner loop of two outer rows: the inner index is 0 in both,
 # and the outer row the inner list comes from is what keeps them apart, as
 # Svelte follows the binding out through the loop's iterable.

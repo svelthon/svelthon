@@ -96,7 +96,7 @@ describe('the mappings decode to the lines they claim', () => {
     });
 });
 
-// `lineOffset` is how many lines sit above `<script lang="python">`, and the
+// `lineOffset` is how many lines sit above `<script lang="py">`, and the
 // *first* segment's delta is counted from zero, so it carries that number whole.
 // Under 16 it fits in one base64 digit; at 16 it needs two, and the second is
 // what the continuation bit is for.

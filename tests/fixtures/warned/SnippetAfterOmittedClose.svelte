@@ -2,7 +2,7 @@
     import SnippetReceiver from '../SnippetReceiver.svelte';
 </script>
 
-<script lang="python">
+<script lang="py">
 # Snippets used above a list and a paragraph whose closing tags are left out,
 # and declared below them: Svelte has closed both by then, so the snippets
 # stand at the top level, hoisted across the component.

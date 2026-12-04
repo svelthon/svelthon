@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A checkbox group and a radio group whose values the markup evaluates, picked
 # on the server. The witness is `GroupHydrateValuesNative.svelte`.
 boxes = ["a"]

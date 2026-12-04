@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 seed = 0
 </script>
 

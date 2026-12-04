@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A `__getitem__` that raises its own error: a failure, not an absence.
 class Guard:
     def __getitem__(self, key):

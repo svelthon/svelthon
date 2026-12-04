@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A snippet's parameter may carry a default, and a default is an **expression**:
 # Python's, like everything else a template holds.
 limite = 3

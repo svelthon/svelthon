@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # An instance JavaScript deletes `value` of through its view, and what the
 # component shows of it.
 from deleted_attributes import fresh, describe

@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A bindable prop with a default, which the child clears.
 value: object = bindable("default")
 

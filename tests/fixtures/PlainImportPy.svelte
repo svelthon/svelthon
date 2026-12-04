@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # An object a JavaScript module hands, read in an attribute, a text and an
 # expression, beside a count that renders the page again.
 __js__ = {"./plain_object.js": ["plain"]}

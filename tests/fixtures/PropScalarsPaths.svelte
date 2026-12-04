@@ -2,7 +2,7 @@
     import { default as Named } from './PropScalarsBindable.svelte';
 </script>
 
-<script lang="python">
+<script lang="py">
 # One Python child, its props written every way: bound, under a name
 # beginning with `on`, and the child imported as `{ default as Named }`. Only
 # the way asked is mounted, so a child that throws fails its own way alone.

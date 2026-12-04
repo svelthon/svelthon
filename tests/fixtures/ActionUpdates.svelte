@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # An action is updated when the value it is handed changes. To a Python action
 # a new instance of a scalar's subclass, the same amount with other fields, is
 # a new value; and what its update writes to the component's own state does

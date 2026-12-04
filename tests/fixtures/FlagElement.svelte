@@ -10,7 +10,7 @@
     },
 }} />
 
-<script lang="python">
+<script lang="py">
 # Flags whose entries configure something else than their type, which their
 # annotation names; and one whose entry asks for a string, which it keeps. The
 # witness is `FlagElementNative.svelte`.

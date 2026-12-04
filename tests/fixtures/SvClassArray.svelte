@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 a = "one"
 b = "two"
 names = {"primary", "btn"}

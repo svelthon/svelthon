@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A list subclass carries instance attributes beside its elements: the object is
 # a JavaScript array *and* has an instance dict. Nothing of the list protocol is
 # redefined here — the attribute is the whole difference.

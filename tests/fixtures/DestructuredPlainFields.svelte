@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Fields a pattern unpacks from objects JavaScript holds and changes in place,
 # with no signal of Svelte's: each is read again where it is read, as Svelte
 # reads one, so that a render the counter asks for shows the field as it is.

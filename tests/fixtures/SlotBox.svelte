@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 class Box:
     # `later` is never assigned: an uninitialised slot has no storage at all, and
     # asking the class for its names rather than the object for its values would

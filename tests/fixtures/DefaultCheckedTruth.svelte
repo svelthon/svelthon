@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
     # `defaultChecked`, given a value Python finds false or true, written by
     # name, between quotes and spread, and on a box a binding reads from it.
     class Choice:

@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A write, made outside the template, of a value JavaScript holds as the same
 # number and Python shows otherwise: a float over an int, an int over a float,
 # a negative zero over a zero.

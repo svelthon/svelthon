@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 import journaled_store as store
 </script>
 

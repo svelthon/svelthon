@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 tag = "h2"
 text = "dynamic"
 </script>

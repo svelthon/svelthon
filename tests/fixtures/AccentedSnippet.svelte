@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A module name of the same spelling as the snippet's parameter, which is what
 # turns a lost parameter list into a wrong *value* rather than an error: the
 # body still resolves `x`, to this one.

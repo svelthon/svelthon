@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A component that hands a JavaScript library's configuration back to its
 # consumer without touching its callbacks, which is what a thin wrapper around a
 # library looks like.

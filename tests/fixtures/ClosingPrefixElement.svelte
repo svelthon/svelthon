@@ -1,6 +1,6 @@
 <svelte:options customElement={{ tag: "closing-prefix-element", shadow: "none" }} />
 
-<script lang="python">
+<script lang="py">
 # A string and a comment that begin like the closing tag and are not one: the
 # props are read off the whole body all the same, types included.
 note = "</scriptx>"

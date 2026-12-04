@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A mapping's `keys` read as Python reads `row.keys`, its descriptor bound: a
 # method, a classmethod, a staticmethod, a property handing back a function, a
 # function set on the row. And a field `keys = 3` beside a `__getitem__`, which

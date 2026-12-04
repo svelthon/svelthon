@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # `{#await}` over a coroutine the component itself declares. The coverage next
 # door awaits a JavaScript promise handed in from a module script; this is the
 # other half — an `async def` called from the template.

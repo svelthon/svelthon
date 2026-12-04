@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # The attribute lives on the class, deliberately shared, and is reached through
 # the instance. The initial walk sees the instance and never the class, so it is
 # the *read* that has to hand the watch over.

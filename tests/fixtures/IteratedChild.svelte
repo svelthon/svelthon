@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 def make():
     # The child the loop renders, held in a closure: the mutation below reaches
     # it by the name it was created under and never through the container, so

@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # An action handed the parent's state, which holds an instance of a class of
 # JavaScript's: a change of its field reaches the action's `update`.
 model: object

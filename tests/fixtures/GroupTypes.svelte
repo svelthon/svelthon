@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # `bind:group` over values that are not strings. An element's `value` property
 # is text, so the group action reads the author's value where Svelte wrote it,
 # not off the DOM.

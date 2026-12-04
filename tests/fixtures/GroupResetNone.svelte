@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A radio group that offers None as a choice, beside a form reset. The witness
 # is `GroupResetNoneNative.svelte`.
 choice = None

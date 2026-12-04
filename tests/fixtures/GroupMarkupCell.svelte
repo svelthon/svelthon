@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Groups bound to names the markup declares, one cell per row: a list of its
 # own, a list every row starts from, a radio and a number.
 shared = ["v1"]

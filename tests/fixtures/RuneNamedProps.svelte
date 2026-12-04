@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Bindable props named like Svelte's runes, one of them left to the parent.
 state: int <=> 1
 props: int <=> 2

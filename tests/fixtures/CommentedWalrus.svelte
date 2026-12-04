@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Handlers whose walrus a comment or a line continuation runs through, as
 # Python allows between any two tokens.
 count = 0

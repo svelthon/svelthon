@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A derived runs when its value is read, and only then: listing or counting
 # the names of the module reads no value, and reading one does.
 @derived

@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A write the template makes, which Svelte refuses, to what a refusal puts back
 # in place: the order of a dict's keys, a class read by its name, a
 # bytearray's bytes and a function's name and defaults; and to a class whose

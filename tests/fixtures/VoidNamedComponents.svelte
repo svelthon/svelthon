@@ -3,7 +3,7 @@
     import Link from './TitledCard.svelte';
 </script>
 
-<script lang="python">
+<script lang="py">
 # A component named like a void element has a body: its closing tag closes its
 # own scope, and the loop's name is still there after it.
 rows = [1, 2]

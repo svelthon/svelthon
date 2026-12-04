@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A keyed block whose key is a field of its row, changed in place.
 rows = [{"id": n, "label": str(n)} for n in range(3)]
 

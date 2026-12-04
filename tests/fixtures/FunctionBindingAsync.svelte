@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A setter written `async def` runs as a handler written so runs, whether it
 # awaits or not.
 from browser import aio

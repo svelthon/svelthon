@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A select a spread makes multiple, then single, then multiple again, bound to
 # a list that is the selection of the multiple one and the value of an option
 # of the single one: by a key of the spread's dict, or by a new dict.

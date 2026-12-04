@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A dict and a list in a dict changed in place, and a JavaScript parent's
 # record, spread on a `<svelte:element>` beside the same spread on an element,
 # or read there for their truth; and a call, which Svelte calls again only when

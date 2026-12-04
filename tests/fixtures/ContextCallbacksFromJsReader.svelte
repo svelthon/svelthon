@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 fixed = get_context("fixed")(0.25)
 types = get_context("types")([0.25, 0.5])
 </script>

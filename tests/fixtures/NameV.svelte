@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # `v` is what anyone writes after a decade of `for k, v in d.items()`. It is
 # also what the generated setter called its parameter, so for this one spelling
 # the parameter shadowed the cell the assignment was meant for and the name was

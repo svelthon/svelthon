@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A snippet of this markup reached by an expression rather than by its name:
 # grouped, chosen, and handed back by a factory, and a call grouped whole. The
 # call is the last group, and what it is handed is Python.

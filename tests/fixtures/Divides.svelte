@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Raises ZeroDivisionError while `n` is zero.
 n: int = 0
 </script>

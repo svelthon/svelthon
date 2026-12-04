@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Keys a container by itself: two equal rows, a list mutated, a list replaced by
 # an equal one, and a row a field writes into.
 todos = [{"label": "todo"}, {"label": "todo"}]

@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Attributes handed over by a parent, spread on an element. The witness is
 # `SpreadGettersNative.svelte`.
 attrs: dict = {}

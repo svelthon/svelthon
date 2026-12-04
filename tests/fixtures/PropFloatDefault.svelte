@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Defaults that are floats of an integral value, which cross as the int a
 # parent may pass: one the child never writes, one it writes.
 scale: float = 1.0

@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 def boom():
     raise ValueError("thrown from Python")
 </script>

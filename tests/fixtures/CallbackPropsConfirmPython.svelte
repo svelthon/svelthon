@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 revision: int
 choice: str
 onboarding: str

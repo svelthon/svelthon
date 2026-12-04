@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A ticked checkbox whose block goes away, beside one that stays.
 shown = True
 selected = []

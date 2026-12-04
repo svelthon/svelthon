@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A class whose metaclass is the author's, read directly for one of its special
 # methods: declared here, imported from a module, or read by a function of the
 # reactive module that declares it.

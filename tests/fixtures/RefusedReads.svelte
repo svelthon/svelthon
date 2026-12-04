@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A dict read by `get`, once per key, while the template renders, where a write
 # would be refused; or written once per key in ways that change nothing:
 # `setdefault` of a key it holds, a key set to the value it holds, and a set

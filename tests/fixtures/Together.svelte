@@ -6,7 +6,7 @@
     const MARGE = 2, SIGNE = '·';
 </script>
 
-<script lang="python">
+<script lang="py">
 """One component carrying every recent repair at once.
 
 A unit test writes the smallest file that exercises one thing, and the smallest

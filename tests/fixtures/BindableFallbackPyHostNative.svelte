@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # BindableFallbackPyHost.svelte binding a Svelte child.
 importjs Child from "./BindableFallbackNative.svelte"
 

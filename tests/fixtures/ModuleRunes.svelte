@@ -9,7 +9,7 @@
     export { effect };
 </script>
 
-<script lang="python">
+<script lang="py">
 count = 3
 items = [1, 2]
 </script>

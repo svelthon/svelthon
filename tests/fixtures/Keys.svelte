@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Every shape of `{#each}` key that holds a parenthesis of its own. They used to
 # travel into the markup uncompiled, because the key was matched with a pattern
 # that could not contain one.

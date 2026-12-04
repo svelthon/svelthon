@@ -19,7 +19,7 @@ REFUSALS = (TypeError, AttributeError, KeyError)
 
 path = sys.argv[1]
 with open(path, encoding="utf-8") as source:
-    script = re.search(r'<script lang="python">\n(.*?)</script>', source.read(), re.S).group(1)
+    script = re.search(r'<script lang="py">\n(.*?)</script>', source.read(), re.S).group(1)
 
 code = compile(script, path, "exec")
 

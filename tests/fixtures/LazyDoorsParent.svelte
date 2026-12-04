@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 importjs LazyDoorsChild from "./LazyDoorsChild.svelte"
 import lazy_doors
 route: str = "prop"

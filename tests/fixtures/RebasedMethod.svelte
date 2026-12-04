@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A class given new bases, and then the new base given a special method anew:
 # `len(one)` read each time, of an object of the class or of a subclass.
 subclassed: bool = False

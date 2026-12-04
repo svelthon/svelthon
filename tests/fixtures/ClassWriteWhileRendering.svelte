@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A class attribute the first paragraph reads, through the class, a subclass or
 # an instance, and the second one's expression writes, while the page renders.
 # Read by a call, which Svelte holds in a derived and runs before the effect

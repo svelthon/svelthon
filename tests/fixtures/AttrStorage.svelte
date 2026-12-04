@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # The same attribute written four ways. Three of them reach the instance through
 # something the runtime intercepts; `vars()` asks the engine for the storage
 # directly and writes into it.

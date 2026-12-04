@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # One object in the inner loop of two outer rows, the inner loop declaring the
 # outer one's index name: the outer row is still what keeps them apart.
 class Row:

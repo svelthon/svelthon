@@ -2,7 +2,7 @@
     import Child from './InstanceChild.svelte';
 </script>
 
-<script lang="python">
+<script lang="py">
 # Four ways a parent can talk to a child, about one number. Three are props. The
 # fourth asks the child to *be* an object the parent holds and calls, through
 # what the child marks `@export`.

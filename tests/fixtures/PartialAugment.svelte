@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A mutation that raises halfway. The generator yields before it fails, so the
 # dict keeps what it was given and the operator never returns.
 rows = {}

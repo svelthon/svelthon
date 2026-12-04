@@ -89,7 +89,7 @@ problem, because the place you reach for `{% with %}` is usually inside a loop
 anyway. When it is a problem, the value belongs in the script:
 
 ```svelte
-<script lang="python">
+<script lang="py">
 @derived
 def n():
     return len(xs)
@@ -133,7 +133,7 @@ the link.
 **Svelthon**
 
 ```svelte
-<script lang="python">
+<script lang="py">
 peps: list
 status: str
 </script>
@@ -174,7 +174,7 @@ pages knowing.
 
 ```svelte
 <!-- src/routes/+layout.svelte -->
-<script lang="python">
+<script lang="py">
 children: object
 </script>
 
@@ -615,7 +615,7 @@ resolved everything before rendering.
 all. Assign to a module-level name in Python and everything reading it re-renders:
 
 ```svelte
-<script lang="python">
+<script lang="py">
 count = 0
 
 def increment():

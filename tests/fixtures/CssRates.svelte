@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A float of the author's class handed to a Python child twice: as a prop,
 # which stays Python, and as a CSS custom property, which Svelte writes into
 # the wrapper around the child. By each way of naming the child.

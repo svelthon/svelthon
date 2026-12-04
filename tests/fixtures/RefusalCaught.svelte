@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A refusal of the crossing's, two keys JavaScript cannot tell apart, caught
 # by Python in an `except`, a path no wrapper of the component sees.
 clash = {1: "a", "1": "b"}

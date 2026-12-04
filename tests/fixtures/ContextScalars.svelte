@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A Python provider of scalars: a float subclass, a whole float and a str
 # subclass, read by a Python child and a JavaScript one.
 from context_scalars import Price, Label

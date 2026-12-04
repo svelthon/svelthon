@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Two reactive modules imported for the first time while the page reads.
 @derived
 def answer():

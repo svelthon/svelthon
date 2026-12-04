@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Names the engine imports from Svelte for its own use, taken by the author:
 # an import of Svelte's own, and a `def` of theirs. Each is theirs, and the
 # engine's contexts and hooks go on working beside them.

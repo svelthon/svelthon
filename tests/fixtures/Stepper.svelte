@@ -1,6 +1,6 @@
 <svelte:options customElement="my-stepper" />
 
-<script lang="python">
+<script lang="py">
 count = 0
 
 

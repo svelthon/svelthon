@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # An action and a transition a parent hands in as props, which are JavaScript
 # functions: they are given the values Python holds as JavaScript's.
 act: object = None

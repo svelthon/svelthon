@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
     __js__ = {"./lazy_config.js": ["make", "action"]}
 
     @export

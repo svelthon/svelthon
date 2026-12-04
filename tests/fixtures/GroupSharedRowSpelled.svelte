@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # The rows of `GroupSharedRow`, their name declared under one spelling and read
 # under another Python takes for the same name: still a group per row.
 class Row:

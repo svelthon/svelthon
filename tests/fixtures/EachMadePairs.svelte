@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # The pairs `.items()` and `enumerate()` make, handed on in a list the
 # expression makes of them: sorted, listed, reversed. A list grows inside one
 # row, which reaches the dict or the list the pairs were read from.

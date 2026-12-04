@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # The constructs of Svelte 5 a component writes every day, in a Python one.
 importjs TitledCard from "./TitledCard.svelte"
 importjs { fade } from "svelte/transition"

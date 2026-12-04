@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Rows a JavaScript module holds, keyed by a getter that counts its reads, the
 # same list computed again at each revision.
 importjs { rows } from "./key-reads.js"

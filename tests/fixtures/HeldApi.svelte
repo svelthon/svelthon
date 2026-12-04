@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # An exported function the component also hands a registry, and returns.
 importjs { hold } from "./kept_registry.js"
 

@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
     # A bindable prop beside a name JavaScript gives one of its globals: the
     # setter generated for the prop compares what crossed with `Object.is`.
     Object = 1

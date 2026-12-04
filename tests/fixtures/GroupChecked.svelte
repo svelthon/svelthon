@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
     # A box bound to a group and to a boolean of its own, written in either
     # order, beside a box of the group alone.
     reverse: bool = False

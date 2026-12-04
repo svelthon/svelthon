@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 from calendrier import date, batch
 
 # Three ways of taking a name Svelthon also injects, none of them an assignment

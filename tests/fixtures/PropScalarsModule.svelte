@@ -2,7 +2,7 @@
     import PropScalarsPython from './PropScalarsPython.svelte';
 </script>
 
-<script lang="python">
+<script lang="py">
 # The Python child of `PropScalars`, imported in a `<script module>`, the way
 # the README writes a composition.
 from context_scalars import Price, Label

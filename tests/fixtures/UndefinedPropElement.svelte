@@ -1,6 +1,6 @@
 <svelte:options customElement="undefined-prop-element" />
 
-<script lang="python">
+<script lang="py">
 # A plain prop the page may set `undefined` to ask for its default, before the
 # element is connected or again before it is reconnected. The witness is
 # `UndefinedPropElementNative.svelte`.

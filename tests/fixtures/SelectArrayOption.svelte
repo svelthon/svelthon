@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A single select whose first option's value is a JavaScript array, written
 # here or put there by a Svelte child, with a spread that may make the select
 # multiple, written alone or after its own `multiple`, and without, a class

@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 def gen():
     for i in range(4):
         yield i * i

@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # The rest of a row by position, `*others`, as Python unpacks a starred target:
 # a list, wherever the star stands, on every iterable, at the four places the
 # markup declares names. And the rest by key, `**rest`, beside it.

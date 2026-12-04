@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # State the component keeps, holding a float, handed out through `@export`.
 # The parent is JavaScript, so the value crosses through `pyNumbers`, and the
 # question is what Python still holds afterwards.

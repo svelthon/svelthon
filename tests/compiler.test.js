@@ -97,14 +97,14 @@ describe('compiler', () => {
     // enough to map generated lines back to Python ones. A map that points at
     // the wrong line is worse than no map, so decode it and check.
     test('the source map points at the right Python line', () => {
-        const file = `<script lang="python">
+        const file = `<script lang="py">
 count = 0
 
 def increment():
     global count
     count += 1
 </script>`;
-        const body = file.match(/<script lang="python">([\s\S]*?)<\/script>/)[1];
+        const body = file.match(/<script lang="py">([\s\S]*?)<\/script>/)[1];
 
         const { module, map } = compile(body, 'C', 'src/C.svelte', { sourceContent: file });
 

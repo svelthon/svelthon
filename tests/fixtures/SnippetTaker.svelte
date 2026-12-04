@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A child that renders whichever snippet it was handed, and gives it an
 # argument of its own: what comes out proves the snippet ran here.
 row: object = None

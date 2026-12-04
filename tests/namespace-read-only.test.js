@@ -16,7 +16,7 @@ import { attempts, ordinary } from './fixtures/namespace_doors.py';
 
 const FILE = 'src/App.svelte';
 const compiled = (script, markup = '<p>{x}</p>') =>
-    preprocess(`<script lang="python">\nx = 1\n${script}\n</script>\n\n${markup}\n`, [python()], { filename: FILE });
+    preprocess(`<script lang="py">\nx = 1\n${script}\n</script>\n\n${markup}\n`, [python()], { filename: FILE });
 const refusal = (spelling, line) => "`" + spelling + "` writes the module's namespace, which its doors read and never write (" + FILE + ':' + line;
 
 test.for([

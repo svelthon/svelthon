@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # One object in two loops that each declare `row`: two declarations, two
 # groups, whatever object they hand over.
 class Row:

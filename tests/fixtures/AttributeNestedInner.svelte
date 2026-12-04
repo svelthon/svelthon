@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 class Caption:
     def __str__(self):
         raise ValueError("inner caption was overridden")

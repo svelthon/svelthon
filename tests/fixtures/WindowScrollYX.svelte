@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # `WindowScrollXY.svelte` with Y bound first.
 position = {"x": 0, "y": 0}
 </script>

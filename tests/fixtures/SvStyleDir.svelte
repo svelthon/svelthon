@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 colour = "rgb(1, 2, 3)"
 </script>
 

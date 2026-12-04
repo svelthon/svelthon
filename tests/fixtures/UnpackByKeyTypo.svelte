@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 rows = [{"id": 1, "name": "Tom"}]
 </script>
 

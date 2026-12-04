@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A set the page reads, kept whole by an intersection_update made while
 # rendering when asked to, and outside rendering by the test.
 from intersect_outside import flags, keep_all

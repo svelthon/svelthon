@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A class given new bases, `C.__bases__ = (B,)`, and what reads through it: the
 # name it now finds on `B`, from the class, a subclass, an instance no name holds
 # and `super()`, and the order itself, through `issubclass`, `isinstance` and

@@ -11,7 +11,7 @@
     }
 </script>
 
-<script lang="python">
+<script lang="py">
 shown => LABEL
 
 

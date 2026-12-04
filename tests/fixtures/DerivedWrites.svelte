@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # The three spellings of a derived, written by Python past their declaration:
 # Svelte's write to its derived, held until what the body read changes.
 base = 1

@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Each class below is named like something bound in a branch that is not the
 # one rendered, so the script's own class is what every `fallback` reads.
 # Classes and not assignments: an assigned name is also a JavaScript name in

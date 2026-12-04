@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Runs of `{@debug}` where the whitespace between them shows, against Svelte.
 count = 1
 </script>

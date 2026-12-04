@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # The snippet the parent gives, rendered through an alias beside a snippet of
 # this markup: it is still the parent's, and is handed a number.
 children: object = None

@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # The rows of a loop computed by a JavaScript function whose root's cleanup
 # reads a state and calls a function of the script.
 importjs { probe } from "./early_rows_driver.svelte.js"

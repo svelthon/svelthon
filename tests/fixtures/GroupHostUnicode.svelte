@@ -3,7 +3,7 @@
     import Δ from './GroupProp.svelte';
 </script>
 
-<script lang="python">
+<script lang="py">
 # A component whose name starts with a capital past ASCII is a component, as
 # Svelte reads one: `bind:group` there is the prop of that name, in both
 # spellings.

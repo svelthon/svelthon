@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Python raising where Svelte alone calls it once `n` is 0, at the exit `where`
 # names; and the two places Python catches what it raised, an `except` around
 # a read of the derived and a boundary written in Python.

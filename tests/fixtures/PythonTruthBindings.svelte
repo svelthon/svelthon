@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
     # Each binding Svelte reads for truth, bound to a value Python finds false
     # or true, or to None, the absence from which Svelte reads the element.
     class Falsy:

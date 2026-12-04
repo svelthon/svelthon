@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A write of the body is the child's own, as Svelte's is: only the write the
 # annotation makes declares the default.
 upper: str

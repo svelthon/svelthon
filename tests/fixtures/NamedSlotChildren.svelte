@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A tag the pass reads once, under a name of its own, as the child a named
 # slot takes.
 importjs Frame from "./NamedSlotFrame.svelte"

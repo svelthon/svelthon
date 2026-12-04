@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Attributes written as the shorthand beside what reads a tag's other
 # attributes: `{checked}` beside `bind:group`, and `{MULTIPLE}`, which the
 # document reads as `multiple`, on a bound select.

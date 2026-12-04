@@ -22,7 +22,7 @@ const FILE = 'src/App.svelte';
 // Line 1 is the script tag, so every refusal below sits on line 6, and the
 // column is the `{` the author would put the cursor on.
 const around = (markup) =>
-    `<script lang="python">\nx = 1\nrows = [1]\n</script>\n\n${markup}\n`;
+    `<script lang="py">\nx = 1\nrows = [1]\n</script>\n\n${markup}\n`;
 
 const refuse = (markup) => {
     try {
@@ -86,7 +86,7 @@ describe('a markup refusal names a position', () => {
 
         try {
             python().markup({
-                content: '<script lang="python">\nx = 1\nrows = [1]\n</script>\n\n' + markup + '\n',
+                content: '<script lang="py">\nx = 1\nrows = [1]\n</script>\n\n' + markup + '\n',
                 filename: FILE
             });
         } catch (thrown) {
@@ -198,9 +198,9 @@ test('an empty {} is refused where it was written', async () => {
 // first expression only Python can run would fail at run time.
 describe('a Python script that is not the component’s', () => {
     test.for([
-        ['inside an element', '<div>\n<script lang="python">\nx = 1\n</script>\n</div>'],
-        ['inside a block', '{#if shown}\n<script lang="python">\nx = 1\n</script>\n{/if}'],
-        ['after a <p> left open', '<p>intro\n<script lang="python">\nx = 1\n</script>']
+        ['inside an element', '<div>\n<script lang="py">\nx = 1\n</script>\n</div>'],
+        ['inside a block', '{#if shown}\n<script lang="py">\nx = 1\n</script>\n{/if}'],
+        ['after a <p> left open', '<p>intro\n<script lang="py">\nx = 1\n</script>']
     ])('%s is refused, with its line', ([, content]) => {
         expect(() => python().markup({ content, filename: FILE })).toThrow(
             `stands inside an element or a block, where Svelte reads it as an element of the page`

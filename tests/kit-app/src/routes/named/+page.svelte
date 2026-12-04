@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 importjs {shout} from "#lib/remote.py"
 </script>
 

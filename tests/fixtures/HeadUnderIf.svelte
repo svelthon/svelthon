@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A head whose title and description read the page's derived under an {#if}.
 class Word:
     def __init__(self):

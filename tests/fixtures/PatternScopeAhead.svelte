@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A default that reaches a name declared *after* it. Its own file, because the
 # answer is an exception at mount and nothing else in a component survives one.
 ahead = 42

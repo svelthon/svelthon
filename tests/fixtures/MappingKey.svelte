@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # KeyMember.svelte with the container named: `Mapping(dict)` redefines nothing,
 # neither hashing nor equality nor iteration.
 class Box:

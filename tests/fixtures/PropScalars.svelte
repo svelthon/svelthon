@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # The scalars of `ContextScalars`, handed as props: a float subclass, a whole
 # float and a str subclass, to a Python child and a JavaScript one.
 from context_scalars import Price, Label

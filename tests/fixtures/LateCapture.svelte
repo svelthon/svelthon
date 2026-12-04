@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # The witness: the same method taken off the same kind of list, after the
 # module-level assignment that makes it reactive.
 rows = []

@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 import iterated_rows as cases
 
 name: str = "real"

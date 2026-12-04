@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Tags a capital starts that hold a dash, elements to Svelte: no name of the
 # script, and no component.
 title = "before"

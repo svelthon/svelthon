@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A call that changes nothing of its own, while the author's code it runs, a
 # member's `__eq__` or a key's `__hash__`, changes the container.
 kind: str = "set add"

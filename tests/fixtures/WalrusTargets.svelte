@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # The three things JavaScript's `=` writes and Python's `:=` would not: a name,
 # an attribute, a key. The dotted button aims at a *dict*, which is the form
 # that needs the rule the read already follows.

@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # The browser's parser, not a regex. Every line here is one the regex gets wrong.
 samples = [
     "<p>Bonjour <b>le monde</b></p>",

@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # The witness: an ordinary class, the attribute written in __init__, which is
 # the shape the initial walk was built for.
 class Box:

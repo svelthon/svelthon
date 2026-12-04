@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # DOM handlers by every road: a JavaScript function by name and through its
 # module's namespace, an optional handler and a call that gives none, and a
 # Python handler that raises, written by name and in a spread.

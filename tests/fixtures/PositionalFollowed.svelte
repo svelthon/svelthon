@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 model = [1.5, [1]]
 held = model
 rows = [[1, 2]]

@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Python finds complex(0.0, 1.0) equal to complex(-0.0, 1.0): replacing one by
 # the other keeps the block, and one finds what the other set as a context.
 kind: str = "complex"

@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
     boites = [{"l": 10, "h": 10}, {"l": 15, "h": 4}]
     nom = "Ada"
 

@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Svelte's function binding: the field shows what `get` answers, and what is
 # typed reaches `put`, with or without the parentheses, and as two lambdas.
 text = "s"

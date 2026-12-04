@@ -1,5 +1,5 @@
 <p>intro<div>block</div>
-<script lang="python">
+<script lang="py">
 # The paragraph is closed by the `<div>`, as Svelte closes it: this script
 # stands at the top level, and the markup is Python.
 name = "Ada"

@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 items = ["a", "b", "c"]
 empty = []
 empty_dict = {}

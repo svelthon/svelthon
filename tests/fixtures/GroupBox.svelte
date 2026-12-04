@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # One checkbox, bound to this instance's own list. Two of these in a form are two
 # groups, even when the parent hands them the same list to start from.
 initial: list

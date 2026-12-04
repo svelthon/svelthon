@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A child that renders its `children` and a named snippet with an argument.
 title: str
 children: object = None

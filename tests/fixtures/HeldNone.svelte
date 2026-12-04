@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
     # A child held by a name that holds `None`, wherever the name is bound:
     # the script, a block, a snippet's parameter, a declaration of the markup.
     importjs Frame from "./HeldFrame.svelte"

@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 notify: object
 mode: str = "functions"
 enabled: bool = True

@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A reference that breaks: `tests/oracle.py` has to stop on it, where it used
 # to drop the case and print the others.
 kind: str

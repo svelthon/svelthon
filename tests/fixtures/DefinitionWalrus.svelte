@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A walrus a definition evaluates where it is written, in the module: a
 # default of a `def`, a decorator, a class's decorator. The name is the
 # module's state, and the page follows its mutations.

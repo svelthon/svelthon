@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # The three spellings of a derived, written at the top of the script past
 # their declaration, as a server renders it.
 base = 1

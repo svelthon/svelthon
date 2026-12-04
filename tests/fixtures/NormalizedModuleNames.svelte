@@ -7,7 +7,7 @@
     const ｌｅｎ = () => 10;
 </script>
 
-<script lang="python">
+<script lang="py">
 pass
 </script>
 

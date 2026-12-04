@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # `__bool__` and `__str__` are the author's code, and the template calls both.
 # When they raise, the template used to answer anyway: the condition took the
 # true branch and the interpolation rendered `[object Object]`.

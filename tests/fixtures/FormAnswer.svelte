@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 from transport_data import describe
 form: dict = None
 </script>

@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A view released four ways: called, kept as a value and called, through its
 # type, and by leaving a `with` block. Its buffer does not change; the view
 # does, and the page reads it.

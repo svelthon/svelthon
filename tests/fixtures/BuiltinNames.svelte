@@ -2,7 +2,7 @@
     import { len } from './builtin_names.js';
 </script>
 
-<script lang="python">
+<script lang="py">
     importjs { max, object } from "./builtin_names.js"
 
     @export

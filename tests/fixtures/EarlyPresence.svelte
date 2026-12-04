@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A cleanup that may run before the first flush, asking whether a function and
 # a derived are bound, which `globals()` reads off a source of its own. The
 # derived raises if its body runs: asking whether it is bound runs nothing.

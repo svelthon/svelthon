@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Keys of a template `:=` that Python reads as one tuple, each dict holding a
 # sentinel under the key a tuple split into arguments would write.
 pair = {(1, 2): "before", 1: "sentinel"}

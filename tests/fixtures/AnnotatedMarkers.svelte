@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Markers under an annotation, as TypeScript annotates a rune: the type is
 # the value's, the marker says what the name is.
 log: object = None

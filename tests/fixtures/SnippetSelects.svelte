@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # One snippet holding a select a spread makes multiple or leaves single,
 # rendered twice over one list, in either order.
 first: str = "multiple"

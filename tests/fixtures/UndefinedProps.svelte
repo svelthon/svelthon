@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A prop passed as `undefined` takes its default, ordinary or bindable, as in
 # Svelte; `null` is a value, None.
 value: int = 4

@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 own = [5, 5]
 second = [9, 9, 9, 9]
 items = [0]

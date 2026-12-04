@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # One value, written four ways on a checkbox of a group: longhand, shorthand,
 # spread, and a longhand a spread overrides. And a value an expression gives
 # anew at each call, from a counter the parent hands over.

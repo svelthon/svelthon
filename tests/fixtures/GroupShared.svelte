@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Two bindings that happen to hold the same list. Sharing a value is not sharing
 # a binding: the reset has to rebuild two groups, not one.
 shared = []

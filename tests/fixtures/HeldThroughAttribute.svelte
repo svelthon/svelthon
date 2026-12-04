@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
     # A child held under an attribute of what holds it, written as the tag,
     # `<Holder.Child />`, inside a block, `<row.Child />`, or read into a name
     # first, and swapped for a child of the other language.

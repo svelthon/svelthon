@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
     # One hook bound by `=`, the other imported under its name.
     importjs Hooks from "./lifecycle_hooks.js"
     importjs {on_destroy} from "./lifecycle_hooks.js"

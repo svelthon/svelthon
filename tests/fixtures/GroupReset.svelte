@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # `form.reset()` puts the controls back without firing `change` on any of them,
 # so a group that only listens for `change` keeps whatever the clicks left in it
 # while the form on screen says otherwise.

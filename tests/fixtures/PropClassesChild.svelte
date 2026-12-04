@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A child writing its prop with a value of its own, and reading the names of
 # its module through `globals()`, which reads a name where it is held.
 from prop_classes_shared import Shared

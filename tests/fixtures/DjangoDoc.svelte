@@ -1,6 +1,6 @@
 <!-- The side-by-side example from DJANGO.md, verbatim. A documentation page full
      of untested code is a liability; this fixture is what keeps it honest. -->
-<script lang="python">
+<script lang="py">
 peps: list
 status: str
 </script>

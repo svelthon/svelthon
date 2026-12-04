@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 short: bool = False
 log: object = None
 

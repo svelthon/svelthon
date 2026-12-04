@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Each default is the first write on its annotation's line; what follows the
 # semicolon is the child's own write, as it is on the next line.
 text: str = " d "; text = text.strip().upper()

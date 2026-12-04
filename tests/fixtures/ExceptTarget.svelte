@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # The name of an `except … as` at the top of the module, unbound when its
 # handler ends, as `del` unbinds one: alone, and over a name bound before it.
 try:

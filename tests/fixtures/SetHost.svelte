@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
     importjs SetChild from "./SetChild.svelte"
 
     picked = {"a"}

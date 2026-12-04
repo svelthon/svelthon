@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # The two inbound names, on the same payload. The key spelled "items" is there
 # on purpose: on an unconverted JavaScript object it shadows the dict method,
 # and `.items()` then calls an integer.

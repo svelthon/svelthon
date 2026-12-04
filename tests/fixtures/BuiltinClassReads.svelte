@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A text that sorts the pairs of a dict, read again on a change inside one of
 # its lists, and the same sort called from JavaScript, outside any reaction.
 n: int = 500

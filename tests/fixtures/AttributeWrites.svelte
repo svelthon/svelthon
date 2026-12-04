@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # An attribute written or deleted through the type's own method, in place or
 # kept as a value, is the write `box.value = 1` makes: the page follows it.
 class Box:

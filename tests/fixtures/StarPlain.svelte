@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A star import of a module with no `__all__`: its public names and not the
 # one that starts with an underscore.
 from starred_plain import *

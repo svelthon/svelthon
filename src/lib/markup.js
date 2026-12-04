@@ -742,7 +742,7 @@ const INERT_RUN = /\u0001[^\u0001]*\u0001|\u0002/g;
 // The blocks a component has, and its comments, found as Svelte's parser finds
 // them: walking the markup with a comment, an expression and a tag stepped over
 // whole. A `<style>` quoted in a Python string, `{f"<style>{x}</style>"}`, or
-// in an attribute's value is text, and so is a `<script lang="python">` there:
+// in an attribute's value is text, and so is a `<script lang="py">` there:
 // it declares no Python.
 //
 // Where a block stands says what it is. At the root, outside every element and
@@ -923,20 +923,20 @@ function tagEnd(content, at) {
     return content.length;
 }
 
-// `lang="python"` as an attribute of its own, and not as three letters inside
+// `lang="py"` as an attribute of its own, and not as three letters inside
 // another name: not `data-lang`, a hyphen being no word character. The value
 // may be double-quoted, single-quoted or bare, which is the set Svelte's parser
 // accepts and hands to the `script` hook as `attributes.lang`, and all three
 // are read here.
 //
 // Whitespace around the `=` is read too, though a component written that way
-// never runs: Svelte's parser refuses `<script lang = "python">` with `Expected
+// never runs: Svelte's parser refuses `<script lang = "py">` with `Expected
 // token >`. Reading wide costs nothing and keeps this from being a second,
 // narrower grammar.
 //
 // Read as attributes, name and value apart, and not as text: a value is not a
 // name, so `generics="T extends { module: string }"` declares no module and a
-// `lang=python` inside another attribute's value declares no Python.
+// `lang=py` inside another attribute's value declares no Python.
 const ATTRIBUTE = /([^\s=/>"']+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>"']+)))?/g;
 
 export const attributesOf = (text) => {
@@ -947,7 +947,10 @@ export const attributesOf = (text) => {
     return found;
 };
 
-export const declaresPython = (text) => attributesOf(text).get('lang') === 'python';
+// The short name of the language, as `lang="ts"` and `lang="scss"` write theirs.
+export const PYTHON_LANG = 'py';
+
+export const declaresPython = (text) => attributesOf(text).get('lang') === PYTHON_LANG;
 
 // Where a file's Python script block begins, where its body does, past the
 // tag's own `>`, where the body ends, at the tag that really closes it and not
@@ -955,7 +958,7 @@ export const declaresPython = (text) => attributesOf(text).get('lang') === 'pyth
 // file that declares none.
 //
 // Read from the component's own blocks, never from the text of the whole file:
-// a JavaScript component holding `const example = '<script lang="python">'`, a
+// a JavaScript component holding `const example = '<script lang="py">'`, a
 // string, a doc page, a code sample, declares nothing, and neither does a tag
 // quoted in a `<style>` body, in an expression or in a comment, nor a script
 // nested in an element, which is one.
@@ -971,7 +974,7 @@ export function pythonScript(content) {
 const componentScript = (content, declares) =>
     componentParts(content).blocks.find(({ top, name, attributes }) => top && name === 'script' && declares(attributes));
 
-// Where a `<script lang="python">` stands that is not the component's, inside an
+// Where a `<script lang="py">` stands that is not the component's, inside an
 // element or a block, or `-1`: Svelte reads it as an element of the page.
 export const strayPythonScript = (content) =>
     componentParts(content).blocks.find(({ top, name, attributes }) => !top && name === 'script' && declaresPython(attributes))
@@ -5752,7 +5755,7 @@ export function pythonRanges(content) {
 
 // The markup with its comments taken out, for every reading done on its text. A
 // block or a declaration quoted inside `<!-- -->` is documentation: a
-// `<script lang="python">` there turned a JavaScript component's expressions
+// `<script lang="py">` there turned a JavaScript component's expressions
 // into Python, a `<script module>` there hid the real one's imports. Replaced by
 // blanks rather than removed, so every offset still counts on the same string.
 // A comment is one only in the markup: inside a `<script>`, a `<style>` or an

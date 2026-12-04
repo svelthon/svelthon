@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Two more shapes of table, each updated once per row: a grid keyed by tuples,
 # and a set of instances.
 class Cell:

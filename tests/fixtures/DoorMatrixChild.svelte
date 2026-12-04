@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A Python child of the mounted crossing matrix: what it received as a prop,
 # and through the context.
 importjs { seen } from "./door_matrix_log.js"

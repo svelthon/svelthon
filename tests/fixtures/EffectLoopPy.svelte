@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # The same effect in Python: `append` reads `history` as `push` does.
 count = 0
 history = []

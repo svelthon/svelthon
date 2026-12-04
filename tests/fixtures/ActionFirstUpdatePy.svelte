@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # An action whose value is read again at each click, the same at the first.
 __js__ = {"./action_log.js": ["noted"]}
 

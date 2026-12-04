@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 def make():
     # The child and the container both live in a closure, so the only route from
     # the page to the child is *through* the container: nothing else can hand it

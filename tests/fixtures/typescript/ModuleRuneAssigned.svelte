@@ -8,7 +8,7 @@
     export const names = [state, effect, inspect].map((one) => one.name).join('|');
 </script>
 
-<script lang="python">
+<script lang="py">
 count = 1
 </script>
 

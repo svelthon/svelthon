@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A property whose getter counts its reads and can refuse them, and whose
 # setter records how many reads came before it. The witness is
 # `WriteSetterNative.svelte`, the same model in JavaScript, which counts in a

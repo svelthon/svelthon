@@ -14,7 +14,7 @@ import { compile } from '../src/lib/compile.js';
 const HOOKS = ['tracking(', 'refusing(', 'proxying('];
 
 test("a component's hooks are its module script's, not its instance's", async () => {
-    const { code } = await preprocess('<script lang="python">\npayload: object\n</script>\n<p>ready</p>\n', python(), {
+    const { code } = await preprocess('<script lang="py">\npayload: object\n</script>\n<p>ready</p>\n', python(), {
         filename: '/tmp/Hooks.svelte'
     });
     const module = code.match(/<script module>([\s\S]*?)<\/script>/)[1];

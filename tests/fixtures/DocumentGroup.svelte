@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
     # A group's selection, which a server writes into the HTML.
     picked = ["one"]
     chosen = "two"

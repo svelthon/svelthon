@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # The script declares the names a held tag at the root would have taken, the
 # markup none of them. The witness is `HeldScriptNamesNative.svelte`.
 importjs Child from "./HeldTransitionChild.svelte"

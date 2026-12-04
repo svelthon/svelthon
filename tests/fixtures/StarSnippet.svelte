@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
     # A snippet brought by `*`: Python holds the name, and no JavaScript
     # variable of the component does.
     from star_snippets import *

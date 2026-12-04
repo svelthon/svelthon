@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Every module the runtime holds, imported the way an author would: each one
 # passes the compiler's check and is found at mount.
 import browser

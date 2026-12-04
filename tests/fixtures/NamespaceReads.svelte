@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Exports of namespaces a proxy stands for, each read once where it is read.
 source: object
 other: object

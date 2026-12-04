@@ -112,7 +112,7 @@ test.for([
 // Two of its names Python reads as one are refused: which one the template
 // reaches would be nobody's choice.
 test('two names of the module script that Python reads as one are refused', async () => {
-    const source = '<script module>\n    const ﬁeld = 1;\n    const field = 2;\n</script>\n\n<script lang="python">\npass\n</script>\n\n<p>{field}</p>\n';
+    const source = '<script module>\n    const ﬁeld = 1;\n    const field = 2;\n</script>\n\n<script lang="py">\npass\n</script>\n\n<p>{field}</p>\n';
 
     await expect(preprocess(source, [python()], { filename: 'Twice.svelte' })).rejects.toThrow(
         '`ﬁeld` and `field` are two JavaScript names Python reads as one'

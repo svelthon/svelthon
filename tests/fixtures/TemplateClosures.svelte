@@ -2,7 +2,7 @@
     import { keep, slot } from './template_closures.js';
 </script>
 
-<script lang="python">
+<script lang="py">
 # Functions the template makes and hands an action, which keeps them, or a
 # binding's target as it is written: each reads its block's name as the block
 # holds it when called, as a closure reads its variable, save what Python

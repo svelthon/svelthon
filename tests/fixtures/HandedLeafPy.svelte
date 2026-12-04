@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A Python child, which reads a prop each time it reads it, as a Svelte child
 # does: in its text, and when its button is clicked.
 id: str

@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
     # Python's scalars spread onto an element, a float and a subclass of float,
     # int and str, beside the same written by name.
     class Price(float):

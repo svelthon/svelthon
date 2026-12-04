@@ -2,7 +2,7 @@
     import ShorthandChild from './ShorthandChild.svelte';
 </script>
 
-<script lang="python">
+<script lang="py">
 attrs = {"data-n": "0"}
 labels = []
 word = "Active"

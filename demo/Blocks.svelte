@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 stock = {"apple": 3, "pear": 1, "fig": 0}
 
 

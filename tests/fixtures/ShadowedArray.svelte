@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A multiple select bound to a JavaScript array, and a class read off another,
 # each holding as data a method's name or a constructor of its own.
 importjs { shadowed } from "./shadowed_arrays.js"

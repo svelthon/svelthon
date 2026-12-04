@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 enabled: bool = False
 label: str = ""
 log: object = None

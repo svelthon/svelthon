@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 import globals_written_store as store
 
 

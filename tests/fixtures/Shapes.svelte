@@ -3,7 +3,7 @@
     import SpreadChild from './SpreadChild.svelte';
 </script>
 
-<script lang="python">
+<script lang="py">
 import shapes
 
 obj = shapes.an_object()

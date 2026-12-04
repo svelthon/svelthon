@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
     amount = "old"
     picked = []
 </script>

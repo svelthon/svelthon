@@ -73,7 +73,7 @@ describe('two files that mangle to one module name', () => {
     // turned to Python then takes.
     test('a first claimant turned to JavaScript is a rename, not a collision', () => {
         const root = mkdtempSync(join(tmpdir(), 'svelthon-claims-'));
-        const python = '<script lang="python">\nlabel = "x"\n</script>\n<p>{label}</p>\n';
+        const python = '<script lang="py">\nlabel = "x"\n</script>\n<p>{label}</p>\n';
 
         writeFileSync(join(root, 'theme-card.svelte'), python);
         writeFileSync(join(root, 'theme_card.svelte'), '<p>native</p>\n');

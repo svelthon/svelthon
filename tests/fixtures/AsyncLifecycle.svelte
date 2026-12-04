@@ -1,7 +1,7 @@
 <script module>
 import { record } from './lifecycle_log.js';
 </script>
-<script lang="python">
+<script lang="py">
 # An effect written as an `async def`, and an `on_mount` that hands back its
 # cleanup, as Svelte's `onMount` does.
 from browser import aio

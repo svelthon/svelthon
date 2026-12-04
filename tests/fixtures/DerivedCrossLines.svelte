@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # Two declarations sharing a line, then a write of the first: the marker of
 # the second leaves the first bound, for a number, a function written as a
 # value, an effect, and a `:=` written before the second's binding.

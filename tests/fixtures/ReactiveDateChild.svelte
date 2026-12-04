@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A date the parent changes in place, shown through each date helper.
 stamp: object = None
 </script>

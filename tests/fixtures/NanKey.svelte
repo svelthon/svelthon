@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A key holding a NaN is equal to nothing but itself: replaced by a new one it
 # makes a new block, put back as the same object it keeps its own.
 kind: str = "complex_real"

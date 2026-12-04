@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # What a spread hands a child: the entries `{**value}` reads in Python, for a
 # dict, a dict with an int key or a symbol key, a mapping that is not a dict,
 # and the rest of a JavaScript row keeping a symbol; what it refuses, a value

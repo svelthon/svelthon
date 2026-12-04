@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # An int arriving from JavaScript as a BigInt, `1n`, is the int Python finds
 # equal to `1`: as a key it keeps the block, and a context set under it is
 # found under the other.

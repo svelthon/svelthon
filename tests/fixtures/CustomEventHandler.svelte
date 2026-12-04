@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # A handler for an event whose name Svelte reads after `on`, in either case:
 # `onMyEvent` listens to `MyEvent`, and `onmyevent` to `myevent`.
 upper = 0

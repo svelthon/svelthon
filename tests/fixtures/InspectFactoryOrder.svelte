@@ -1,4 +1,4 @@
-<script lang="python">
+<script lang="py">
 # The logger of `inspect_with` made by a call and the value it watches read by
 # another, each noting its turn outside the component, since Svelte forbids
 # writing to state from inside `$inspect`.
