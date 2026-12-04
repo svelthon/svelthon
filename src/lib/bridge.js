@@ -251,12 +251,10 @@ host.subscriber = createSubscriber;
 host.untrack = untrack;
 
 // What Bryntime borrows of this module: the rows a Python iterable yields as
-// JavaScript walks them, by the template's own walk; SvelteKit's request event,
-// handed to Python as the snapshot `routeArgument` takes; and the line of its
-// file a frame's line stands for, by the offset that file registered.
+// JavaScript walks them, by the template's own walk; and SvelteKit's request
+// event, handed to Python as the snapshot `routeArgument` takes.
 lent.seq = (value) => __brycomp_pybridge.seq(value);
 lent.argument = (value) => routeArgument(value);
-lent.place = (file, line, namespace) => inFile(line, OWN_LINES.get(namespace) ?? FILE_LINES.get(file) ?? 0);
 
 // Whether the tag a `<svelte:element>` renders makes a custom element, as
 // Svelte tells one there, by the element's name: a dash in it.
@@ -1839,41 +1837,16 @@ const seenUnder = (row) => {
 // A view is asked for its container's, which a store hands JavaScript as one.
 export const marks = (value) => MARKS.get(VIEWED.has(value) ? pyBind(value) : value);
 
-// A Python line as a line of the file. `lines` is a number, the count of lines
-// before the `<script>` body, or that number with the ranges of Python lines
-// the template's functions occupy, since those are generated after the body: a
-// line in one of them is reported at the markup it stands for, and any other
-// line is the author's own.
-const inFile = (line, lines) => {
-    if (typeof lines === 'number') return line + lines;
-
-    const range = lines.ranges.find(([from, to]) => line >= from && line <= to);
-
-    // Its expression starts on the line after the `def`, and runs over the
-    // lines of markup it was written on.
-    return range === undefined ? line + lines.offset : range[2] + Math.max(0, line - range[0] - 1);
-};
-
-// That offset, per file, as each component registers its own when its module
-// runs, and the one place a frame's line is placed from. A line belongs to the
-// file its frame is in, and the caller does not know that file: a callback a
-// library keeps is called with no component around it, and a handler a
-// component sets may be a `.py`'s function, which has no offset and no entry.
-// An offset handed in by the caller placed the first in its Python block and
-// the second as if it were the component's.
-//
-// Keyed by the namespace the frame holds as its globals: two variants of one
-// file, which a plugin may shift by lines, are two namespaces, and the last
-// one mounted placed the other's lines. And by the path a component is shown
-// by, relative to its project, for a frame of a namespace none registered: one
-// project runs per runtime, whose Brython modules are named by that same path.
-const OWN_LINES = new WeakMap();
-const FILE_LINES = new Map();
-
-export const fileLines = (file, lines, namespace) => {
-    FILE_LINES.set(file, lines);
-    if (namespace !== undefined) OWN_LINES.set(namespace, lines);
-};
+// How a component laid its Python out, which its module registers as it runs:
+// the count of lines before the `<script>` body, or that count with the ranges
+// of Python lines the template's functions occupy, generated after the body,
+// each placed at the markup it stands for. A line belongs to the file its frame
+// is in, which the caller does not know: a callback a library keeps is called
+// with no component around it, and a handler a component sets may be a `.py`'s
+// function, which has no offset and no entry. Placed by Bryntime, every host's
+// rule, by the frame's namespace, then by the path a component is shown by:
+// one project runs per runtime, whose Brython modules are named by that path.
+export { placeLines } from 'bryntime';
 
 
 
@@ -2410,7 +2383,7 @@ export function pyEvent(value) {
 
     const { where } = found;
 
-    // The line of an error is placed by the file its frame is in (`fileLines`),
+    // The line of an error is placed by the file its frame is in (`placeLines`),
     // which is not always the component setting the handler: `onclick={store.boom}`
     // runs a `.py`'s function.
     return (...args) => {
@@ -4044,7 +4017,7 @@ export const pyRead = (read) => {
 // `{conut}` among them, and its read raises `NameError` at its line, as in
 // Python and in Svelte.
 //
-// Per namespace and per file, as the lines are (`fileLines`): the template of
+// Per namespace and per file, as the lines are (`placeLines`): the template of
 // one variant began where the other's did, and its read raised `NameError`.
 const OWN_TEMPLATE = new WeakMap();
 const TEMPLATE_LINES = new Map();

@@ -5912,7 +5912,7 @@ export function collector(defs, lines, columns, texts) {
             const bare = named !== null && !args.some((one) => pythonName(one) === named);
 
             // On the line after the `def`, as every expression is, which is
-            // where its line in the markup is read from (`fileLines`).
+            // where its line in the markup is read from (`placeLines`).
             defs.push(
                 `def ${name}(${[BOUND_VALUE, ...args].join(', ')}):\n` +
                     `    ${bare ? `global ${named}; ` : ''}(${expression}) = ${BOUND_VALUE}`

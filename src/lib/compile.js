@@ -1031,7 +1031,7 @@ const RUNTIME = {
     readOnlyImport: '__brycomp_readOnlyImport',
     readOnlyProp: '__brycomp_readOnlyProp',
     templateFrom: '__brycomp_templateFrom',
-    fileLines: '__brycomp_fileLines',
+    placeLines: '__brycomp_placeLines',
     jsCall: '__brycomp_jsCall',
     pyBind: '__brycomp_pyBind',
     plainScalar: '__brycomp_plainScalar',
@@ -2262,7 +2262,7 @@ function preamble(c) {
             // t-string it rewrote.
             'group', 'readAttr', 'restOf', 'unpackStarred', 'writeAttr', 'writeItem', 'pySlice', 'templateText',
             ...(c.templateLine === undefined ? [] : ['templateFrom']),
-            ...(c.store ? [] : ['fileLines']),
+            ...(c.store ? [] : ['placeLines']),
             ...(c.jsImported.length ? ['readOnlyImport'] : [])
         ])} } from 'svelthon/bridge';`,
         ...c.jsImports.map((one) => jsImportLine(HOST, one)),
@@ -2627,8 +2627,8 @@ function authorBindings(c) {
 
 // A module's is replaced by a new one when its body raises (`moduleLoad`).
 //
-// And how an error's Python line becomes a line of this file (see `inFile` in
-// the runtime), and where the template's own code begins in the module's
+// And how an error's Python line becomes a line of this file (Bryntime's
+// `placeLines`), and where the template's own code begins in the module's
 // source, so that a read made there is the template's however deep it is
 // written, with the names no statement binds, which are no absence there.
 // Only a component has template functions to place. Registered under the
@@ -2641,7 +2641,7 @@ function componentNamespace(c) {
     return [
         ``,
         ...namespaceObject(HOST, { name: c.namespace, replaced: c.store }),
-        ...(c.store ? [] : [`__brycomp_fileLines(${JSON.stringify(c.source)}, ${JSON.stringify(c.lines)}, ${NS});`]),
+        ...(c.store ? [] : [`__brycomp_placeLines(${JSON.stringify(c.source)}, ${JSON.stringify(c.lines)}, ${NS});`]),
         ...(c.templateLine === undefined
             ? []
             : [`__brycomp_templateFrom(${JSON.stringify(c.source)}, ${c.templateLine}, ${JSON.stringify(c.unwritten)}, ${NS});`])
