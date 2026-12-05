@@ -19,6 +19,31 @@ test('a two-way prop whose annotation holds =, < or >', () => {
     expect(['mode', 'flag', 'label', 'ended', 'bare'].map((name) => script.includes(`${name} = $bindable(`))).toEqual([true, true, true, true, true]);
 });
 
+// And fits on its line, as a derived written with `=>` does: its annotation or
+// its default run over lines is refused there, where Brython's `SyntaxError`
+// said nothing of the sign; the long form, `bindable()`, runs over lines. A
+// string between triple quotes runs over them too.
+test('a two-way prop run over lines is refused, and its long form is not', () => {
+    const refusal = (source) => {
+        try {
+            compile(source, 'Bound', 'src/Bound.svelte');
+            return 'compiled';
+        } catch (error) {
+            return error.message.split(' (')[0];
+        }
+    };
+    const refused = 'svelthon — a prop written with `<=>` must fit on one line; use bindable() on an annotated assignment for anything longer';
+
+    expect([
+        refusal('mode: tuple[\n    int,\n    str\n] <=> (1, "a")\n'),
+        refusal('mode: tuple[int, str] <=> (\n    1,\n    "a",\n)\n'),
+        refusal('mode: tuple[\n    int,\n    str\n] = bindable((1, "a"))\n'),
+        refusal('mode: str <=> """a\nb"""\n'),
+        refusal('mode: """a\nb""" <=> "x"\n'),
+        refusal('mode: str = bindable("""a\nb""")\nlabel: """a\nb""" = bindable("x")\n')
+    ]).toEqual([refused, refused, 'compiled', refused, refused, 'compiled']);
+});
+
 // The right-hand side of an arrow reads as the right-hand side of `=` reads:
 // a comma makes a tuple. Wrapped bare in the lambda, `pair => a, b` handed `b`
 // to the marker as a second argument and kept `1`, `size: tuple <=> 3, 4`

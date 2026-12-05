@@ -546,6 +546,13 @@ function commentAt(line) {
     return -1;
 }
 
+// A line without its trailing comment.
+function uncommented(line) {
+    const cut = commentAt(line);
+
+    return cut === -1 ? line : line.slice(0, cut).trimEnd();
+}
+
 // A name, spelled the way Python spells one. `\w` is ASCII in JavaScript, so
 // `[A-Za-z_]\w*` made `année` a name to the script's `=` and not to its `=>` or
 // its `<=>`, which refused it with Brython's `invalid syntax`. Marks are in the
@@ -669,6 +676,18 @@ function bindableParts(text) {
     return null;
 }
 
+// Whether a line holds a sign outside its strings.
+function signOutside(text, sign) {
+    for (let i = 0; i < text.length; i++) {
+        const skip = atomic(text, i);
+
+        if (skip > 0) i += skip - 1;
+        else if (text.startsWith(sign, i)) return true;
+    }
+
+    return false;
+}
+
 // Brackets closed on the line, ignoring those inside a string.
 const balanced = (expr) => opened(expr) === 0;
 
@@ -741,11 +760,46 @@ function statements(text) {
 
 const ARROW_INDENTED = /^[ \t]+(?:[\p{XID_Start}_]\p{XID_Continue}*\s*)?=>\s/u;
 
+// Each line's code: the whole line, or, for one beginning inside a string an
+// earlier line opened (`continuedLines`), what follows that string on it, and
+// nothing where the string runs on past it. Read over the whole source by
+// `atomic`, as the lines a string spans are.
+function codeOfLines(src) {
+    const lines = src.split('\n');
+    const code = [...lines];
+    let line = 0;
+    let start = 0;
+
+    for (let i = 0; i < src.length; i++) {
+        const skip = atomic(src, i);
+
+        if (skip === 0) {
+            if (src[i] === '\n') [line, start] = [line + 1, i + 1];
+            continue;
+        }
+
+        const end = i + skip;
+        const from = line;
+
+        for (let j = i; j < end; j++) {
+            if (src[j] === '\n') {
+                [line, start] = [line + 1, j + 1];
+                code[line] = '';
+            }
+        }
+        if (line > from) code[line] = lines[line].slice(end - start);
+        i = end - 1;
+    }
+
+    return code;
+}
+
 // `theirs` names what the author imported with `importjs`, `moduleNames` what
 // the `<script module>` binds.
 function takeArrows(src, where, lineOffset, allowed, theirs = new Set(), moduleNames = []) {
     const lines = src.split('\n');
     const continued = continuedLines(src);
+    const codeLines = codeOfLines(src);
     const out = [];
     let anonymous = 0;
     // Brackets left open, and a backslash at the end of the line before: the
@@ -887,6 +941,23 @@ function takeArrows(src, where, lineOffset, allowed, theirs = new Set(), moduleN
 
         // `value: str <=>`, with an optional fallback after the arrow.
         const both = statement && !found && !watched ? bindableParts(text) : null;
+
+        // A prop written with `<=>` fits on its line, as a derived written with
+        // `=>` does: one whose annotation or default ran over lines reached
+        // Brython as no Python at all, and its `SyntaxError` said nothing of it.
+        // A string between triple quotes runs over them too, and the sign after
+        // one an earlier line opened is on what follows it (`codeOfLines`).
+        const tail = code ? text : uncommented(codeLines[n]);
+        const over = depth > 0 || joined || continued[n + 1] === true;
+
+        if (statement ? both !== null && over : signOutside(tail, '<=>')) {
+            throw refuse(
+                `svelthon — a prop written with \`<=>\` must fit on one line; ` +
+                    `use bindable() on an annotated assignment for anything longer (${at})`,
+                where,
+                lineno
+            );
+        }
 
         if (both && !allowed) {
             throw refuse(
