@@ -76,7 +76,7 @@
   },
   "dependencies": {
     "@jridgewell/trace-mapping": "^0.3.31",
-    "brycomp": "^0.6.0",
+    "brycomp": "^0.7.2",
     "brylters": "^0.5.0",
     "bryntime": "^2.4.0",
     "esm-env": "^1.2.2"
