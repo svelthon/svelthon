@@ -1081,6 +1081,68 @@ test('a value written between two serialisations of one turn crosses as it is no
     ]);
 });
 
+// And a container of JavaScript's written between two of them, which no write
+// of Python's tells: the two Python values it then holds cross together, where
+// the second read it as holding one. A serialisation is one walk of devalue's,
+// which meets each object once, all under its first: SvelteKit's envelope
+// around a node's data, a chunk it streams, `[value]`, a value met again, each
+// begins another, which asks what a container holds anew.
+test.for([
+    ["a node's data, in SvelteKit's envelope", (box) => devalue.stringify({ type: 'data', data: box, uses: {} }, { svelthon: encode })],
+    [
+        'a chunk SvelteKit streams',
+        (box) =>
+            devalue.uneval([box], (thing) => {
+                const made = encode(thing);
+
+                return made === undefined ? undefined : made[0] === 'J' ? 'grouped' : 'python';
+            })
+    ],
+    ['the same container, met again', (box) => (encode(box)?.[0] === 'J' ? 'grouped' : 'alone')]
+])('a JavaScript container written between two serialisations of one turn crosses as it is now: %s', ([, crossed]) => {
+    const [first, second] = [$B.empty_dict(), $B.empty_dict()];
+    const box = { a: viewOrSelf(first) };
+    const grouped = (text) => /"J"|grouped/.test(text);
+    const before = crossed(box);
+
+    box.b = viewOrSelf(second);
+    expect([grouped(before), grouped(crossed(box))]).toEqual([false, true]);
+});
+
+// And what the application's transporters write of an object of JavaScript's
+// is asked anew too: the second serialisation crossed the label the first had
+// written, beside the Python values the object shares a list with.
+class Labelled {
+    constructor(label, payload) {
+        Object.assign(this, { label, payload });
+    }
+}
+
+const labelled = { Labelled: { encode: (value) => value instanceof Labelled && [value.label, value.payload], decode: ([label, payload]) => new Labelled(label, payload) } };
+
+test.for(['JSON', 'script'])('an object the application’s transport writes, written between two serialisations of one turn, crosses as it is now, by %s', (way) => {
+    const [write, readBack] = kitWays(labelled)[way];
+    const chosen = new Labelled('pear', one);
+    const crossed = () => {
+        const data = readBack(write({ chosen, two }));
+
+        return [data.chosen.label, data.chosen.payload.list === data.two.list];
+    };
+
+    applicationTransport(labelled);
+    try {
+        const before = crossed();
+
+        chosen.label = 'fig';
+        expect([before, crossed()]).toEqual([
+            ['pear', true],
+            ['fig', true]
+        ]);
+    } finally {
+        applicationTransport({});
+    }
+});
+
 // What the browser sends a remote function is decoded on the server, and devalue
 // lets it send any shape, a cycle among them. One the encoder never writes is
 // refused as malformed, the codec there or not: a signature or a wrapper around

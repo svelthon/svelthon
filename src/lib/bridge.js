@@ -3270,14 +3270,19 @@ const OURS = new WeakSet();
 const ours = (...items) => (OURS.add(items), items);
 let serialising = null;
 let HELD = null;
+let ENCODED = null;
 let FREE_NOW = null;
 let WRITTEN = null;
+
+const endSerialisation = () => {
+    serialising = HELD = ENCODED = FREE_NOW = WRITTEN = null;
+};
 
 // A value the memo holds a copy of, written: a step of another `load` that ran
 // between two of SvelteKit's serialisations in one turn. The memo ends there,
 // and the next serialisation copies the value as it is now.
 host.writing = (value) => {
-    if (serialising?.has(value)) serialising = HELD = FREE_NOW = WRITTEN = null;
+    if (serialising?.has(value)) endSerialisation();
 };
 
 const serialisation = () => {
@@ -3285,14 +3290,10 @@ const serialisation = () => {
 
     serialising = new Map();
     HELD = new WeakMap();
+    ENCODED = new WeakSet();
     FREE_NOW = [];
     WRITTEN = new WeakMap();
-    queueMicrotask(() => {
-        serialising = null;
-        HELD = null;
-        FREE_NOW = null;
-        WRITTEN = null;
-    });
+    queueMicrotask(endSerialisation);
 };
 
 const pickledFor = (value) => {
@@ -3737,6 +3738,16 @@ const codec = {
         if (!containerOf(thing)) return undefined;
 
         serialisation();
+
+        // What a container of JavaScript's holds is asked once per walk of
+        // devalue's, which meets each object once, all under the first: one
+        // its walk never reached, or one met again, begins another walk,
+        // SvelteKit's envelope around a node's data and a chunk it streams
+        // among them, and every container is asked anew, as JavaScript may
+        // have written it since, and so is what the application's transporters
+        // write of it (`written`). Asked anew, only the cost changes.
+        if (!HELD.has(thing) || ENCODED.has(thing)) [HELD, ENCODED, WRITTEN] = [new WeakMap(), new WeakSet(), new WeakMap()];
+        ENCODED.add(thing);
 
         const held = heldIn(thing);
 
