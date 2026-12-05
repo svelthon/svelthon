@@ -5,6 +5,20 @@ import ArrowEffect from './fixtures/ArrowEffect.svelte';
 import ArrowTuple from './fixtures/ArrowTuple.svelte';
 import { compile } from '../src/lib/compile.js';
 
+// A two-way prop's annotation is any expression Python takes: one holding `=`,
+// `<` or `>`, in a string or a comparison, is split from its default at the
+// `<=>` outside every string and bracket, where it was refused as no prop.
+test('a two-way prop whose annotation holds =, < or >', () => {
+    const { script } = compile(
+        'mode: "Literal[\'a=b\']" <=> "a=b"\nflag: int if 2 > 1 else str <=> 1\nlabel: dict[str, "x<y"] <=>\nended: str <=> "pear";\nbare: str <=> ;\n',
+        'Bound',
+        'src/Bound.svelte'
+    );
+
+    // And a `;` ending the line ends the statement, no part of the default.
+    expect(['mode', 'flag', 'label', 'ended', 'bare'].map((name) => script.includes(`${name} = $bindable(`))).toEqual([true, true, true, true, true]);
+});
+
 // The right-hand side of an arrow reads as the right-hand side of `=` reads:
 // a comma makes a tuple. Wrapped bare in the lambda, `pair => a, b` handed `b`
 // to the marker as a second argument and kept `1`, `size: tuple <=> 3, 4`

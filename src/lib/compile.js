@@ -635,7 +635,39 @@ function firstArgument(text) {
 // It is sugar over `bindable()`, which stays: a searchable name for the reader
 // who arrives from Svelte's `$bindable`, exactly as `derived(lambda: …)` stays
 // under `=>`.
-const BINDABLE = /^([\p{XID_Start}_]\p{XID_Continue}*\s*:\s*[^=<>]+?)\s*<=>\s*(\S[\s\S]*)?$/u;
+//
+// The annotation is any expression Python takes, a string or a comparison
+// holding `=`, `<` or `>` among them: the line is split at the `<=>` outside
+// every string and bracket, as `[name: annotation, default]`. A `;` that ends
+// the line ends the statement, as Python reads `b = a * 2;`, and is no part of
+// the default, as it is none of an arrow's lambda.
+const BINDABLE_HEAD = /^[\p{XID_Start}_]\p{XID_Continue}*\s*:\s*\S/u;
+
+function bindableParts(text) {
+    let depth = 0;
+
+    for (let i = 0; i < text.length; i++) {
+        const skip = atomic(text, i);
+
+        if (skip > 0) {
+            i += skip - 1;
+            continue;
+        }
+
+        const c = text[i];
+
+        if (c === '(' || c === '[' || c === '{') depth++;
+        else if (c === ')' || c === ']' || c === '}') depth--;
+        else if (depth === 0 && text.startsWith('<=>', i)) {
+            const head = text.slice(0, i).trimEnd();
+            const rest = text.slice(i + 3).replace(/;\s*$/, '').trim();
+
+            return BINDABLE_HEAD.test(head) ? [text, head, rest === '' ? undefined : rest] : null;
+        }
+    }
+
+    return null;
+}
 
 // Brackets closed on the line, ignoring those inside a string.
 const balanced = (expr) => opened(expr) === 0;
@@ -854,7 +886,7 @@ function takeArrows(src, where, lineOffset, allowed, theirs = new Set(), moduleN
         n = last;
 
         // `value: str <=>`, with an optional fallback after the arrow.
-        const both = statement && !found && !watched ? text.match(BINDABLE) : null;
+        const both = statement && !found && !watched ? bindableParts(text) : null;
 
         if (both && !allowed) {
             throw refuse(
