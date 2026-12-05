@@ -849,8 +849,9 @@ function takeArrows(src, where, lineOffset, allowed, theirs = new Set(), moduleN
         // would swallow the lines under it into a lambda, and Brython would
         // report a mismatched bracket several lines further down, which says
         // nothing about what to do. This says it, for a backslash at the end of
-        // the line as well.
-        if (found && (!balanced(expression) || joined)) {
+        // the line as well, and for a string between triple quotes that runs
+        // over it, inside which the rewrite closed the lambda.
+        if (found && (!balanced(expression) || joined || continued[n + 1] === true)) {
             throw refuse(
                 `svelthon — ${aKind(named)} written with \`=>\` must fit on one line; ` +
                     `use @${kind(named)} on a def for anything longer (${at})`,

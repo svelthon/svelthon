@@ -44,6 +44,31 @@ test('a two-way prop run over lines is refused, and its long form is not', () =>
     ]).toEqual([refused, refused, 'compiled', refused, refused, 'compiled']);
 });
 
+// A derived whose string between triple quotes runs over lines is refused on
+// its line, as one whose brackets do: the rewrite closed the lambda inside the
+// string, and Brython said a `(` was never closed. The long form runs over
+// lines.
+test('a derived whose string runs over lines is refused, and its long form is not', () => {
+    const refusal = (source) => {
+        try {
+            compile(source, 'Probe', 'src/Probe.svelte');
+            return 'compiled';
+        } catch (error) {
+            return error.message.split(' (')[0];
+        }
+    };
+
+    expect([
+        refusal('count = 1\nlabel => """a\nb"""\n'),
+        refusal('count = 1\nlabel => f"""{count}\nb""" + "c"\n'),
+        refusal('count = 1\n@derived\ndef label():\n    return f"""{count}\nb"""\n')
+    ]).toEqual([
+        'svelthon — a derived written with `=>` must fit on one line; use @derived on a def for anything longer',
+        'svelthon — a derived written with `=>` must fit on one line; use @derived on a def for anything longer',
+        'compiled'
+    ]);
+});
+
 // The right-hand side of an arrow reads as the right-hand side of `=` reads:
 // a comma makes a tuple. Wrapped bare in the lambda, `pair => a, b` handed `b`
 // to the marker as a second argument and kept `1`, `size: tuple <=> 3, 4`
