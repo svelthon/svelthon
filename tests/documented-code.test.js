@@ -38,11 +38,16 @@ const script = (one) => {
     return found === null ? null : found[1];
 };
 
-describe.each(['README.md', 'README.fr.md'])('%s', (name) => {
+// And the guide for Django and Flask developers, read by the same reader.
+describe.each([
+    ['README.md', 10],
+    ['README.fr.md', 10],
+    ['DJANGO_FLASK.md', 1]
+])('%s', (name, least) => {
     const documented = blocks(name).filter((one) => script(one) !== null);
 
     test('has blocks to compile at all', () => {
-        expect(documented.length).toBeGreaterThan(10);
+        expect(documented.length).toBeGreaterThan(least);
     });
 
     test('and every one of them compiles', () => {

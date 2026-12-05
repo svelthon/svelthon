@@ -37,7 +37,7 @@ A blank cell means the two on its left are spelled the same.
 | `{% for x in xs %}…{% endfor %}` | | `{#each xs as x}…{/each}` |
 | `{% for x in xs %}…{% empty %}…{% endfor %}` | `{% for %}…{% else %}…{% endfor %}` | `{#each xs as x}…{:else}…{/each}` |
 | `{{ forloop.counter }}`, `forloop.first`, `forloop.last` | `{{ loop.index }}`, `loop.first`, `loop.last` | `{#each xs as x, i}` then `{i + 1}`, `i == 0`, `i == len(xs) - 1` — see below |
-| `{% with n=xs.count %}…{% endwith %}` | `{% set n = xs\|length %}` | `{@const n = len(xs)}`, inside a block — see below |
+| `{% with n=xs.count %}…{% endwith %}` | `{% set n = xs\|length %}` | `{n => len(xs)}` — see below |
 | `{% include "card.html" %}` | | `<Card />` |
 | `{% extends "base.html" %}` | | a `+layout.svelte` above the page |
 | `{% block content %}…{% endblock %}` | | `{@render children()}` in the layout |
@@ -82,19 +82,11 @@ makes the character one it has already spent. The axis is not server against
 client — Svelte drops them under server rendering too. What looks like a feature
 on one side and a gap on the other is the shape of the engine, twice.
 
-One line of that table has a catch. `{% with %}` goes anywhere; `{@const}` must be
-the immediate child of a block — `{#if}`, `{#each}`, `{#snippet}`, `{:then}`, a
-component — and Svelte refuses it at the top level of a file. Which is rarely a
-problem, because the place you reach for `{% with %}` is usually inside a loop
-anyway. When it is a problem, the value belongs in the script:
-
-```svelte
-<script lang="py">
-@derived
-def n():
-    return len(xs)
-</script>
-```
+One line of that table reads differently. `{n => len(xs)}` goes anywhere `{% with %}`
+goes, and is scoped to the block that holds it; it follows what it reads, so `n`
+changes when `xs` does. `{n = len(xs)}` takes the value once and lets the page
+write it, as state. Svelte's own `{@const}` is refused: in a Python component the
+markup declares with the two signs the script uses.
 
 ## A page, side by side
 
