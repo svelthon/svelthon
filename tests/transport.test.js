@@ -234,6 +234,32 @@ test.for([
     expect([...data.nested.two.list]).toEqual([1, 9]);
 });
 
+// A `load()`'s own result may name its fields `type` and `uses`, as data does:
+// it is no envelope of SvelteKit's, which holds `data` and its `uses` an
+// object, and what its Python values share is kept as any result's is.
+test.for([
+    ['JSON', viaJson],
+    ['the page’s script', viaScript]
+])('a load() result with type and uses fields of its own keeps what its Python values share, by %s', ([, via]) => {
+    const returned = { type: 'data', uses: 2, first: one, second: { two } };
+    const data = via({ type: 'data', data: returned, uses: {} }).data;
+
+    expect([data.second.two.list === data.first.list, data.type, data.uses]).toEqual([true, 'data', 2]);
+});
+
+// Nor one with the very shape of that envelope, `uses` an object: what its
+// Python values share was lost on a navigation, where SvelteKit writes the
+// data of the request alone, and kept by the page's script, around the data
+// that crosses as its own whole (`crossedData`).
+test.for([
+    ['a request for the data', { isDataRequest: true }, (data) => viaJson(data)],
+    ['the page’s script', {}, (data) => viaScript({ type: 'data', data, uses: {} }).data]
+])('a load() result with the very shape of SvelteKit’s envelope keeps what its Python values share, by %s', async ([, event, via]) => {
+    const data = via(await serverLoad(() => ({ type: 'data', data: { rows: one }, uses: { options: two } }))(event));
+
+    expect([data.uses.options.list === data.data.rows.list, data.type]).toEqual([true, 'data']);
+});
+
 // A group decoded before its values can be rebuilt, SvelteKit's remote data at
 // hydration among them: copies JavaScript reads, each read by Python, once the
 // codec is there, as the value rebuilt. So does a page, through the array of

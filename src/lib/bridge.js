@@ -3422,11 +3422,13 @@ const pythonOf = (thing) => {
 // JavaScript's own containers holding Python values at any depth, a `load()`
 // of JavaScript's returning `{ one, nested: { two } }`: SvelteKit writes each
 // value it encodes apart, and what two of them share came out two copies. The
-// outermost container holding two, SvelteKit's own envelope of a node's data
-// aside, crosses whole instead (`grouped`): its shape, each container made
-// again as SvelteKit's serialiser makes it (`kindOf`), around one Python list
-// of the values, pickled together. Not one holding what crosses as its own
-// whole, the data of a `load()`, an action's answer, SvelteKit's merge.
+// outermost container holding two crosses whole instead (`grouped`): its
+// shape, each container made again as SvelteKit's serialiser makes it
+// (`kindOf`), around one Python list of the values, pickled together. Not one
+// holding what crosses as its own whole, the data of a `load()`, a
+// JavaScript one's group among them (`crossedData`), an action's answer,
+// SvelteKit's merge: SvelteKit's envelope around a node's data, which no shape
+// tells from a `load()`'s result, holds that data.
 const containerOf = (one) => object(one) && !VIEWED.has(one) && !OURS.has(one) && !thenable(one) && kindOf(one) !== undefined;
 
 // One the application's own transport writes (`'x'`), asked first, as
@@ -3469,12 +3471,10 @@ const written = (one) => {
     return found ?? undefined;
 };
 
-const kitEnvelope = (one) => !Array.isArray(one) && one.type === 'data' && Object.hasOwn(one, 'uses');
-
 const partsOf = (one, kind = kindOf(one)) =>
     kind === 'x' ? [written(one)[1]] : kind === 'a' ? one : kind === 'm' ? [...one].flat() : kind === 's' ? [...one] : Object.values(one);
 
-const crossesWhole = (one) => TOPS.has(one) || ANSWERS.has(one) || origins(one).length > 0;
+const crossesWhole = (one) => TOPS.has(one) || ANSWERS.has(one) || CROSSED_GROUPS.has(one) || origins(one).length > 0;
 
 // What a container holds, two Python values at most and whether it holds what
 // crosses whole, once per serialisation (`HELD`). The containers of a cycle all
@@ -3717,7 +3717,7 @@ const codec = {
             return Array.isArray(made) ? made : ours('=', made);
         }
 
-        if (!containerOf(thing) || kitEnvelope(thing)) return undefined;
+        if (!containerOf(thing)) return undefined;
 
         serialisation();
 
