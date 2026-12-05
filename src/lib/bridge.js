@@ -3256,6 +3256,13 @@ let HELD = null;
 let FREE_NOW = null;
 let WRITTEN = null;
 
+// A value the memo holds a copy of, written: a step of another `load` that ran
+// between two of SvelteKit's serialisations in one turn. The memo ends there,
+// and the next serialisation copies the value as it is now.
+host.writing = (value) => {
+    if (serialising?.has(value)) serialising = HELD = FREE_NOW = WRITTEN = null;
+};
+
 const serialisation = () => {
     if (serialising !== null) return;
 

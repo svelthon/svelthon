@@ -1009,6 +1009,36 @@ test('JavaScript’s own values are devalue’s, and so is a promise, which Svel
     expect(encode('a')).toBeUndefined();
 });
 
+// One memo per serialisation: SvelteKit serialises each node's data as its
+// `load` ends, and a step of another node's `load` may write a value both hold
+// between two of them in one turn. Written, itself or a value inside it, it
+// crosses as it is now, where the second crossed as the first had.
+test('a value written between two serialisations of one turn crosses as it is now', () => {
+    const shared = $B.empty_dict();
+    const row = $B.empty_dict();
+    const crossed = () => devalue.stringify({ data: viewOrSelf(shared) }, { svelthon: encode });
+
+    $B.$setitem(shared, 'user', 'Alice');
+    $B.$setitem(shared, 'row', row);
+    $B.$setitem(row, 'n', 'one');
+
+    const first = crossed();
+
+    $B.$setitem(shared, 'user', 'Bob');
+
+    const second = crossed();
+
+    $B.$setitem(row, 'n', 'two');
+
+    const third = crossed();
+
+    expect([first, second, third].map((one) => ['Alice', 'Bob', 'one', 'two'].filter((word) => one.includes(`"${word}"`)))).toEqual([
+        ['Alice', 'one'],
+        ['Bob', 'one'],
+        ['Bob', 'two']
+    ]);
+});
+
 // What the browser sends a remote function is decoded on the server, and devalue
 // lets it send any shape, a cycle among them. One the encoder never writes is
 // refused as malformed, the codec there or not: a signature or a wrapper around
