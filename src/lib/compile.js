@@ -830,11 +830,13 @@ function takeArrows(src, where, lineOffset, allowed, theirs = new Set(), moduleN
         const cut = code ? commentAt(line) : -1;
         const text = cut === -1 ? line : line.slice(0, cut).trimEnd();
         const statement = code && depth === 0 && !joined;
+        // A line beginning inside a string an earlier line opened counts from
+        // where the string ends (`codeOfLines`): its brackets closed the
+        // statement's, and the line after it was read as more of it.
+        const tail = code ? text : uncommented(codeLines[n]);
 
-        if (code) {
-            depth = Math.max(0, depth + opened(text));
-            joined = text.endsWith('\\');
-        }
+        depth = Math.max(0, depth + opened(tail));
+        joined = tail.endsWith('\\');
 
         const found = statement ? text.match(ARROW_DERIVED) || text.match(ARROW_EFFECT) : null;
 
@@ -913,14 +915,13 @@ function takeArrows(src, where, lineOffset, allowed, theirs = new Set(), moduleN
 
             while (depth > 0 && last + 1 < lines.length) {
                 last += 1;
-                const inCode = !continued[last];
-                const stop = inCode ? commentAt(lines[last]) : -1;
-                const kept = stop === -1 ? lines[last] : lines[last].slice(0, stop).trimEnd();
+                // A line beginning inside a string keeps the string, and loses
+                // the comment after it, as every other line does.
+                const counted = uncommented(codeLines[last]);
+                const kept = lines[last].slice(0, lines[last].length - codeLines[last].length) + counted;
 
-                if (inCode) {
-                    depth = Math.max(0, depth + opened(kept));
-                    joined = kept.endsWith('\\');
-                }
+                depth = Math.max(0, depth + opened(counted));
+                joined = counted.endsWith('\\');
                 gathered.push(kept);
             }
 
@@ -948,7 +949,6 @@ function takeArrows(src, where, lineOffset, allowed, theirs = new Set(), moduleN
         // Brython as no Python at all, and its `SyntaxError` said nothing of it.
         // A string between triple quotes runs over them too, and the sign after
         // one an earlier line opened is on what follows it (`codeOfLines`).
-        const tail = code ? text : uncommented(codeLines[n]);
         const over = depth > 0 || joined || continued[n + 1] === true;
 
         if (statement ? both !== null && over : signOutside(tail, '<=>')) {

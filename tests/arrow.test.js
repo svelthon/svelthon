@@ -69,6 +69,24 @@ test('a derived whose string runs over lines is refused, and its long form is no
     ]);
 });
 
+// Brackets holding a string between triple quotes that runs over lines close
+// on the line the string ends: the line after them was read as more of their
+// statement, a derived there refused as `invalid syntax`, a prop as one run
+// over lines, and an `inspect` read to the end of the module, or, a comment
+// after its string, taken for one sharing its line with another statement.
+test('a statement after brackets holding a string run over lines is one of its own', () => {
+    const compiled = (inspect) => compile(`x = ("""a\nb""", 1)\ny => x\nmode: str <=> "p"\n${inspect}\nz => y\n`, 'Probe', 'src/Probe.svelte').script;
+    const read = (script) => ['mode = $bindable(', 'y = ', 'z = ', '$inspect('].map((one) => script.includes(one));
+
+    expect(
+        ['inspect(("""c\nd"""), x)', 'inspect(x, """pear\nfig""") # forecast', 'inspect_with(print, x, """pear\nfig""") # forecast'].map((one) => read(compiled(one)))
+    ).toEqual([
+        [true, true, true, true],
+        [true, true, true, true],
+        [true, true, true, true]
+    ]);
+});
+
 // The right-hand side of an arrow reads as the right-hand side of `=` reads:
 // a comma makes a tuple. Wrapped bare in the lambda, `pair => a, b` handed `b`
 // to the marker as a second argument and kept `1`, `size: tuple <=> 3, 4`
