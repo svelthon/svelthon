@@ -218,10 +218,12 @@ export const serverLoad = (load) => {
     if (typeof load !== 'function') return load;
 
     const crossed = (data, event) => codec()?.crossedData(data, event) ?? data;
+    // Read once awaited, as SvelteKit reads it: a write a microtask of the
+    // `load()` made to what it returned was missed, the page rendered first
+    // showing what it held before, and a navigation, which SvelteKit writes
+    // later, what it held after.
     const relay = function (...args) {
-        const data = load.apply(this, args);
-
-        return data !== null && typeof data?.then === 'function' ? Promise.resolve(data).then((one) => crossed(one, args[0])) : crossed(data, args[0]);
+        return Promise.resolve(load.apply(this, args)).then((data) => crossed(data, args[0]));
     };
 
     return Object.defineProperty(relay, 'name', { value: load.name });

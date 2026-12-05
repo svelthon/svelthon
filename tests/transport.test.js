@@ -325,7 +325,7 @@ test('a server’s load() hands its page the value pickle carries, a universal o
     expect(seen(await routeServerLoad(lossy, 'lossy — transport')({ isDataRequest: true }))).toBe('changed');
     expect(seen(viaScript({ type: 'data', data: server, uses: {} }).data)).toBe('kept');
     expect([counted(once), counted(viaScript({ type: 'data', data: once, uses: {} }).data)]).toEqual(['2', '2']);
-    expect(() => routeServerLoad(unpicklable, 'unpicklable — transport')({})).toThrow(/Can't pickle/);
+    await expect(routeServerLoad(unpicklable, 'unpicklable — transport')({})).rejects.toThrow(/Can't pickle/);
 
     const rows = $B.$getitem(pyBind(STORE), 'rows');
     const store = await routeServerLoad(stored, 'stored — transport')({});
@@ -403,6 +403,27 @@ test('a JavaScript load() is walked at each return, whatever it held before', as
     const browser = viaScript({ type: 'data', data: filled, uses: {} }).data;
 
     expect([...filled.items, ...browser.items].map(seen)).toEqual(['kept', 'kept', 'kept', 'kept']);
+});
+
+// Read once SvelteKit has it, which awaits what a `load()` returns: a write a
+// microtask of the `load()` made to its result was missed, the page rendered
+// first showing what it held before, and a navigation to it, which SvelteKit
+// writes later, what it held after.
+test('what a JavaScript load() returns is read once SvelteKit awaits it', async () => {
+    const returned = { label: 'pear', one, two };
+    const data = await serverLoad(() => (queueMicrotask(() => (returned.label = 'fig')), returned))({});
+
+    expect([data.label, data.two.list === data.one.list]).toEqual(['fig', true]);
+
+    // And a Python one's, a write queued before SvelteKit reads it.
+    const store = pyBind(STORE);
+
+    queueMicrotask(() => $B.$setitem(store, 'label', 'fig'));
+    try {
+        expect((await routeServerLoad(stored, 'stored — transport')({})).label).toBe('fig');
+    } finally {
+        $B.$getattr(store, 'pop')('label');
+    }
 });
 
 // A cycle of JavaScript containers around Python values, an entry and a

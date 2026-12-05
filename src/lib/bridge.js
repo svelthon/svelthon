@@ -3883,7 +3883,8 @@ export const routeLoad = (value, where, server = false) => {
                 // with the data alone.
                 const top = (one) => plainTop(one, server && args[0]?.isDataRequest !== true);
 
-                return thenable(data) ? Promise.resolve(data).then(top) : top(data);
+                // Read once awaited, as a JavaScript one is (`serverLoad`).
+                return Promise.resolve(data).then(top);
             },
             load.name,
             load.length
