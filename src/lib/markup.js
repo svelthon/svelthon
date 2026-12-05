@@ -716,28 +716,50 @@ function ownFields(source, from, fields) {
 // goes back in once `transform` has rewritten the rest.
 export function overMarkup(content, transform) {
     const inert = [];
+    const outer = [INERT, INERT_ONE];
     let masked = '';
     let cut = 0;
 
-    for (const block of componentParts(content).blocks) {
-        const [from, to] = block.top ? [block.index, block.index + block.text.length] : block.body;
-        const text = content.slice(from, to);
+    [INERT, INERT_ONE] = absentPair(content);
 
-        if (text === '') continue;
+    try {
+        for (const block of componentParts(content).blocks) {
+            const [from, to] = block.top ? [block.index, block.index + block.text.length] : block.body;
+            const text = content.slice(from, to);
 
-        inert.push(text);
-        masked += content.slice(cut, from) + (text.length === 1 ? INERT_ONE : INERT + blank(text.slice(1, -1)) + INERT);
-        cut = to;
+            if (text === '') continue;
+
+            inert.push(text);
+            masked += content.slice(cut, from) + (text.length === 1 ? INERT_ONE : INERT + blank(text.slice(1, -1)) + INERT);
+            cut = to;
+        }
+
+        const run = new RegExp(`${INERT}[^${INERT}]*${INERT}|${INERT_ONE}`, 'g');
+        let next = 0;
+
+        return transform(masked + content.slice(cut), 0).replace(run, () => inert[next++]);
+    } finally {
+        [INERT, INERT_ONE] = outer;
     }
-
-    let next = 0;
-
-    return transform(masked + content.slice(cut), 0).replace(INERT_RUN, () => inert[next++]);
 }
 
-const INERT = '\u0001';
-const INERT_ONE = '\u0002';
-const INERT_RUN = /\u0001[^\u0001]*\u0001|\u0002/g;
+// The two characters a script or a style stands as while the markup is walked,
+// one for a body of one character: two the file does not hold, the first two
+// control characters unless it does.
+let INERT = '\u0001';
+let INERT_ONE = '\u0002';
+
+const absentPair = (content) => {
+    const pair = [];
+
+    for (let code = 1; pair.length < 2; code = code === 2 ? 0xe000 : code + 1) {
+        const one = String.fromCharCode(code);
+
+        if (!content.includes(one)) pair.push(one);
+    }
+
+    return pair;
+};
 
 // The blocks a component has, and its comments, found as Svelte's parser finds
 // them: walking the markup with a comment, an expression and a tag stepped over

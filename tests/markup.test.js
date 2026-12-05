@@ -196,6 +196,16 @@ describe('overMarkup walks the markup and nothing else', () => {
         expect(overMarkup(component, (part) => part.replace('{label}', 'X'))).toContain('<p>X</p>');
     });
 
+    // Whatever characters the file holds, those that stand for a script or a
+    // style while the markup is walked among them: a control character in the
+    // text is the author's, and stays.
+    test('the file comes back whole whatever characters its markup holds', () => {
+        const held = component.replace('<p>{label}</p>', '<p>\u0001\u0002{label}\u0002</p>\n<b>\u0001</b>');
+
+        expect(overMarkup(held, (part) => part)).toBe(held);
+        expect(overMarkup(held, (part) => part.replace('{label}', 'X'))).toContain('<p>\u0001\u0002X\u0002</p>');
+    });
+
     // HTML allows whitespace before the `>` of a closing tag and Svelte parses
     // it — its own parser fixture is named `whitespace-after-style-tag`. The
     // pattern required the tag to end immediately, so a block closed that way
