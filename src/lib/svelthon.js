@@ -2159,7 +2159,7 @@ const isReactive = (file) => file.endsWith('.svelte.py');
 // as well as `peps.remote.py`. Python can import the first, `import remote`,
 // and its body then runs as it loads and not at the import statement, which
 // is where this departs from CPython.
-const isRemote = (file) => /[/.]remote\.py$/.test(file);
+const isRemote = (file) => /[/\\.]remote\.py$/.test(file);
 
 // Svelthon and the packages it brings, where they really are. Installed from
 // checkouts beside the application, each is a link Vite follows out of the

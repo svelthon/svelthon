@@ -983,8 +983,9 @@ const importJsOf = (src, component) => {
 
 // `src/counter_store.svelte.py` → `counter_store`, the name Python imports it by.
 // The `.svelte` marker says the module is reactive; it is not part of its name,
-// any more than it is for a `.svelte.ts`.
-const pythonModuleName = (source) => source.split('/').pop().replace(/(\.svelte)?\.py$/, '');
+// any more than it is for a `.svelte.ts`. The path is the project's, written
+// with Windows' separators there.
+const pythonModuleName = (source) => source.split(/[/\\]/).pop().replace(/(\.svelte)?\.py$/, '');
 
 // Every name the runtime lends the generated code arrives under a `__` spelling.
 //
