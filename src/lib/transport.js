@@ -99,7 +99,7 @@ export const codecLoaded = () => {
 function top(names, dict, marked, trusted) {
     let made;
     let rebuilt;
-    const resolve = () => (made ??= codec()?.decodeTop(names, dict, true, trusted) ?? copiedTop(dict, (at) => python().entries()[at][2]));
+    const resolve = () => (made ??= codec()?.decodeTop(names, dict, true, trusted) ?? copiedTop(names, dict, (at) => python().entries()[at][2]));
     const pojo = {};
     const getters = names.map((_, at) => () => resolve().value(at));
 
@@ -148,9 +148,21 @@ const edits = (object, names, getters) => ({
 // `trusted` for what the server reads back under its own signature
 // (`transport-server.js`): rebuilt in full, where anything else it reads came
 // from the browser for all it knows. The browser reads a signature as nothing.
+//
+// What the browser sent is any shape devalue carries: one the encoder never
+// writes is refused (`malformed`), a signature around one, and names of a top
+// that are no list of strings.
 const decode = (made, trusted = false) => {
-    if (Array.isArray(made) && made[0] === 'k') return decode(made[1]);
-    if (Array.isArray(made) && made[0] === 'p') return top(made[1], made[2], made[3] === 1, trusted);
+    if (Array.isArray(made) && made[0] === 'k') {
+        if (Array.isArray(made[1]) && made[1][0] === 'k') throw malformed('k');
+
+        return decode(made[1]);
+    }
+    if (Array.isArray(made) && made[0] === 'p') {
+        if (!Array.isArray(made[1]) || !made[1].every((name) => typeof name === 'string')) throw malformed('p');
+
+        return top(made[1], made[2], made[3] === 1, trusted);
+    }
 
     const found = codec();
     const value = found?.decode(made, true, trusted);
@@ -169,9 +181,12 @@ const decode = (made, trusted = false) => {
 // copies, each of which Python reads, at its first read, as the value rebuilt
 // then, as a top's dict is.
 function copiedGroup(made, trusted) {
-    const values = copied(made[2], new Map());
-    const copies = Array.isArray(values) ? values : [];
+    const copies = copied(made[2], new Map());
     let rebuiltValues;
+
+    // Its values a list, as the codec reads a group.
+    if (!Array.isArray(copies)) throw malformed('J');
+
     const python = () => (rebuiltValues ??= [...codec().decodeValue(made[2], false, trusted)]);
 
     copies.forEach((one, at) => {
@@ -237,9 +252,15 @@ export const liveLoad = (read) => {
 // in the order its view walks, bytes a `Uint8Array`, an instance what its view
 // shows; a class, a function or a bound method, which only the engine runs, a
 // function of its name that says so when called.
+//
+// What it is handed may come from the browser, any shape devalue carries: a
+// node met again while it is being copied, before it is a copy a cycle can
+// lead back to, and a node of a shape the encoder never writes, are refused
+// (`malformed`), as Bryntime refuses them when it rebuilds.
 function copied(made, memo) {
     if (made === null) return undefined;
     if (!Array.isArray(made)) return made;
+    if (memo.get(made) === COPYING) throw malformed(made[0]);
     if (memo.has(made)) return memo.get(made);
 
     const [tag] = made;
@@ -248,15 +269,19 @@ function copied(made, memo) {
         for (let at = from; at < made.length; at++) fill(copied(made[at], memo));
     };
 
+    memo.set(made, COPYING);
+
+    if (SHAPES.has(tag) && !SHAPES.get(tag)(made)) throw malformed(tag);
+
     switch (tag) {
         case '=':
         case 'k':
-            return copied(made[1], memo);
+            return keep(copied(made[1], memo));
         case 'p':
-            return copied(made[2], memo);
+            return keep(copied(made[2], memo));
         case 'f':
         case 'j':
-            return made[1];
+            return keep(made[1]);
         // A coroutine's result, streamed pickled: the promise of what it
         // decodes to when it comes, a copy Python reads as the value it
         // stands for, as one handed at once.
@@ -269,7 +294,9 @@ function copied(made, memo) {
         case 'J': {
             const values = copied(made[2], memo);
 
-            return keep(rebuilt(made[1], Array.isArray(values) ? values : []));
+            if (!Array.isArray(values)) throw malformed('J');
+
+            return keep(rebuilt(made[1], values));
         }
         // By its name alone: Ellipsis and NotImplemented nothing, as their
         // views, anything else something only the engine runs.
@@ -339,10 +366,28 @@ function copied(made, memo) {
         }
     }
 
-    return undefined;
+    throw malformed(tag);
 }
 
 const NOTHING = new Set(['Ellipsis', 'NotImplemented']);
+
+// What each node holds, checked before anything is made of it, as Bryntime
+// checks it (`SHAPES` in its pickle.js, which this module, loading no engine,
+// cannot import); bytes a `Uint8Array` of whichever realm made it. And a
+// coroutine's result the promise the host streams, which Bryntime refuses
+// whole from a side it does not trust: one holding itself was decoded again at
+// each turn, for ever, and no timer of the server ran.
+const isBytes = (one) => ArrayBuffer.isView(one) && Object.prototype.toString.call(one) === '[object Uint8Array]';
+const isPromise = (one) => one !== null && typeof one === 'object' && typeof one.then === 'function';
+const SHAPES = new Map([
+    ['a', (value) => value.length === 2 && isPromise(value[1])],
+    ['f', (value) => value.length === 2 && typeof value[1] === 'number'],
+    ['c', (value) => value.length === 3 && typeof value[1] === 'number' && typeof value[2] === 'number'],
+    ['b', (value) => value.length === 2 && isBytes(value[1])],
+    ['B', (value) => value.length === 2 && isBytes(value[1])],
+    ['d', (value) => value.length % 2 === 1],
+    ['g', (value) => value.length === 3 && typeof value[1] === 'string' && typeof value[2] === 'string']
+]);
 
 // What JavaScript's own containers that held Python values cross as (the
 // bridge's `grouped`): each container made again, an array, a Map, a Set, a
@@ -402,7 +447,11 @@ export function rebuilt(node, values, memo = new Map()) {
 
 const DECODING = Symbol('svelthon.decoding');
 
-const malformed = () => new TypeError("svelthon — the data holds a malformed 'J' value");
+// Named by its tag, when the data gave one a string.
+export const malformed = (tag = 'J') => new TypeError(`svelthon — the data holds a malformed ${typeof tag === 'string' ? `'${tag}' ` : ''}value`);
+
+// A node being copied (`copied`).
+const COPYING = Symbol('svelthon.copying');
 
 // A cycle through such a value, which devalue refuses too: its decoder would be
 // handed the value it is making.
@@ -423,13 +472,40 @@ const define = (target, name, value) => Object.defineProperty(target, name, { va
 // names, its qualified name; any other key the string of its JavaScript form,
 // the copy's here, None's `undefined`, a tuple's its members' as an array
 // writes them.
-const nameOf = (key, memo) => (Array.isArray(key) && key[0] === 'g' ? key[2] : String(copied(key, memo)));
+// An object of no prototype, which `String` cannot write, is the object it is,
+// as Bryntime writes the plain copy of one.
+// A key is checked as every node is, a name too; one `String` cannot write
+// otherwise, a JavaScript object whose `toString` is no function, is none the
+// encoder writes, as Bryntime's naming of it would have thrown.
+const nameOf = (key, memo) => {
+    if (Array.isArray(key) && key[0] === 'g') {
+        if (!SHAPES.get('g')(key)) throw malformed('g');
+
+        return key[2];
+    }
+
+    const one = copied(key, memo);
+
+    if (one !== null && typeof one === 'object' && Object.getPrototypeOf(one) === null) return '[object Object]';
+
+    try {
+        return String(one);
+    } catch {
+        throw malformed('d');
+    }
+};
 
 // A top read before its values can be rebuilt: the copies of its entries, each
 // of which Python reads, at its first read, as the entry rebuilt then, as a
-// group's values are (`copiedGroup`).
-function copiedTop(dict, held) {
+// group's values are (`copiedGroup`). A dict named by its keys, as the encoder
+// writes a top and the codec reads one (`decodeTop`).
+function copiedTop(names, dict, held) {
     const memo = new Map();
+
+    if (!Array.isArray(dict) || dict[0] !== 'd' || dict.length !== 1 + 2 * names.length || names.some((name, at) => nameOf(dict[1 + 2 * at], memo) !== name)) {
+        throw malformed('p');
+    }
+
     const values = [];
 
     for (let at = 2; at < dict.length; at += 2) values.push(copied(dict[at], memo));

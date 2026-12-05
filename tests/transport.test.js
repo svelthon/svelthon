@@ -1009,6 +1009,89 @@ test('JavaScript’s own values are devalue’s, and so is a promise, which Svel
     expect(encode('a')).toBeUndefined();
 });
 
+// What the browser sends a remote function is decoded on the server, and devalue
+// lets it send any shape, a cycle among them. One the encoder never writes is
+// refused as malformed, the codec there or not: a signature or a wrapper around
+// itself overflowed the stack, a top's names that were no list of strings, or
+// not its dict's keys, read whatever the names said off whatever the top held,
+// a number's prototype among them, and a group's values that were no list were
+// spread as the characters of a string.
+const looped = (tag, at = 1) => {
+    const made = [tag];
+
+    made[at] = made;
+
+    return made;
+};
+const outcome = (run) => {
+    try {
+        run();
+        return 'passed';
+    } catch (error) {
+        return /malformed ('[^']*' )?value/.test(error.message) ? 'refused' : `${error.constructor.name}: ${error.message}`;
+    }
+};
+const withoutCodec = (run) => {
+    const codec = globalThis[CODEC];
+
+    delete globalThis[CODEC];
+    try {
+        return run();
+    } finally {
+        globalThis[CODEC] = codec;
+        codecLoaded();
+    }
+};
+const emptyDict = () => pickled($B.empty_dict());
+
+test.each([
+    ['a signature around itself', () => decode(looped('k'))],
+    ['a top around itself', () => decode(looped('p', 2))],
+    ['a top whose names are no list', () => decode(['p', 'not-array', emptyDict(), 0])],
+    ['a top whose names are not its keys', () => decode(['p', ['constructor'], emptyDict(), 0]).constructor],
+    ['a top that is no dict', () => decode(['p', ['toFixed'], 42, 0]).toFixed],
+    ['a group whose values are no list', () => decode(['J', ['a', ['@', 0]], 'abc'])]
+])('%s is refused as malformed', (name, run) => {
+    expect(outcome(run)).toBe('refused');
+});
+
+// Every node of the copy, as the encoder writes it: one met again while it is
+// being copied, an instance's plain value or a group's values holding itself,
+// and one of a shape the encoder never writes.
+test.each([
+    ['a wrapper around itself', () => decode(looped('='))],
+    ['a group whose values wrap themselves', () => decode(['J', ['a', ['@', 0]], looped('=')])],
+    ['a group whose values are itself', () => decode(looped('J', 2))],
+    ["an instance's plain value that is itself", () => decode(looped('n', 8))],
+    ["a reduced value's plain value that is itself", () => decode(looped('r', 7))],
+    ['a top that is no dict', () => decode(['p', ['a'], null, 0]).a],
+    ['bytes that are none', () => decode(['b', null])],
+    ['a name that is no string', () => decode(['g', 'builtins', ['l']])],
+    ['a float that is no number', () => decode(['l', ['f', 'x']])],
+    ['a node whose tag the encoder never writes', () => decode(['l', ['?', 1]])],
+    ['a node whose tag is no string', () => decode(looped(Object.create(null)))],
+    // A coroutine's result that is no promise, itself here: decoded again at
+    // each turn, for ever.
+    ["a coroutine's result that is itself", () => decode(looped('a'))],
+    ['a key named by no string', () => decode(['d', ['g', 'm', Object.create(null)], 1])],
+    ['a key no string writes', () => decode(['d', ['j', { toString: null, valueOf: null }], 1])],
+    // As the codec reads a top, a dict named by its keys, and a group, its
+    // values a list: before it, the names were matched to the values by their
+    // place, the keys never read, and a group's values that were no list none.
+    ['a top whose names are not its keys', () => decode(['p', ['admin'], ['d', 'guest', true], 0]).admin],
+    ['a top with fewer keys than names', () => decode(['p', ['a', 'b'], ['d', 'a', 1], 0]).a],
+    ['a top whose key is a node the encoder never writes', () => decode(['p', ['a'], ['d', ['Z_bad'], 42], 0]).a],
+    ['a group whose values are no list', () => decode(['J', ['o', 'ok', ['j', 1]], 123])]
+])('%s is refused as malformed before the codec is there', (name, run) => {
+    expect(withoutCodec(() => outcome(run))).toBe('refused');
+});
+
+// A key that is JavaScript's object of no prototype, which `String` cannot
+// write, names the entry as the plain copy of it is written.
+test('a key of no prototype names its entry before the codec is there', () => {
+    expect(withoutCodec(() => Object.keys(decode(['d', ['j', Object.create(null)], 1])))).toEqual(['[object Object]']);
+});
+
 test('an instance of a class only the server has is refused there, with the module named', () => {
     __brycomp_pybridge.serverModule('transport_vault');
 

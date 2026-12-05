@@ -8,7 +8,7 @@ import { createSubscriber } from 'svelte/reactivity';
 import BROWSER from 'esm-env/browser';
 import { attributeWrapper, textAttribute } from './attributes.js';
 import { CALLS } from './template-names.js';
-import { markTop, origins, codecLoaded, rebuilt, transporters, liveLoad, transport } from './transport.js';
+import { markTop, origins, codecLoaded, rebuilt, transporters, liveLoad, transport, malformed } from './transport.js';
 
 // Held here as constants of this module: a binding imported is read through the
 // module's cell at each use, which the hot paths of a crossing paid.
@@ -3725,7 +3725,10 @@ const codec = {
         if (Array.isArray(made) && made[0] === 'J') {
             const values = unpickledFor(made[2], lenient, trusted);
 
-            return values === UNLOADED ? UNLOADED : rebuilt(made[1], [...values].map((one) => pyExport(one)));
+            if (values === UNLOADED) return UNLOADED;
+            if (!Array.isArray(values)) throw malformed('J');
+
+            return rebuilt(made[1], [...values].map((one) => pyExport(one)));
         }
 
         return unpickledFor(Array.isArray(made) && made[0] === '=' ? made[1] : made, lenient, trusted);
@@ -3743,6 +3746,11 @@ const codec = {
         const dict = unpickledFor(made, lenient, trusted);
 
         if (dict === UNLOADED) return undefined;
+
+        // A dict named by its keys, as the encoder writes a top (`namesOf`).
+        const keys = isPlainDict(dict) ? namesOf(dict) : null;
+
+        if (keys === null || keys.length !== names.length || keys.some((key, at) => key !== names[at])) throw malformed('p');
 
         const view = viewOf(dict);
         const items = pyEntries(dict);
