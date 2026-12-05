@@ -167,6 +167,22 @@ test('a layout in JavaScript before its Python page gives its names first', asyn
     expect(merged.map((data) => String(describe(routeData(data))))).toEqual([expected, expected, expected]);
 });
 
+// And a node whose keys are all of integer form, which no name of its own
+// places: a page after its layout's names, a layout in JavaScript's among
+// them, as `{**layout, **page}` has them, where they came before them; a
+// layout before the names of a page of Python's that comes after it.
+test('keys of integer form alone come after the names of the nodes before them', async () => {
+    const [layout, page] = [await routeServerLoad(merge_layout, 'layout — merge')({ kind: 'years' }), await routeServerLoad(merge_page, 'page — merge')({ kind: 'years' })];
+    const named = await routeServerLoad(merge_page, 'page — merge')({ kind: 'typed' });
+    const read = (data) => String(describe(routeData(data)));
+
+    expect([read({ heading: 'h', summary: 's', ...page }), read({ heading: 'h', summary: 's', ...viaScript({ type: 'data', data: page }).data })]).toEqual([
+        "dict:{'heading': 'h', 'summary': 's', 2025: 'Grace', 2024: 'Edsger'}",
+        "dict:{'heading': 'h', 'summary': 's', 2025: 'Grace', 2024: 'Edsger'}"
+    ]);
+    expect(read({ ...layout, ...named })).toBe("dict:{2023: 'Ada', 'amount': 1, 'layer': 'page', 'page_field': 'p'}");
+});
+
 // And a page of twenty thousand keys of integer form between two names, read
 // in one pass: each key searching its node's next name again took seconds.
 test('a route of thousands of keys of integer form is read in one pass', async () => {

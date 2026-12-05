@@ -150,6 +150,7 @@ MERGED = {
     "float-other": ({"score": 2.0}, {"score": 1}),
     "bool-int-bool": ({True: "root"}, {1: "section"}, {True: "page"}),
     "int-bool-int": ({1: "root"}, {True: "section"}, {1: "page"}),
+    "years": ({2023: "Ada"}, {2025: "Grace", 2024: "Edsger"}),
 }
 
 

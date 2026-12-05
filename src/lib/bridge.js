@@ -3193,6 +3193,23 @@ export const routeData = (data) => {
         if (!indexLike(name)) (names.get(node) ?? names.set(node, []).get(node)).push(at);
     });
 
+    //
+    // A key of integer form its node wrote after its last name goes before
+    // the names a later node of Python's wrote first, and past every name
+    // where none did: a page's, which comes last, after its layout's names, a
+    // layout in JavaScript's among them. Nothing says where a node in
+    // JavaScript's names came from, so a layout's after which a page in
+    // JavaScript wrote names goes past them too.
+    const firsts = new Map();
+
+    for (const { name, node } of kept) if (!indexLike(name) && !firsts.has(name)) firsts.set(name, node);
+
+    const later = new Array(origins(data).length + 1).fill(Infinity);
+
+    for (const [name, node] of firsts) later[node] = Math.min(later[node], place.get(name));
+    for (let node = later.length - 2; node >= 0; node -= 1) later[node] = Math.min(later[node], later[node + 1]);
+
+    const past = (node) => (later[node + 1] === Infinity ? place.size : later[node + 1] - 0.5);
     const cursors = new Map();
     let before = -1;
     const placed = kept.map(({ name, key, value, node }, at) => {
@@ -3209,7 +3226,7 @@ export const routeData = (data) => {
 
         const next = kept[ahead[cursor]];
 
-        return [next === undefined ? before + 0.5 : place.get(next.name) - 0.5, key, value];
+        return [next === undefined ? past(node) : place.get(next.name) - 0.5, key, value];
     });
     // And what a node in JavaScript wrote, a string key.
     const javascript = Object.keys(data)
