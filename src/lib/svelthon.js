@@ -1716,27 +1716,31 @@ const TRANSPORT_WRAPPER = '\0svelthon-transport?';
 const TRANSPORT_SERVER_WRAPPER = '\0svelthon-transport-server?';
 const transportFile = (name = 'transport.js') => fileURLToPath(new URL(`./${name}`, import.meta.url));
 
-// The key the server signs what it encodes while it builds by, the data a
-// remote function prerenders, which it reads back from the site's address
-// (`transport-server.js`): one per build, written into the server's code alone.
-let transportKey;
-
-const transportWrapper = (real, server) =>
+// The server's wrapper carries the key it signs what it encodes while it builds
+// by, the data a remote function prerenders, which it reads back from the site's
+// address (`transport-server.js`): one per plugin made, a build's or a dev
+// server's, written into the server's code alone.
+const transportWrapper = (real, key) =>
     [
         `export * from ${JSON.stringify(real)};`,
         `import { init_transport as __brycomp_kit } from ${JSON.stringify(real)};`,
         `import { transport as __brycomp_svelthon, applicationTransport as __brycomp_application } from ${JSON.stringify(transportFile())};`,
-        ...(server
+        ...(key !== undefined
             ? [
                   `import { signed as __brycomp_signed } from ${JSON.stringify(transportFile('transport-server.js'))};`,
                   `import { building as __brycomp_building } from '$app/environment';`,
                   `import { getRequestEvent as __brycomp_event } from '$app/server';`,
                   `const __brycomp_readingBack = () => { try { return __brycomp_event().isRemoteRequest === false; } catch { return false; } };`,
-                  `const __brycomp_python = __brycomp_signed(__brycomp_svelthon, ${JSON.stringify((transportKey ??= randomBytes(32).toString('hex')))}, () => __brycomp_building, __brycomp_readingBack);`,
+                  `const __brycomp_python = __brycomp_signed(__brycomp_svelthon, ${JSON.stringify(key)}, () => __brycomp_building, __brycomp_readingBack);`,
                   `export function init_transport(transport) { __brycomp_application(transport); __brycomp_kit({ ...__brycomp_python, ...transport }); }`
               ]
             : [`export function init_transport(transport) { __brycomp_kit({ ...__brycomp_svelthon, ...transport }); }`])
     ].join('\n');
+
+// Whether a hook runs for the server's code: Vite names the environment, and
+// one it does not name is the browser's, which a module of the server's alone
+// is never handed.
+const forServer = (context) => context?.environment !== undefined && context.environment.name !== 'client';
 
 // What a `.remote.py` imports of `$app/server` on the server: SvelteKit's own,
 // its four remote functions taking the Python function they declare through
@@ -2199,6 +2203,7 @@ export function svelthon(options = {}) {
     let root = made;
     const searchPath = searchPathOf(options, made);
     const key = (id) => generatedKey(root, id);
+    const transportKey = randomBytes(32).toString('hex');
 
     // What was filed for an id: a component's body under the id alone, which
     // names the preprocessor that wrote it (`bodyId`), and a `.py`'s under
@@ -2587,7 +2592,7 @@ export function svelthon(options = {}) {
             }
 
             if (specifier === KIT_TRANSPORT) {
-                const wrapper = this.environment === undefined || this.environment.name === 'client' ? TRANSPORT_WRAPPER : TRANSPORT_SERVER_WRAPPER;
+                const wrapper = forServer(this) ? TRANSPORT_SERVER_WRAPPER : TRANSPORT_WRAPPER;
 
                 return this.resolve(specifier, importer, { skipSelf: true }).then((real) => (real ? wrapper + real.id : real));
             }
@@ -2626,8 +2631,15 @@ export function svelthon(options = {}) {
         load(id) {
             if (id.startsWith(REMOTE_SERVER)) return remoteServer(id.slice(REMOTE_SERVER.length));
             if (id.endsWith(STARS)) return starredModule(id);
-            if (id.startsWith(TRANSPORT_SERVER_WRAPPER)) return transportWrapper(id.slice(TRANSPORT_SERVER_WRAPPER.length), true);
-            if (id.startsWith(TRANSPORT_WRAPPER)) return transportWrapper(id.slice(TRANSPORT_WRAPPER.length), false);
+            // The browser asks for the server's by its id on a dev server,
+            // `/@id/__x00__svelthon-transport-server?…`: refused, its key
+            // with it.
+            if (id.startsWith(TRANSPORT_SERVER_WRAPPER)) {
+                if (!forServer(this)) throw new Error("svelthon — the server's transport is no module of the browser");
+
+                return transportWrapper(id.slice(TRANSPORT_SERVER_WRAPPER.length), transportKey);
+            }
+            if (id.startsWith(TRANSPORT_WRAPPER)) return transportWrapper(id.slice(TRANSPORT_WRAPPER.length));
 
             if (id.startsWith('\0')) {
                 let entry = filed(id.slice(1));

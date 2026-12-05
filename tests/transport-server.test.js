@@ -72,21 +72,42 @@ test('the plugin installs the transport where SvelteKit starts it', () => {
     expect(patched).toContain('transport: __brycomp_svelthon_application({ ...__brycomp_svelthon_transport, ...(universal_hooks.transport || {}) })');
     expect(plugin.transform('export const x = 1;', '/app/src/x.js')).toBeUndefined();
     expect(plugin.load('\0svelthon-transport?/kit/transport.js')).toContain('__brycomp_kit({ ...__brycomp_svelthon, ...transport })');
-    expect(plugin.load('\0svelthon-transport-server?/kit/transport.js')).toContain('__brycomp_application(transport); __brycomp_kit({ ...__brycomp_python, ...transport })');
+    expect(plugin.load.call(SERVER, '\0svelthon-transport-server?/kit/transport.js')).toContain(
+        '__brycomp_application(transport); __brycomp_kit({ ...__brycomp_python, ...transport })'
+    );
 });
 
+const SERVER = { environment: { name: 'ssr' } };
+
+// Asked by the browser by its id, as a dev server answers
+// `/@id/__x00__svelthon-transport-server?…`, the server's module is refused,
+// its key with it; and each plugin made, a build's or a dev server's, signs by
+// a key of its own.
 test("the key that signs is the server's code alone, never the browser's", async () => {
     const plugin = svelthon();
     const asked = (name) =>
         plugin.resolveId.call({ environment: { name }, resolve: async () => ({ id: '/kit/transport.js' }) }, '#app/internal/transport', '/x.js');
     const [server, client] = [await asked('ssr'), await asked('client')];
+    const keyOf = (one) => one.load.call(SERVER, server).match(/__brycomp_signed\(__brycomp_svelthon, "([0-9a-f]{64})"/)?.[1];
+    const refused = (context) => {
+        try {
+            return plugin.load.call(context, server);
+        } catch (error) {
+            return error.message;
+        }
+    };
 
-    expect(plugin.load(server)).toMatch(/__brycomp_signed\(__brycomp_svelthon, "[0-9a-f]{64}"/);
+    expect(keyOf(plugin)).toMatch(/^[0-9a-f]{64}$/);
     expect(plugin.load(client)).not.toMatch(/signed|[0-9a-f]{64}/);
+    expect([refused({ environment: { name: 'client' } }), refused(undefined)]).toEqual([
+        "svelthon — the server's transport is no module of the browser",
+        "svelthon — the server's transport is no module of the browser"
+    ]);
+    expect(keyOf(plugin)).not.toBe(keyOf(svelthon()));
     // The request is read through SvelteKit's public API, never a module of
     // its own that a minor version may change.
-    expect(plugin.load(server)).toContain("import { getRequestEvent as __brycomp_event } from '$app/server';");
-    expect(plugin.load(server)).not.toContain('@sveltejs/kit/internal');
+    expect(plugin.load.call(SERVER, server)).toContain("import { getRequestEvent as __brycomp_event } from '$app/server';");
+    expect(plugin.load.call(SERVER, server)).not.toContain('@sveltejs/kit/internal');
 });
 
 // A `.remote.py` declares its functions with SvelteKit's own, each taking the
