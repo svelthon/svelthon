@@ -1143,6 +1143,24 @@ test.for(['JSON', 'script'])('an object the application’s transport writes, wr
     }
 });
 
+// Asked once in a walk, at its root as anywhere else, as devalue asks it: an
+// object at the root was asked three times, before the walk's memo was there,
+// and an encoder numbering its calls wrote its third answer.
+test.for(['JSON', 'script'])('the application’s transport is asked once of an object at the root of a serialisation, by %s', (way) => {
+    let calls = 0;
+    const counted = { Labelled: { ...labelled.Labelled, encode: (value) => value instanceof Labelled && [`edition ${(calls += 1)}`, value.payload] } };
+    const [write, readBack] = kitWays(counted)[way];
+
+    applicationTransport(counted);
+    try {
+        const data = readBack(write(new Labelled('pear', [one, two])));
+
+        expect([calls, data.label, data.payload[0].list === data.payload[1].list]).toEqual([1, 'edition 1', true]);
+    } finally {
+        applicationTransport({});
+    }
+});
+
 // What the browser sends a remote function is decoded on the server, and devalue
 // lets it send any shape, a cycle among them. One the encoder never writes is
 // refused as malformed, the codec there or not: a signature or a wrapper around

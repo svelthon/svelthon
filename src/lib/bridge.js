@@ -3725,6 +3725,21 @@ const codec = {
             return ours('p', namesOf(dict), pickledFor(dict));
         }
 
+        // What a container of JavaScript's holds is asked once per walk of
+        // devalue's, which meets each object once, all under the first: one
+        // its walk never reached, or one met again, begins another walk,
+        // SvelteKit's envelope around a node's data and a chunk it streams
+        // among them, and every container is asked anew, as JavaScript may
+        // have written it since, and so is what the application's transporters
+        // write of it (`written`). Asked anew, only the cost changes. Once,
+        // as devalue asks: the root of a walk was asked three times, before
+        // the memo was there and again as the walk began.
+        serialisation();
+
+        const begins = !HELD.has(thing) || ENCODED.has(thing);
+
+        if (begins) WRITTEN.delete(thing);
+
         // What a JavaScript reader was handed for a Python value is that value.
         const python = pythonOf(thing);
 
@@ -3737,16 +3752,12 @@ const codec = {
 
         if (!containerOf(thing)) return undefined;
 
-        serialisation();
+        if (begins) {
+            const own = WRITTEN.get(thing);
 
-        // What a container of JavaScript's holds is asked once per walk of
-        // devalue's, which meets each object once, all under the first: one
-        // its walk never reached, or one met again, begins another walk,
-        // SvelteKit's envelope around a node's data and a chunk it streams
-        // among them, and every container is asked anew, as JavaScript may
-        // have written it since, and so is what the application's transporters
-        // write of it (`written`). Asked anew, only the cost changes.
-        if (!HELD.has(thing) || ENCODED.has(thing)) [HELD, ENCODED, WRITTEN] = [new WeakMap(), new WeakSet(), new WeakMap()];
+            [HELD, ENCODED, WRITTEN] = [new WeakMap(), new WeakSet(), new WeakMap()];
+            if (own !== undefined) WRITTEN.set(thing, own);
+        }
         ENCODED.add(thing);
 
         const held = heldIn(thing);
