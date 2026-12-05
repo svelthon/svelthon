@@ -57,6 +57,16 @@ import {
 // process, each with a `src/choice.py`, give the same id, and each plugin
 // serves its own. A component's body is filed under its id alone, which tells
 // it apart by itself (`bodyId`).
+//
+// A component's body is kept for a plugin that serves it, and by nobody where
+// none does: the preprocessor run alone, by `svelte-check --watch`, kept each
+// version of each file it was handed, its map with it, for ever. So is what it
+// was written as (`WRITTEN_AS`). The plugins reading, from the start of each
+// environment they build or serve to its end (`readers`): a build over, or its
+// dev server closed, what they kept goes, the `.py` they compiled with it,
+// which each compiles again as it loads the file (`compileModule`), and the
+// preprocessor run alone after it keeps nothing.
+const READING = (globalThis[Symbol.for('svelthon.reading')] ??= { readers: 0 });
 const generated = (globalThis[Symbol.for('svelthon.generated')] ??= new Map());
 const generatedKey = (root, id) => `${root}\n${id}`;
 
@@ -85,11 +95,11 @@ const slots = (globalThis[Symbol.for('svelthon.slots')] ??= new Map());
 const bodyId = (root, by, name, content, about) => {
     const hash = createHash('sha256').update(content).update(JSON.stringify(about ?? null)).digest('hex');
     const own = generatedKey(root, virtualId(name));
-    const taken = slots.get(own) ?? slots.set(own, new Map()).get(own);
+    const taken = slots.get(own) ?? new Map();
 
-    if (!taken.has(hash)) taken.set(hash, taken.size);
+    if (READING.readers > 0 && !taken.has(hash)) slots.set(own, taken.set(hash, taken.size));
 
-    return `${virtualId(name)}?body=${taken.get(hash)}&by=${by}`;
+    return `${virtualId(name)}?body=${taken.get(hash) ?? taken.size}&by=${by}`;
 };
 
 const preprocessorOf = (root, searchPath) => createHash('sha256').update(JSON.stringify([root, searchPath])).digest('hex').slice(0, 12);
@@ -1199,7 +1209,7 @@ export function python(options = {}) {
             // hands out again (`forgotten`, `load`).
             const own = generatedKey(root, virtualId(name));
 
-            generated.set(body, { ...withPrelude(module, map, prelude), own, numbering: slots.get(own), component: filename });
+            if (READING.readers > 0) generated.set(body, { ...withPrelude(module, map, prelude), own, numbering: slots.get(own), component: filename });
 
             // The content is JavaScript now, so the tag must stop claiming
             // otherwise. Leaving `lang="py"` in place is invisible to the
@@ -1404,6 +1414,7 @@ function sameLines(code, content) {
 // by its file (`WRITTEN_AS`), on the global the plugin shares with the
 // preprocessor, and each warning Svelte makes placed back on what was written
 // (`placeWarning`), which the plugin asks of it (`holdCompile`).
+// Kept while a plugin reads, as a body is (`READING`).
 const WRITTEN_AS = (globalThis[Symbol.for('svelthon.writtenAs')] ??= new Map());
 
 // Found again by its script as the script pass compiled it, and not by the file
@@ -1423,14 +1434,14 @@ const KEPT_FOR = new WeakMap();
 // What the markup pass kept, by what it hands the script pass (`calls`).
 function keepWritten(filename, about, kept) {
     KEPT_FOR.set(about, kept);
-    WRITTEN_AS.set(filename, [...(WRITTEN_AS.get(filename) ?? []), kept]);
+    if (READING.readers > 0) WRITTEN_AS.set(filename, [...(WRITTEN_AS.get(filename) ?? []), kept]);
 }
 
 // And the script the script pass compiled, the same preprocessing kept before
 // forgotten: its compile reads this one.
 function keptScript(filename, kept, script) {
     kept.script = script;
-    WRITTEN_AS.set(filename, (WRITTEN_AS.get(filename) ?? []).filter((one) => one === kept || one.script !== script));
+    if (WRITTEN_AS.has(filename)) WRITTEN_AS.set(filename, WRITTEN_AS.get(filename).filter((one) => one === kept || one.script !== script));
 }
 
 function writtenAs(filename, code) {
@@ -2261,6 +2272,8 @@ export function svelthon(options = {}) {
     let viteConfig;
     // The dev server's watcher (`configureServer`).
     let watcher;
+    // Its environments started and not ended (`READING`).
+    let started = 0;
 
     const fileOf = (path) => {
         if (preserveSymlinks) return path;
@@ -2602,6 +2615,25 @@ export function svelthon(options = {}) {
             const svelte = config.plugins.find((one) => one.name === 'vite-plugin-svelte:config')?.api;
 
             if (svelte) holdCompile(svelte);
+        },
+        // A reader from the start of each environment it builds or serves to
+        // its end (`READING`), each of a dev server's too, which Vite starts
+        // before its first request: a configuration resolved alone starts none.
+        perEnvironmentStartEndDuringDev: true,
+        buildStart() {
+            READING.readers += 1;
+            started += 1;
+        },
+        buildEnd() {
+            if (started === 0) return;
+
+            started -= 1;
+            READING.readers -= 1;
+            if (READING.readers > 0) return;
+
+            WRITTEN_AS.clear();
+            slots.clear();
+            generated.clear();
         },
         resolveId(specifier, importer, options) {
             // A server built asks Node for the plugin's Bryntime, the file the

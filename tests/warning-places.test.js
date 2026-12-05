@@ -15,7 +15,11 @@ const source = `${script}${line}\n`;
 const configured = (warningFilter, dynamicCompileOptions) => {
     const api = { options: { compilerOptions: { warningFilter }, dynamicCompileOptions } };
 
-    svelthon().configResolved({ root: '/app', resolve: {}, plugins: [{ name: 'vite-plugin-svelte:config', api }] });
+    // Configured, then started, as a server or a build starts it.
+    const plugin = svelthon();
+
+    plugin.configResolved({ root: '/app', resolve: {}, plugins: [{ name: 'vite-plugin-svelte:config', api }] });
+    plugin.buildStart();
     api.compileSvelte = async (request, code, options) => ({
         compiled: compile(code, {
             ...options.compilerOptions,

@@ -11,10 +11,14 @@
 //
 // Found by an outside reading, which reproduced it through the real hooks rather
 // than by reasoning about the code.
-import { test, expect, describe } from 'vitest';
+import { test, expect, describe, beforeAll } from 'vitest';
 import { preprocess } from 'svelte/compiler';
 
 import { python, svelthon } from '../src/lib/svelthon.js';
+
+// Served, as a dev server serves while these run: what the preprocessor
+// compiles is kept for a plugin started (`buildStart`) and not ended.
+beforeAll(() => svelthon().buildStart());
 
 const COMPONENT = `<script lang="py">
 import shapes

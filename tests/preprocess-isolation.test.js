@@ -13,7 +13,7 @@
 //
 // The witness each time is the same work done one at a time, which is what
 // every other test does.
-import { test, expect, describe, afterAll } from 'vitest';
+import { test, expect, describe, afterAll, beforeAll } from 'vitest';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -23,6 +23,10 @@ import { python, svelthon } from '../src/lib/svelthon.js';
 
 const temporary = mkdtempSync(join(tmpdir(), 'svelthon-isolation-'));
 afterAll(() => rmSync(temporary, { recursive: true, force: true }));
+
+// Served, as a dev server serves while these run: what the preprocessor
+// compiles is kept for a plugin started (`buildStart`) and not ended.
+beforeAll(() => svelthon().buildStart());
 
 const served = (plugin, code) => {
     const id = code.match(/virtual:svelthon\/[^"']+/)[0];

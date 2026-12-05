@@ -4,7 +4,7 @@
 // through them, but from inside Vite's own process, where coverage cannot see
 // them — 16 % measured on a module that runs for every file in the project.
 // These call the hooks the way Svelte and Vite do.
-import { test, expect, describe, afterEach } from 'vitest';
+import { test, expect, describe, afterEach, beforeAll } from 'vitest';
 import { resolve, relative, join } from 'node:path';
 import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, symlinkSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -15,6 +15,10 @@ import { python, svelthon, withPrelude, nameFor } from '../src/lib/svelthon.js';
 import { VIRTUAL_PREFIX, elementProps, virtualId } from '../src/lib/compile.js';
 
 const fixtures = resolve(import.meta.dirname, 'fixtures');
+
+// Served, as a dev server serves while these run: what the preprocessor
+// compiles is kept for a plugin started (`buildStart`) and not ended.
+beforeAll(() => svelthon().buildStart());
 
 // A fixture through Svelte's own `preprocess`, which runs the `markup` hook and
 // then the `script` hook with the attributes of the tag the first one wrote.

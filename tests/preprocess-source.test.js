@@ -5,12 +5,16 @@
 // name no file has was refused with `ENOENT`, and one whose disk copy differed
 // ran the source it was handed under a map showing the other. The source the
 // markup pass was handed travels with the call.
-import { test, expect } from 'vitest';
+import { test, expect, beforeAll } from 'vitest';
 import { preprocess } from 'svelte/compiler';
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { python } from '../src/lib/svelthon.js';
+import { python, svelthon } from '../src/lib/svelthon.js';
+
+// Served, as a dev server serves while these run: what the preprocessor
+// compiles is kept for a plugin started (`buildStart`) and not ended.
+beforeAll(() => svelthon().buildStart());
 
 const component = (count) => `<script lang="py">\ncount = ${count}\n</script>\n<p>{count}</p>`;
 
