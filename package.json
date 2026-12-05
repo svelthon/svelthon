@@ -40,7 +40,8 @@
   },
   "peerDependencies": {
     "@sveltejs/kit": "^3.0.0",
-    "svelte": "^5.60.1"
+    "svelte": "^5.60.1",
+    "vite": "^8.2.1"
   },
   "peerDependenciesMeta": {
     "@sveltejs/kit": {

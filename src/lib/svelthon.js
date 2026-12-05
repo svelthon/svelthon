@@ -21,6 +21,7 @@ import {
     blankBodies
 } from './markup.js';
 import { parse } from 'svelte/compiler';
+import { isFileLoadingAllowed, normalizePath } from 'vite';
 import {
     compile,
     MODULE_READERS,
@@ -2257,6 +2258,9 @@ export function svelthon(options = {}) {
 
     let building = false;
     let throughSvelthon;
+    let viteConfig;
+    // The dev server's watcher (`configureServer`).
+    let watcher;
 
     const fileOf = (path) => {
         if (preserveSymlinks) return path;
@@ -2298,6 +2302,29 @@ export function svelthon(options = {}) {
         generated.set(key(virtualId(name)), { ...withPrelude(module, map, prelude), file, content, imports, prelude });
 
         return script;
+    };
+
+    // A `.py` read for the browser where Vite reads a file of its own on a dev
+    // server, within `server.fs` (`isFileLoadingAllowed`), at either door: the
+    // file asked by its path, and its body by the id it is filed under, which
+    // the server's compile of it filed and a request can name.
+    const refuseToBrowser = (context, file) => {
+        if (building || forServer(context) || viteConfig?.server?.fs === undefined) return;
+        if (!isFileLoadingAllowed(viteConfig, normalizePath(file))) {
+            throw new Error(`svelthon — the request id "${file}" is outside of Vite's serving allow list`);
+        }
+    };
+
+    // A `.py` watched as vite-plugin-svelte has a file watched: on a dev
+    // server by Vite's watcher, as Vite watches a file it reads itself
+    // (`ensureWatchedFile`), and by `addWatchFile` in a build that watches
+    // alone. On a dev server `addWatchFile` counts the file among the
+    // module's imports, those Vite serves: a `.py` past `server.fs` the
+    // server read was then served to a request naming it.
+    const watched = (context, file) => {
+        if (building) {
+            if (viteConfig?.build?.watch) context.addWatchFile(file);
+        } else watcher?.add(file);
     };
 
     // The `.py` files as this plugin's configuration compiled them.
@@ -2395,6 +2422,7 @@ export function svelthon(options = {}) {
         // the parent's own style imports.
         configureServer(server) {
             WATCHED_CHILDREN.add(server.watcher);
+            watcher = server.watcher;
 
             const moved = (file) => {
                 const name = /^(.+?)(?:\.svelte)?\.py$/.exec(basename(file))?.[1];
@@ -2530,6 +2558,7 @@ export function svelthon(options = {}) {
         configResolved(config) {
             routes = config.root;
             building = config.command === 'build';
+            viteConfig = config;
 
             // The project of this plugin's `.py` files (`filed`).
             root = config.root;
@@ -2644,11 +2673,17 @@ export function svelthon(options = {}) {
             if (id.startsWith('\0')) {
                 let entry = filed(id.slice(1));
 
+                // A body is refused to the browser as the file it was compiled
+                // from is, a component's as a `.py`'s.
+                if (entry?.file === undefined && entry?.component !== undefined) refuseToBrowser(this, entry.component);
+
                 // A `.py`'s body is the file as it is now, whichever is asked
                 // first: a page whose update was under way when a second save
                 // came asked for the body before the file, and was served the
                 // body of the save before, which stayed its body for every
                 // later save, until the server restarted.
+                if (entry?.file !== undefined) refuseToBrowser(this, entry.file);
+
                 if (entry?.file !== undefined && !compiledFrom(entry)) {
                     compileModule(entry.file);
                     entry = generated.get(key(id.slice(1)));
@@ -2672,12 +2707,14 @@ export function svelthon(options = {}) {
             const [file, query] = splitQuery(id);
             if (!file.endsWith('.py') || VITE_QUERY.test(query)) return;
 
+            refuseToBrowser(this, file);
+
             // Compiled under either id, so a refusal is reported against the
             // file JavaScript imported, the first one asked.
             const deferred = query === PYTHON_QUERY;
             const script = compileModule(file);
 
-            this.addWatchFile(file);
+            watched(this, file);
 
             // JavaScript's import of the file, which runs the module's body, or
             // the module itself when it runs its body on its own.

@@ -10,8 +10,9 @@ import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, symlinkSync, realp
 import { tmpdir } from 'node:os';
 import { EventEmitter } from 'node:events';
 import { preprocess, parse } from 'svelte/compiler';
-import { python, svelthon, withPrelude } from '../src/lib/svelthon.js';
-import { VIRTUAL_PREFIX, elementProps } from '../src/lib/compile.js';
+import { resolveConfig } from 'vite';
+import { python, svelthon, withPrelude, nameFor } from '../src/lib/svelthon.js';
+import { VIRTUAL_PREFIX, elementProps, virtualId } from '../src/lib/compile.js';
 
 const fixtures = resolve(import.meta.dirname, 'fixtures');
 
@@ -546,11 +547,18 @@ describe('the plugin loads a .py itself', () => {
     // `addWatchFile` and `environment` are what Vite gives a hook as `this`.
     const context = { watched: [], addWatchFile(one) { this.watched.push(one); } };
 
+    // Its file watched as vite-plugin-svelte has one watched on a dev server:
+    // by the server's watcher, and counted among no module's imports.
     test('a module compiles to a component script', () => {
-        const code = plugin.load.call(context, `${file}?python`);
+        const added = [];
+        const served = svelthon();
+
+        served.configureServer({ watcher: { on() {}, emit() {}, add: (one) => added.push(one) } });
+
+        const code = served.load.call(context, `${file}?python`);
 
         expect(code).toContain('init');
-        expect(context.watched).toContain(file);
+        expect([added, context.watched]).toEqual([[file], []]);
     });
 
     // What JavaScript imports runs the body as it is evaluated, and hands on
@@ -1361,4 +1369,66 @@ describe('a component importing a module', () => {
         // above where it came from.
         expect(served.map.mappings.startsWith(';')).toBe(true);
     });
+});
+
+// A `.py` is read for the browser where Vite reads a file of its own, within
+// `server.fs.allow`: a request naming one past it by its path, `GET
+// /…/outside/secret.py?import&python` on a dev server, had it compiled and its
+// body served under an id of the plugin's. The server's own code, which no
+// request names, reads any file its imports reach, as Vite's does.
+test("a .py past Vite's server.fs is refused to the browser on a dev server", async () => {
+    const dir = realpathSync(mkdtempSync(join(tmpdir(), 'svelthon-fs-')));
+    const root = join(dir, 'app');
+
+    mkdirSync(root);
+    mkdirSync(join(dir, 'outside'));
+    writeFileSync(join(root, 'inside.py'), 'kept = 1\n');
+    writeFileSync(join(dir, 'outside', 'secret.py'), 'SECRET = "outside"\n');
+
+    try {
+        const config = await resolveConfig({ root, configFile: false, logLevel: 'silent', server: { fs: { allow: [root] } } }, 'serve');
+        const plugin = svelthon();
+        const imported = [];
+        const loaded = (name, file) => {
+            try {
+                plugin.load.call({ environment: { name }, addWatchFile: (one) => imported.push([name, one]) }, file);
+                return 'served';
+            } catch (error) {
+                return error.message;
+            }
+        };
+
+        plugin.configResolved(config);
+
+        const [inside, secret] = [join(root, 'inside.py'), join(dir, 'outside', 'secret.py')];
+        const refused = `svelthon — the request id "${secret}" is outside of Vite's serving allow list`;
+        // The body the server's compile filed, which a request names
+        // `/@id/__x00__virtual:svelthon/…`.
+        const body = (file) => `\0${virtualId(nameFor(file, root))}`;
+
+        expect([loaded('client', inside), loaded('client', secret), loaded('ssr', secret)]).toEqual(['served', refused, 'served']);
+        expect([loaded('client', body(inside)), loaded('client', body(secret)), loaded('ssr', body(secret))]).toEqual(['served', refused, 'served']);
+
+        // Nor counted among the imports of the module read on a dev server,
+        // which Vite then serves, as vite-plugin-svelte counts none there: the
+        // server's read of it had it served to a request naming it.
+        expect(imported).toEqual([]);
+
+        // And a component's body, by the file it was compiled from: one past
+        // `server.fs`, compiled for the server's render, had its Python served
+        // to a request naming its body, where Vite refused the file itself.
+        const cards = [join(root, 'Card.svelte'), join(dir, 'outside', 'SecretCard.svelte')];
+
+        for (const card of cards) writeFileSync(card, '<script lang="py">\nSECRET = "card"\n</script>\n<p>{SECRET}</p>\n');
+
+        const [own, past] = await Promise.all(cards.map(async (card) => `\0${bodyOf((await preprocessed(card)).code)}`));
+
+        expect([loaded('client', own), loaded('client', past), loaded('ssr', past)]).toEqual([
+            'served',
+            `svelthon — the request id "${cards[1]}" is outside of Vite's serving allow list`,
+            'served'
+        ]);
+    } finally {
+        rmSync(dir, { recursive: true, force: true });
+    }
 });
