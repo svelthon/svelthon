@@ -146,6 +146,31 @@ function refuseTemplateWalrus(ast, table, source, ranges) {
 // handed to a function, which can only read it, stay.
 const NAMESPACE_WRITES = new Set(['pop', 'popitem', 'update', 'setdefault', 'clear', '__setitem__', '__delitem__']);
 
+// A JavaScript import written through the namespace, by the markup's `:=` or
+// the script's (`__brycomp_assign`), refused at its line as `global` then `=`
+// is (`refuseBoundImports`): Python reads it and never binds it, and the
+// markup's wrote the namespace JavaScript reads it from.
+function refuseImportWrites(tree, jsImported, source, ranges, lineOffset) {
+    const imported = new Set(jsImported.map(pythonName));
+
+    walkScoped(tree.body, (node) => {
+        const [first] = node instanceof $B.ast.Call && node.func instanceof $B.ast.Name && node.func.id === CALLS.assign ? node.args : [];
+
+        if (!(first instanceof $B.ast.Constant) || !imported.has(first.value)) return;
+
+        const range = ranges.find(([from, to]) => node.lineno >= from && node.lineno <= to);
+        const [line, column] = range === undefined ? [node.lineno + lineOffset, undefined] : [range[2], range[3]];
+
+        throw refuse(
+            `svelthon — \`${first.value}\` is a JavaScript import, which Python reads and never binds, as JavaScript never ` +
+                `assigns one (${source}:${line}${column === undefined ? '' : `:${column + 1}`})`,
+            source,
+            line,
+            column
+        );
+    });
+}
+
 function refuseNamespaceWrites(tree, table, source, ranges, lineOffset) {
     const ast = $B.ast;
     const builtin = builtinIn(table, moduleBinds(table));
@@ -1089,8 +1114,9 @@ function takeWalruses(src, where, lineOffset, allowed, theirs, starNames) {
             return;
         }
 
-        if (imported.has(python)) fail(`\`${name}\` is a JavaScript import, which Python reads and never binds, as JavaScript never assigns one`);
-        if (brought !== null && !brought.has(python) && !bound.has(python)) {
+        // A JavaScript import is refused as the markup's write of one is
+        // (`refuseImportWrites`).
+        if (brought !== null && !brought.has(python) && !bound.has(python) && !imported.has(python)) {
             fail(`nothing in the script binds \`${name}\`, which \`${name} :=\` would write; bind it at the top level of the script, \`${name} = …\``);
         }
 
@@ -3656,6 +3682,7 @@ function compile(
 
     if (component) refuseTemplateWalrus(root._ast, table, source, exprLines);
     refuseNamespaceWrites(root._ast, table, source, exprLines, lineOffset);
+    refuseImportWrites(root._ast, jsImported, source, exprLines, lineOffset);
 
     const foreign = foreignNames([...jsImported, ...jsNames]);
 

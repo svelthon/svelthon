@@ -61,6 +61,30 @@ describe('a binding of a name JavaScript imports is refused, with its line', () 
     });
 });
 
+// And written through the namespace, by the markup's `:=` in a handler and by
+// the script's standing alone: the markup's wrote the namespace JavaScript reads
+// the import from.
+test('a JavaScript import written by the markup’s walrus or the script’s is refused, with its line', async () => {
+    const { preprocess } = await import('svelte/compiler');
+    const { python } = await import('../src/lib/svelthon.js');
+    const said = async (text) => {
+        try {
+            await preprocess(text, [python()], { filename: `${process.cwd()}/src/Probe.svelte` });
+            return 'compiled';
+        } catch (error) {
+            return error.message;
+        }
+    };
+    const script = '<script lang="py">\nimportjs {counter} from "./source.js"\n';
+
+    expect(await said(`${script}</script>\n\n<button onclick={lambda: (counter := 1)}>go</button>\n`)).toMatch(
+        /`counter` is a JavaScript import, which Python reads and never binds.*\(src\/Probe\.svelte:5:\d+\)/
+    );
+    expect(await said(`${script}\ndef bump():\n    counter := counter + 1\n</script>\n\n<button onclick={bump}>go</button>\n`)).toMatch(
+        /`counter` is a JavaScript import, which Python reads and never binds.*\(src\/Probe\.svelte:5\)/
+    );
+});
+
 // What reads the name, or binds a name of its own that happens to be spelt the
 // same in another scope, is no binding of the import. Each compiles to a module
 // an engine parses: V8 itself, which is what refused the module above.
