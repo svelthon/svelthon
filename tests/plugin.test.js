@@ -724,6 +724,15 @@ describe("a JavaScript server module's load crosses through the transport's rela
         ['a pattern', 'export const { load, other } = make();', 'load', 'export { other };'],
         ['a module it re-exports all of', "export * from './shared.js';", '__brycomp_svelthon_stars.load', 'import * as __brycomp_svelthon_stars from "/app/src/routes/x/+page.server.js?svelthon-stars";'],
         ['two modules it re-exports all of', "export * from './one.js';\nexport * from './two.js';", '__brycomp_svelthon_stars.load', 'import * as __brycomp_svelthon_stars from "/app/src/routes/x/+page.server.js?svelthon-stars";'],
+        // As the parser reads it: a comment between `export` and `*` left it
+        // to a text that searched `export *`, and the page read Python's values
+        // as the server holds them.
+        [
+            'a module it re-exports all of, a comment within',
+            "export /* the overview's data */ * from './shared.js';",
+            '__brycomp_svelthon_stars.load',
+            'import * as __brycomp_svelthon_stars from "/app/src/routes/x/+page.server.js?svelthon-stars";'
+        ],
         // and no relay where they export none, which SvelteKit would take for
         // a `load` it asks the server for data by at each navigation
         ['modules it re-exports all of, if one exports load', "export * from './options.js';", '__brycomp_svelthon_stars.load', "= 'load' in __brycomp_svelthon_stars ? __brycomp_svelthon_liveLoad"]

@@ -1858,8 +1858,11 @@ const STARRED = new Map();
 
 const starredModule = (id) => (STARRED.get(id.slice(0, -STARS.length)) ?? []).map((from) => `export * from ${from};`).join('\n');
 
+// Each server route as the parser reads it: a text searched for `export *`
+// missed `export /* … */ *`, and the page read Python's values as the server
+// holds them.
 function withServerLoad(code, id) {
-    if (id.endsWith(STARS) || !SERVER_ROUTE.test(splitQuery(id)[0]) || !/load|export\s*\*/.test(code)) return undefined;
+    if (id.endsWith(STARS) || !SERVER_ROUTE.test(splitQuery(id)[0])) return undefined;
 
     let body;
 
