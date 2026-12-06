@@ -67,7 +67,7 @@ test('a module SvelteKit keeps out of the browser says so as it runs', () => {
 test('the plugin installs the transport where SvelteKit starts it', () => {
     const plugin = svelthon();
     const manifest = ['export const hooks = {', '\ttransport: universal_hooks.transport || {}', '};', 'export const decoders = {};'].join('\n');
-    const patched = plugin.transform(`${manifest}\n`, '/app/.svelte-kit/generated/client/app.js');
+    const patched = plugin.transform(`${manifest}\n`, '/app/.svelte-kit/generated/client/app.js').code;
 
     expect(patched).toContain('transport: __brycomp_svelthon_application({ ...__brycomp_svelthon_transport, ...(universal_hooks.transport || {}) })');
     expect(plugin.transform('export const x = 1;', '/app/src/x.js')).toBeUndefined();

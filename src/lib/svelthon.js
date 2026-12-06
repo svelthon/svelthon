@@ -1,4 +1,5 @@
 import { TraceMap, traceSegment } from '@jridgewell/trace-mapping';
+import MagicString from 'magic-string';
 import { createHash, randomBytes } from 'node:crypto';
 import { relative, resolve, dirname, basename } from 'node:path';
 import { readFileSync, existsSync, statSync, realpathSync } from 'node:fs';
@@ -1943,20 +1944,27 @@ function withServerLoad(code, id) {
 
     if (local === undefined) return undefined;
 
-    let out = code;
+    const out = new MagicString(code);
 
-    for (const [start, stop, text] of edits.sort((a, b) => b[0] - a[0])) out = out.slice(0, start) + text + out.slice(stop);
+    for (const [start, stop, text] of edits) out.overwrite(start, stop, text);
 
     const relayed = `__brycomp_svelthon_liveLoad(() => ${local})`;
 
-    return [
-        out,
-        ...appended,
-        `import { liveLoad as __brycomp_svelthon_liveLoad } from ${JSON.stringify(transportFile())};`,
-        `const __brycomp_svelthon_load = ${exported === undefined ? relayed : `${exported} ? ${relayed} : undefined`};`,
-        `export { __brycomp_svelthon_load as load };`
-    ].join('\n');
+    out.append(
+        [
+            '',
+            ...appended,
+            `import { liveLoad as __brycomp_svelthon_liveLoad } from ${JSON.stringify(transportFile())};`,
+            `const __brycomp_svelthon_load = ${exported === undefined ? relayed : `${exported} ? ${relayed} : undefined`};`,
+            `export { __brycomp_svelthon_load as load };`
+        ].join('\n')
+    );
+    return rewritten(out, id);
 }
+
+// A module the plugin rewrote, with its map: rewritten as a text alone, a
+// stack named lines of what Node ran, which the file has not.
+const rewritten = (out, id) => ({ code: out.toString(), map: out.generateMap({ source: splitQuery(id)[0], hires: true, includeContent: true }) });
 
 const KIT_MANIFEST = /[/\\]\.svelte-kit[/\\]generated[/\\]/;
 const MANIFEST_TRANSPORT = /transport: ([^\n]*?)\{\}\n/;
@@ -1972,10 +1980,12 @@ const withPythonTransport = (code, id) => {
 
     // The application's own, known from here: the data the page was rendered
     // with is decoded as the manifest loads, before SvelteKit starts it.
-    return (
-        `import { transport as __brycomp_svelthon_transport, applicationTransport as __brycomp_svelthon_application } from ${JSON.stringify(transportFile())};\n` +
-        code.replace(MANIFEST_TRANSPORT, (_, before) => `transport: __brycomp_svelthon_application({ ...__brycomp_svelthon_transport, ...(${before}{}) })\n`)
-    );
+    const out = new MagicString(code);
+    const found = MANIFEST_TRANSPORT.exec(code);
+
+    out.overwrite(found.index, found.index + found[0].length, `transport: __brycomp_svelthon_application({ ...__brycomp_svelthon_transport, ...(${found[1]}{}) })\n`);
+    out.prepend(`import { transport as __brycomp_svelthon_transport, applicationTransport as __brycomp_svelthon_application } from ${JSON.stringify(transportFile())};\n`);
+    return rewritten(out, id);
 };
 
 const splitQuery = (id) => {

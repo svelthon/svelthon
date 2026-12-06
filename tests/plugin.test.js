@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os';
 import { EventEmitter } from 'node:events';
 import { preprocess, parse } from 'svelte/compiler';
 import { resolveConfig } from 'vite';
+import { TraceMap, originalPositionFor } from '@jridgewell/trace-mapping';
 import { python, svelthon, withPrelude, nameFor } from '../src/lib/svelthon.js';
 import { VIRTUAL_PREFIX, elementProps, virtualId } from '../src/lib/compile.js';
 
@@ -711,7 +712,7 @@ describe('the plugin loads a .py itself', () => {
 // module with no `load`, or any other module, is left as it is.
 describe("a JavaScript server module's load crosses through the transport's relay", () => {
     const plugin = svelthon();
-    const wrapped = (code, file = '/app/src/routes/x/+page.server.js') => plugin.transform(code, file);
+    const wrapped = (code, file = '/app/src/routes/x/+page.server.js') => plugin.transform(code, file)?.code;
     const relayed = (code) =>
         /const __brycomp_svelthon_load = (?:'load' in __brycomp_svelthon_stars \? )?__brycomp_svelthon_liveLoad\(\(\) => (.+?)\)(?: : undefined)?;\nexport \{ __brycomp_svelthon_load as load \};$/.exec(code)?.[1];
 
@@ -784,6 +785,33 @@ describe("a JavaScript server module's load crosses through the transport's rela
         expect(wrapped('export const actions = {};')).toBeUndefined();
         expect(wrapped('export function load() {}', '/app/src/routes/x/+page.js')).toBeUndefined();
     });
+});
+
+// A module the plugin rewrites keeps its positions: rewritten as a text alone,
+// an export list on four lines moved a throw of line 9 to line 5 of what Node
+// ran, and the stack named a line the file has not.
+test.for([
+    [
+        'a route exporting its load in a list',
+        '/app/src/routes/x/+page.server.js',
+        ['export {', '    task as load,', '    flag as prerender,', '};', '', 'const flag = false;', '', 'async function task() {', "    throw new Error('no report');", '}'],
+        'throw'
+    ],
+    ['a route exporting its load function', '/app/src/routes/x/+page.server.js', ['export async function load() {', "    throw new Error('no report');", '}'], 'throw'],
+    [
+        'the client manifest SvelteKit generates',
+        '/app/.svelte-kit/generated/client/app.js',
+        ['export const hooks = {', '\ttransport: universal_hooks.transport || {}', '};', 'export const decoders = {};'],
+        'decoders'
+    ]
+])('a module the plugin rewrites keeps its positions: %s', ([, file, lines, marker]) => {
+    const { code, map } = svelthon().transform(`${lines.join('\n')}\n`, `${file}?v=1`);
+    const out = code.split('\n');
+    const line = out.findIndex((one) => one.includes(marker));
+    const found = originalPositionFor(new TraceMap(map), { line: line + 1, column: out[line].indexOf(marker) });
+    const expected = lines.findIndex((one) => one.includes(marker));
+
+    expect([found.source, found.line, found.column]).toEqual([file, expected + 1, lines[expected].indexOf(marker)]);
 });
 
 // A component's generated code lives in its own module, which Vite has no reason
