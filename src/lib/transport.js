@@ -449,6 +449,31 @@ export function rebuilt(node, values, memo = new Map()) {
 
 const DECODING = Symbol('svelthon.decoding');
 
+// An array's own indices, in order, as devalue walks them: each slot until a
+// hole; there, writing each hole weighed against listing the indices its keys
+// name (`valid_array_indices`), those listed when that is shorter, and each
+// slot asked for otherwise, an index that is its own and not enumerable kept
+// as devalue keeps it.
+export const ownIndices = (array) => {
+    const { length } = array;
+    const found = [];
+
+    for (let at = 0; at < length; at++) {
+        if (Object.hasOwn(array, at)) {
+            found.push(at);
+            continue;
+        }
+
+        const listed = Object.keys(array).filter((key) => /^(?:0|[1-9]\d*)$/.test(key) && +key < length);
+        const digits = String(length).length;
+
+        if ((length - listed.length) * 3 > 4 + digits + listed.length * (digits + 1)) return listed.map(Number);
+        for (at += 1; at < length; at++) if (Object.hasOwn(array, at)) found.push(at);
+    }
+
+    return found;
+};
+
 // Named by its tag, when the data gave one a string.
 export const malformed = (tag = 'J') => new TypeError(`svelthon — the data holds a malformed ${typeof tag === 'string' ? `'${tag}' ` : ''}value`);
 

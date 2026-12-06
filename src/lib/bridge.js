@@ -8,7 +8,7 @@ import { createSubscriber } from 'svelte/reactivity';
 import BROWSER from 'esm-env/browser';
 import { attributeWrapper, textAttribute } from './attributes.js';
 import { CALLS } from './template-names.js';
-import { markTop, origins, codecLoaded, rebuilt, transporters, liveLoad, transport, malformed } from './transport.js';
+import { markTop, origins, codecLoaded, rebuilt, transporters, liveLoad, transport, malformed, ownIndices } from './transport.js';
 
 // Held here as constants of this module: a binding imported is read through the
 // module's cell at each use, which the hot paths of a crossing paid.
@@ -3489,8 +3489,13 @@ const written = (one) => {
     return found ?? undefined;
 };
 
+// An array as devalue reads it: its own indices by index (`ownIndices`).
+// Walked by its iterator, one of its own that skipped an index hid a Python
+// value, and an index its prototype answered was read.
+const ownItems = (array) => ownIndices(array).map((at) => array[at]);
+
 const partsOf = (one, kind = kindOf(one)) =>
-    kind === 'x' ? [written(one)[1]] : kind === 'a' ? one : kind === 'm' ? [...one].flat() : kind === 's' ? [...one] : Object.values(one);
+    kind === 'x' ? [written(one)[1]] : kind === 'a' ? ownItems(one) : kind === 'm' ? [...one].flat() : kind === 's' ? [...one] : Object.values(one);
 
 const crossesWhole = (one) => TOPS.has(one) || ANSWERS.has(one) || CROSSED_GROUPS.has(one) || origins(one).length > 0;
 
@@ -3616,7 +3621,7 @@ const shapeOf = (one) => {
             const [key, form] = written(container);
 
             made.push(key, part(form));
-        } else if (kind === 'a') for (let at = 0; at < container.length; at++) made.push(at in container ? part(container[at]) : ours('h'));
+        } else if (kind === 'a') for (let at = 0; at < container.length; at++) made.push(Object.hasOwn(container, at) ? part(container[at]) : ours('h'));
         else if (kind === 'm') for (const [key, value] of container) made.push(part(key), part(value));
         else if (kind === 's') for (const value of container) made.push(part(value));
         else {

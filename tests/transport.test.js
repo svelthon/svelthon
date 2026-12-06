@@ -2,7 +2,7 @@
 // as SvelteKit writes and reads it, devalue's JSON for a navigation and its
 // JavaScript for the page it renders: the same types at the other end, the
 // sharing and the cycles, an instance of the class it was (`transport.js`).
-import { test, expect } from 'vitest';
+import { test, expect, vi } from 'vitest';
 import * as devalue from 'devalue';
 import { transport, codecLoaded, serverLoad, liveLoad, applicationTransport } from '../src/lib/transport.js';
 import { pickled, unpickled } from 'bryntime';
@@ -274,6 +274,53 @@ test.for([
     const data = via(await serverLoad(() => ({ type: 'data', data: { rows: one }, uses: { options: two } }))(event));
 
     expect([data.uses.options.list === data.data.rows.list, data.type]).toEqual([true, 'data']);
+});
+
+// An array read as devalue reads it, its own indices by index: walked by its
+// iterator, one of its own that skipped an index hid the Python value there,
+// and the two crossed apart on a navigation; an index its prototype answered,
+// a hole of the array, was read and crossed as an item of its own. Neither
+// the iterator nor the prototype is asked, as devalue asks neither; and past
+// a hole, as devalue weighs it, each slot of an array mostly full, an index
+// that is its own and not enumerable among them, and only the indices its keys
+// name of one mostly empty: an array of two hundred thousand slots holding
+// one string was asked for each, and the item at an index not enumerable
+// after a hole was lost.
+test.for([
+    ['a request for the data', { isDataRequest: true }, (data) => viaJson(data)],
+    ['the page’s script', {}, (data) => viaScript({ type: 'data', data, uses: {} }).data]
+])('an array’s Python values keep what they share, read by index as devalue reads it, by %s', async ([, event, via]) => {
+    const asked = [];
+    const sampled = [one, two];
+    const answered = Object.setPrototypeOf(
+        [one, , two],
+        Object.create(Array.prototype, { 1: { get: () => (asked.push('prototype'), 'placeholder') } })
+    );
+    const far = [];
+    const hidden = [one, , , two];
+
+    sampled[Symbol.iterator] = function* () {
+        asked.push('iterator');
+        yield this[0];
+    };
+    far[200_000] = 'far';
+    Object.defineProperty(hidden, 2, { value: 'selected', enumerable: false, writable: true, configurable: true });
+
+    const owned = vi.spyOn(Object, 'hasOwn');
+    const data = via(await serverLoad(() => ({ sampled, answered, far, hidden }))(event));
+    const slots = owned.mock.calls.length;
+
+    owned.mockRestore();
+
+    expect([
+        data.sampled[1].list === data.sampled[0].list,
+        data.answered[2].list === data.answered[0].list,
+        Object.hasOwn(data.answered, 1),
+        data.answered.length,
+        asked,
+        [data.far.length, data.far[200_000], slots < 1000],
+        [data.hidden[2], Object.hasOwn(data.hidden, 1), data.hidden[3].list === data.hidden[0].list]
+    ]).toEqual([true, true, false, 3, [], [200_001, 'far', true], ['selected', false, true]]);
 });
 
 // An object with a key that is a `Symbol`, which devalue refuses, `Cannot
