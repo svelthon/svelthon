@@ -395,9 +395,10 @@ function broughtByStars(body, starNames) {
 // `declaredExports`), which runs the statements of its own level written with
 // literals; or else every name its own level binds, a name deleted no longer,
 // and what its own star imports bring (`starNames`), that does not begin with
-// `_`. Null when that is not told without running it: an `__all__` that
-// compile refuses or does not take for a list, a name deleted in a block, the
-// names `__js__` binds, a star import not known, or text that does not parse.
+// `_`, the branch a literal condition takes read as CPython runs it. Null when
+// that is not told without running it: an `__all__` that compile refuses or
+// does not take for a list, a name deleted in any other block, the names
+// `__js__` binds, a star import not known, or text that does not parse.
 function publishedNames(text, starNames = () => null) {
     let tree;
 
@@ -430,16 +431,23 @@ function publishedNames(text, starNames = () => null) {
     }
 
     const names = new Set();
+    // The names a `del` unbinds, among others, `del POST, (PUT, [PATCH])`.
+    const deleted = (target) =>
+        target instanceof ast.Name ? [target.id] : target instanceof ast.Tuple || target instanceof ast.List ? target.elts.flatMap(deleted) : [];
+    // `if False:` binds and deletes nothing: taken for a block not known, a
+    // deletion in it published every method.
+    const taken = (body) =>
+        body.flatMap((node) => (node instanceof ast.If && node.test instanceof ast.Constant ? taken($B.$bool(node.test.value) ? node.body : node.orelse) : [node]));
 
-    for (const node of tree.body) {
+    for (const node of taken(tree.body)) {
         if (node instanceof ast.ImportFrom && node.names.some((one) => one.name === '*')) {
             const brought = starNames(node.module ?? '', node.level ?? 0);
 
             if (brought === null) return null;
             for (const one of brought) names.add(one);
         } else if (node instanceof ast.Delete) {
-            for (const one of node.targets) if (one instanceof ast.Name) names.delete(one.id);
-        } else if (found(node, (one) => one instanceof ast.Delete && one.targets.some((target) => target instanceof ast.Name), false)) {
+            for (const one of node.targets.flatMap(deleted)) names.delete(one);
+        } else if (found(node, (one) => one instanceof ast.Delete && one.targets.flatMap(deleted).length > 0, false)) {
             return null;
         } else {
             const { bound, starred } = surface([node]);

@@ -684,15 +684,27 @@ describe('the plugin loads a .py itself', () => {
         ['an __all__ of two lists added', `${methods}__all__ = ["GET"] + ["PUT"]\n`, null, ['GET', 'PUT']],
         ['an __all__ sorted', `${methods}__all__ = sorted(("PUT", "GET"))\n`, null, ['GET', 'PUT']],
         ['a method deleted', `${methods}del POST\n`, null, ['GET', 'PUT']],
+        // Deleted among others, a tuple or a list: only a name standing alone
+        // was taken out, and the 405 allowed the method deleted.
+        ['methods deleted as a tuple', `${methods}temporary = 1\ndel (POST, temporary)\n`, null, ['GET', 'PUT']],
+        ['methods deleted as a list', `${methods}del [POST, (PUT,)]\n`, null, ['GET']],
+        // The branch a literal condition takes, as CPython runs it, the other
+        // binding and deleting nothing: a deletion in a block was taken for
+        // one not known, and a 405 allowed eight methods.
+        ['methods deleted in a branch taken', `${methods}if True:\n    del (POST,)\n`, null, ['GET', 'PUT']],
+        ['methods deleted in a branch not taken', `${methods}if 0:\n    del (POST,)\nelse:\n    del PUT\n`, null, ['GET', 'POST']],
+        ['a method defined in a branch not taken', `${methods}if None:\n    def PATCH(event):\n        return None\n`, null, ['GET', 'POST', 'PUT']],
+        ['methods deleted in a block of a condition not known', `${methods}if __name__:\n    del (POST,)\n`, null, ['GET', 'POST', 'PUT', 'PATCH']],
         ['a star import of its own', 'from base import *\n', 'def GET(event):\n    return None\n\n\ndef PUT(event):\n    return None\n', ['GET', 'PUT']],
-        ['an __all__ computed', `${methods}__all__ = [name for name in ["GET"]]\n`, null, ['GET', 'POST', 'PUT']],
+        ['an __all__ computed', `${methods}__all__ = [name for name in ["GET"]]\n`, null, ['GET', 'POST', 'PUT', 'PATCH']],
         // The names `__js__` binds, which its own level's statements do not
         // show: the method it brought was not exported, a 405.
-        ['the names __js__ binds', '__js__ = {"./methods.js": ["POST"]}\n\ndef GET(event):\n    return None\n', null, ['GET', 'POST', 'PUT']]
+        ['the names __js__ binds', '__js__ = {"./methods.js": ["POST"]}\n\ndef GET(event):\n    return None\n', null, ['GET', 'POST', 'PUT', 'PATCH']]
     ])('a server route exports what its star import brings of %s', ([, text, base, expected]) => {
         const dir = mkdtempSync(join(tmpdir(), 'svelthon-star-'));
         const route = join(dir, 'api', '+server.py');
-        const exported = (code) => ['GET', 'POST', 'PUT'].filter((name) => new RegExp(`\\bas ${name}\\b|export (const|let|function) ${name}\\b`).test(code));
+        const exported = (code) =>
+            ['GET', 'POST', 'PUT', 'PATCH'].filter((name) => new RegExp(`\\bas ${name}\\b|export (const|let|function) ${name}\\b`).test(code));
 
         try {
             mkdirSync(join(dir, 'api'));
