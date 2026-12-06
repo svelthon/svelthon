@@ -420,6 +420,22 @@ function publishedNames(text, starNames = () => null) {
         return node.constructor._fields.some((field) => found(node[field], wanted, inner));
     };
 
+    // An annotation alone, `POST: object`, binds nothing, as CPython runs it,
+    // in a block of the module's level too: taken for a binding, a method the
+    // module has not was exported, and `__all__: list[str]` taken for an
+    // `__all__`. Left out of every statement read here.
+    const bare = (body) =>
+        body.filter((node) => {
+            if (node instanceof ast.AnnAssign && node.value == null) return false;
+            if (node instanceof ast.FunctionDef || node instanceof ast.AsyncFunctionDef || node instanceof ast.ClassDef) return true;
+            for (const field of ['body', 'orelse', 'finalbody']) if (Array.isArray(node[field])) node[field] = bare(node[field]);
+            for (const one of [...(node.handlers ?? []), ...(node.cases ?? [])]) one.body = bare(one.body);
+
+            return true;
+        });
+
+    tree.body = bare(tree.body);
+
     const names = new Set();
     let known = true;
     // The names a `del` unbinds, among others, `del POST, (PUT, [PATCH])`.

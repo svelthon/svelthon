@@ -715,6 +715,12 @@ describe('the plugin loads a .py itself', () => {
         ['an __all__ assigned in an else taken', `if False:\n    pass\nelse:\n    __all__ = ["GET"]\n${methods}`, null, ['GET']],
         ['an __all__ added to in a branch taken', `${methods}__all__ = ["GET"]\nif True:\n    __all__.append("POST")\n`, null, ['GET', 'POST']],
         ['an __all__ beside a star import not known', `from nowhere import *\n${methods}__all__ = ["GET"]\n`, null, ['GET']],
+        // An annotation alone binds nothing, as CPython runs it, in a block
+        // too: taken for a binding, a method the module has not was exported,
+        // and an `__all__` annotated alone allowed eight methods.
+        ['a method annotated alone', 'def GET(event):\n    return None\n\n\nPOST: object\n', null, ['GET']],
+        ['a method annotated alone in a block', 'def GET(event):\n    return None\n\n\nif __name__:\n    PATCH: object\n', null, ['GET']],
+        ['an __all__ annotated alone', `${methods}__all__: list[str]\n`, null, ['GET', 'POST', 'PUT']],
         // The names `__js__` binds, which its own level's statements do not
         // show: the method it brought was not exported, a 405.
         ['the names __js__ binds', '__js__ = {"./methods.js": ["POST"]}\n\ndef GET(event):\n    return None\n', null, ['GET', 'POST', 'PUT', 'PATCH']]
