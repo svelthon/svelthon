@@ -2499,6 +2499,19 @@ export function readOnlyImport(name, where) {
     );
 }
 
+// What `name := value` writes, the markup's in a handler and the script's
+// standing alone: the name a read finds in the namespace, through its
+// accessor, so the signal fires. One nothing binds raises Python's
+// `NameError`, as Svelte's `() => (name = value)` raises JavaScript's
+// `ReferenceError`: a typo was written into the namespace, which no read
+// found, and the page said nothing.
+export function assignName(namespace, name, value) {
+    if (!(name in namespace)) pyRaise('NameError', `name '${name}' is not defined`);
+    namespace[name] = value;
+
+    return value;
+}
+
 // A write from Python to a prop the compiler saw no write to, which it
 // compiled as Svelte compiles a prop its component never writes, with no
 // setter: refused, with the prop and the file, and how to write it so that

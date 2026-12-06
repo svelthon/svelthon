@@ -2,6 +2,7 @@ import { test, expect, describe } from 'vitest';
 import { mount, flushSync } from './mounted.js';
 import Walrus from './fixtures/Walrus.svelte';
 import DefinitionWalrus from './fixtures/DefinitionWalrus.svelte';
+import WalrusUnbound from './fixtures/WalrusUnbound.svelte';
 
 // A walrus in what a definition evaluates in the module, a default or a
 // decorator, makes module state like any other: the page follows it.
@@ -77,4 +78,31 @@ describe('a walrus in a handler', () => {
         expect(read('picked')).toBe('js');
         expect(read('count')).toBe('2');
     });
+});
+
+// A name nothing binds, a typo, raises Python's `NameError` at the click, as
+// Svelte's `() => (coutn = 4)` raises JavaScript's `ReferenceError`: it was
+// written into the namespace, which no read finds, and the page said nothing.
+test('a walrus in a handler raises NameError for a name nothing binds', () => {
+    const target = document.body.appendChild(document.createElement('div'));
+    const raised = [];
+    const caught = (event) => {
+        raised.push(String(event.error?.message ?? event.error));
+        event.preventDefault();
+    };
+
+    mount(WalrusUnbound, { target });
+    flushSync();
+    window.addEventListener('error', caught);
+
+    try {
+        target.querySelector('button[data-k="typo"]').click();
+        target.querySelector('button[data-k="count"]').click();
+        flushSync();
+    } finally {
+        window.removeEventListener('error', caught);
+    }
+
+    expect([raised.length, target.querySelector('button[data-k="count"]').textContent]).toEqual([1, '1']);
+    expect(raised[0]).toMatch(/^NameError: name 'coutn' is not defined \(.*WalrusUnbound\.svelte:5\)$/);
 });

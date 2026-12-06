@@ -1455,6 +1455,7 @@ const RUNTIME = {
     readOnlyProp: '__brycomp_readOnlyProp',
     templateFrom: '__brycomp_templateFrom',
     placeLines: '__brycomp_placeLines',
+    assignName: '__brycomp_assignName',
     jsCall: '__brycomp_jsCall',
     pyBind: '__brycomp_pyBind',
     plainScalar: '__brycomp_plainScalar',
@@ -2685,7 +2686,7 @@ function preamble(c) {
             // t-string it rewrote.
             'group', 'readAttr', 'restOf', 'unpackStarred', 'writeAttr', 'writeItem', 'pySlice', 'templateText',
             ...(c.templateLine === undefined ? [] : ['templateFrom']),
-            ...(c.store ? [] : ['placeLines']),
+            ...(c.store ? [] : ['placeLines', 'assignName']),
             ...(c.jsImported.length ? ['readOnlyImport'] : [])
         ])} } from 'svelthon/bridge';`,
         ...c.jsImports.map((one) => jsImportLine(HOST, one)),
@@ -2864,10 +2865,9 @@ function templateBridge(c) {
         `    rows.noted = walk.noted;`,
         `    return rows;`,
         `};`,
-        // What `(name := value)` in a handler compiles to. The write goes
-        // through the namespace, so through the accessor, so the signal fires:
-        // the whole reason the walrus can mean this here.
-        `const ${CALLS.assign} = (name, value) => { ${NS}[name] = value; return value; };`
+        // What `(name := value)` in a handler compiles to, and `name := value`
+        // standing alone in a function of the script (`assignName`).
+        `const ${CALLS.assign} = (name, value) => __brycomp_assignName(${NS}, name, value);`
         // The same walrus aimed at an attribute or a key rather than a name,
         // and `bind:group`'s action, are imported under the names the markup
         // pass emits (`__brycomp_setattr`, `__brycomp_setitem`, `__brycomp_group`) rather than
