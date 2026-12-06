@@ -7,6 +7,7 @@
 // sent, values alone. The key is the build's own, written into the server's code
 // and never into the browser's (`svelthon.js`).
 import { createHmac, timingSafeEqual } from 'node:crypto';
+import { ownIndices } from './transport.js';
 
 const NAMED = new Set(['g', 'r', 'n']);
 
@@ -66,7 +67,18 @@ function canonical(made) {
         seen.set(one, seen.size);
         text += '[';
 
-        for (const item of one) if (!walk(item)) return false;
+        // By the places it holds, as devalue walks an array (`ownIndices`),
+        // each run of holes written once: walked at every place, five million
+        // holes a forged reply named cost most of a second before its
+        // signature was refused.
+        let next = 0;
+
+        for (const at of ownIndices(one)) {
+            if (at > next) text += `h${at - next},`;
+            if (!walk(one[at])) return false;
+            next = at + 1;
+        }
+        if (one.length > next) text += `h${one.length - next},`;
 
         text += '],';
         return true;
@@ -82,10 +94,13 @@ function canonical(made) {
 export function signed(transport, key, building, readingBack) {
     const { encode, decode } = transport.svelthon;
     const signature = (text) => createHmac('sha256', key).update(text).digest('base64url');
+    // A signature that is no string refused before the structure is read.
     const holds = (made, given) => {
+        if (typeof given !== 'string') return false;
+
         const text = canonical(made);
 
-        if (text === undefined || typeof given !== 'string') return false;
+        if (text === undefined) return false;
 
         const expected = Buffer.from(signature(text));
         const received = Buffer.from(given);

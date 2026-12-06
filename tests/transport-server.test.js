@@ -52,6 +52,33 @@ test('what the server signed while it built, it reads back in full; anything els
     expect(signed(transport, 'a'.repeat(64), () => false, () => true).svelthon.encode(view('point'))[0]).not.toBe('k');
 });
 
+// A reply read back is checked by the places its arrays hold, as devalue walks
+// an array (`ownIndices`), and a signature that is no string refused before
+// anything is read: walked at every place, five million holes a forged reply
+// named cost most of a second before its signature was refused.
+test('a forged reply full of holes is refused at the cost of what it holds', () => {
+    const reading = signed(transport, 'a'.repeat(64), () => true, () => true).svelthon.decode;
+    const sparse = [];
+    let asked = 0;
+
+    sparse[1_000_000] = 1;
+
+    const counted = new Proxy(sparse, {
+        get(target, key, receiver) {
+            asked += 1;
+            return Reflect.get(target, key, receiver);
+        },
+        getOwnPropertyDescriptor(target, key) {
+            asked += 1;
+            return Reflect.getOwnPropertyDescriptor(target, key);
+        }
+    });
+
+    for (const given of ['forged', null]) expect(() => reading(['k', ['g', counted], given])).toThrow();
+
+    expect(asked < 100).toBe(true);
+});
+
 test('a module SvelteKit keeps out of the browser says so as it runs', () => {
     const text = (source) => JSON.stringify(compile('x = 1\n', 'x', source, { plain: true }));
 
