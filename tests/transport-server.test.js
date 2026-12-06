@@ -75,6 +75,13 @@ test('the plugin installs the transport where SvelteKit starts it', () => {
     expect(plugin.load.call(SERVER, '\0svelthon-transport-server?/kit/transport.js')).toContain(
         '__brycomp_application(transport); __brycomp_kit({ ...__brycomp_python, ...transport })'
     );
+
+    // SvelteKit's `building` read where SvelteKit 3 publishes it, `$app/env`:
+    // read off `$app/environment`, each start of a development server warned
+    // that the module is deprecated.
+    const wrapper = plugin.load.call(SERVER, '\0svelthon-transport-server?/kit/transport.js');
+
+    expect([wrapper.includes("from '$app/env';"), wrapper.includes('$app/environment')]).toEqual([true, false]);
 });
 
 const SERVER = { environment: { name: 'ssr' } };

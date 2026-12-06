@@ -1764,7 +1764,7 @@ const transportWrapper = (real, key) =>
         ...(key !== undefined
             ? [
                   `import { signed as __brycomp_signed } from ${JSON.stringify(transportFile('transport-server.js'))};`,
-                  `import { building as __brycomp_building } from '$app/environment';`,
+                  `import { building as __brycomp_building } from '$app/env';`,
                   `import { getRequestEvent as __brycomp_event } from '$app/server';`,
                   `const __brycomp_readingBack = () => { try { return __brycomp_event().isRemoteRequest === false; } catch { return false; } };`,
                   `const __brycomp_python = __brycomp_signed(__brycomp_svelthon, ${JSON.stringify(key)}, () => __brycomp_building, __brycomp_readingBack);`,
