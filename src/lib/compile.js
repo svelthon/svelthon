@@ -391,13 +391,13 @@ function broughtByStars(body, starNames) {
 }
 
 // What `from m import *` takes of a module, by its text, as Python takes it:
-// its `__all__`, as its own level writes it, statement after statement, a list
-// or a tuple of strings assigned, added with `+=` or by `append` and `extend`;
-// or else every name its own level binds, a name deleted no longer, and what
-// its own star imports bring (`starNames`), that does not begin with `_`. Null
-// when that is not told without running it: an `__all__` computed, or written
-// or read anywhere else, a name deleted in a block, the names `__js__` binds,
-// a star import not known, or text that does not parse.
+// its `__all__`, as the module's compile reads it (Brycomp's
+// `declaredExports`), which runs the statements of its own level written with
+// literals; or else every name its own level binds, a name deleted no longer,
+// and what its own star imports bring (`starNames`), that does not begin with
+// `_`. Null when that is not told without running it: an `__all__` that
+// compile refuses or does not take for a list, a name deleted in a block, the
+// names `__js__` binds, a star import not known, or text that does not parse.
 function publishedNames(text, starNames = () => null) {
     let tree;
 
@@ -409,11 +409,6 @@ function publishedNames(text, starNames = () => null) {
 
     const ast = $B.ast;
     const isAll = (node) => node instanceof ast.Name && node.id === '__all__';
-    const listed = (value) =>
-        (value instanceof ast.List || value instanceof ast.Tuple) &&
-        value.elts.every((one) => one instanceof ast.Constant && typeof one.value === 'string')
-            ? value.elts.map((one) => one.value)
-            : null;
     const found = (node, wanted, inner = true) => {
         if (Array.isArray(node)) return node.some((one) => found(one, wanted, inner));
         if (node === null || typeof node !== 'object' || !Array.isArray(node.constructor?._fields)) return false;
@@ -425,30 +420,13 @@ function publishedNames(text, starNames = () => null) {
     };
 
     if (found(tree.body, isAll)) {
-        let all = null;
+        try {
+            const declaration = declaredExports(HOST, tree, symbolTable(tree, '<star>'), '<star>', 0, text);
 
-        for (const node of tree.body) {
-            const call = node instanceof ast.Expr && node.value instanceof ast.Call ? node.value : null;
-            const method = call?.func instanceof ast.Attribute && isAll(call.func.value) && call.args.length === 1 ? call.func.attr : null;
-
-            if ((node instanceof ast.Assign && node.targets.length === 1 && isAll(node.targets[0])) || (node instanceof ast.AnnAssign && isAll(node.target) && node.value)) {
-                all = listed(node.value);
-            } else if (node instanceof ast.AugAssign && isAll(node.target) && node.op instanceof ast.Add && all !== null && listed(node.value) !== null) {
-                all = [...all, ...listed(node.value)];
-            } else if (method === 'append' && all !== null && call.args[0] instanceof ast.Constant && typeof call.args[0].value === 'string') {
-                all = [...all, call.args[0].value];
-            } else if (method === 'extend' && all !== null && listed(call.args[0]) !== null) {
-                all = [...all, ...listed(call.args[0])];
-            } else if (found(node, isAll)) {
-                return null;
-            } else {
-                continue;
-            }
-
-            if (all === null || found(call ? call.args : node.value, isAll)) return null;
+            return declaration === null ? null : new Set(declaration.names);
+        } catch {
+            return null;
         }
-
-        return new Set(all);
     }
 
     const names = new Set();

@@ -671,12 +671,17 @@ describe('the plugin loads a .py itself', () => {
 
     // What the star brings as CPython runs the module: an `__all__` added to
     // after its assignment was read as that assignment, and the method added
-    // was no longer exported, a 405; one computed exports all seven, as before.
+    // was no longer exported, a 405; one the module's compile refuses exports
+    // all seven, as before. Read as that compile reads it: one computed from
+    // literals, which it runs, was not known, and a 405 allowed eight methods.
     const methods = 'def GET(event):\n    return None\n\n\ndef POST(event):\n    return None\n\n\ndef PUT(event):\n    return None\n';
     test.for([
         ['an __all__ added to with +=', `${methods}__all__ = ["GET"]\n__all__ += ["POST"]\n`, null, ['GET', 'POST']],
         ['an __all__ added to with append', `${methods}__all__ = ["GET"]\n__all__.append("POST")\n`, null, ['GET', 'POST']],
         ['an __all__ annotated', `${methods}__all__: list = ["GET"]\n`, null, ['GET']],
+        ['an __all__ split from a string', `${methods}__all__ = "GET".split()\n`, null, ['GET']],
+        ['an __all__ of two lists added', `${methods}__all__ = ["GET"] + ["PUT"]\n`, null, ['GET', 'PUT']],
+        ['an __all__ sorted', `${methods}__all__ = sorted(("PUT", "GET"))\n`, null, ['GET', 'PUT']],
         ['a method deleted', `${methods}del POST\n`, null, ['GET', 'PUT']],
         ['a star import of its own', 'from base import *\n', 'def GET(event):\n    return None\n\n\ndef PUT(event):\n    return None\n', ['GET', 'PUT']],
         ['an __all__ computed', `${methods}__all__ = [name for name in ["GET"]]\n`, null, ['GET', 'POST', 'PUT']],
