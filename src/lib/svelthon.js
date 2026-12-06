@@ -2092,7 +2092,7 @@ const ROUTE_NAMES = [
     [/[/\\]\+layout(?:\.server)?\.py$/, LAYOUT_NAMES],
     [/[/\\]\+page\.py$/, [...LAYOUT_NAMES, 'entries']],
     [/[/\\]\+page\.server\.py$/, [...LAYOUT_NAMES, 'actions', 'entries']],
-    [/[/\\]\+server\.py$/, ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS', 'HEAD', 'fallback', 'prerender', 'trailingSlash', 'config', 'entries']],
+    [/[/\\]\+server\.py$/, ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS', 'HEAD', 'QUERY', 'fallback', 'prerender', 'trailingSlash', 'config', 'entries']],
     [/[/\\]hooks\.server\.py$/, ['handle', 'handleFetch', 'handleError', 'init']],
     [/[/\\]hooks\.client\.py$/, ['handleError', 'init']],
     [/[/\\]hooks\.py$/, ['reroute', 'transport']]

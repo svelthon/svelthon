@@ -649,6 +649,26 @@ describe('the plugin loads a .py itself', () => {
         }
     });
 
+    // Every method SvelteKit answers, `QUERY` among them: bound by a `def`, an
+    // import or a star import, it was not exported, and SvelteKit answered 405.
+    test('a server route exports QUERY, as it exports every method SvelteKit answers', () => {
+        const dir = mkdtempSync(join(tmpdir(), 'svelthon-query-'));
+        const route = join(dir, 'api', '+server.py');
+        const exports = (text) => {
+            writeFileSync(route, text);
+            return /\bas QUERY\b|export (const|let|function) QUERY\b/.test(plugin.load.call(context, `${route}?python`));
+        };
+
+        try {
+            mkdirSync(join(dir, 'api'));
+            writeFileSync(join(dir, 'api', 'handlers.py'), 'def QUERY(event):\n    return None\n');
+
+            expect(['def QUERY(event):\n    return None\n', 'from handlers import QUERY\n', 'from handlers import *\n'].map(exports)).toEqual([true, true, true]);
+        } finally {
+            rmSync(dir, { recursive: true, force: true });
+        }
+    });
+
     // What the star brings as CPython runs the module: an `__all__` added to
     // after its assignment was read as that assignment, and the method added
     // was no longer exported, a 405; one computed exports all seven, as before.
