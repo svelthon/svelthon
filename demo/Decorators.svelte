@@ -10,8 +10,7 @@ def total():
 
 @effect
 def announce():
-    global seen
-    seen = f"{len(items)} items · total {total}"
+    seen := f"{len(items)} items · total {total}"
 
 
 def add():

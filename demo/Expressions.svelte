@@ -13,13 +13,11 @@ units => sum(i.qty for i in cart)
 
 
 def clear():
-    global cart
-    cart = []
+    cart := []
 
 
 def restock():
-    global cart
-    cart = [Item("apple", 3), Item("pear", 1)]
+    cart := [Item("apple", 3), Item("pear", 1)]
 </script>
 
 {#if cart}

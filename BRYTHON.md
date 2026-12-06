@@ -20,7 +20,10 @@ Verified against the engine Bryvend ships, `$B.version_info == [3, 14, 0]`.
 | | |
 |---|---|
 | `$B.ast.*` | AST classes, compared with `instanceof` |
-| `$B.tokenizer(src, filename, 'file')` | iterable of tokens, used to highlight Python with Python's own tokenizer, and to find a name the author spelled like one the compiler writes |
+| `$B.tokenizer(src, filename, 'file')` | iterable of tokens, used to highlight Python with Python's own tokenizer, to find a name the author spelled like one the compiler writes, and a walrus standing alone as a statement in a function of the script |
+| `$B.py_tokens` | token type names to their codes, by which that walrus's statement is read: a `NEWLINE`, a `;`, an `OP` that opens or closes a bracket |
+| `$B.SYMBOL_FLAGS` | the symbol table's flags, `SCOPE_OFFSET`, `SCOPE_MASK`, `LOCAL`, `CELL`, `FREE`, `DEF_NONLOCAL`, by which the name that walrus writes is resolved as Python resolves a read of it, and `TYPE_CLASS`, a block's `type` when it is a class, whose `name` mangles a private name in it |
+| `$B.str_dict_get(dict, key, default)` | a name's flags read off a block's `symbols` |
 | `new $B.Parser(src, filename, 'file')` | how an arrow's expression is parsed, where a call's first argument ends, and the script read before the compile for what it declares |
 | `$B._PyPegen.run_parser(parser)` | returns the AST of what `parser` holds, with `lineno`, `col_offset`, `end_lineno` and `end_col_offset` counted in characters |
 | `$B.ast.Name`, `$B.ast.Constant`, a node's `constructor.$name` and `constructor._fields` | how the markup reads a binding's target, parsed in `'eval'` mode: a `Name`, parentheses or none, is a bare name, and the tree, its fields without positions and a constant by its class (`$B.class_name`) and `repr` (`$B.builtins.repr`), is what makes two spellings one group |

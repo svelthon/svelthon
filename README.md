@@ -11,16 +11,17 @@
 count = 0
 
 def increment():
-    global count
-    count += 1
+    count := count + 1
 </script>
 
 <button onclick={increment}>increment()</button>
 <output>{count}</output>
 ```
 
-That is the whole thing. Plain Python: no runes, no reactivity API to learn,
-no decorators around your state. The browser receives only JavaScript: unlike
+That is the whole thing. Python: no runes, no reactivity API to learn, no
+decorators around your state. In a function, `count := …` writes the
+component's `count`, where Python alone asks for `global count` first, which
+works too. The browser receives only JavaScript: unlike
 every other Python-in-the-browser approach, nothing is transcompiled while the
 page loads.
 
@@ -606,8 +607,8 @@ being Python.
 
 ### The whole dialect, in one table
 
-Eight forms read as something other than plain Python, five in the markup and
-four in the script, the named arrow being in both, and there are no others:
+Nine forms read as something other than plain Python, five in the markup and
+five in the script, the named arrow being in both, and there are no others:
 everything else in a component is Python that means what Python means.
 
 | | Where | Reads as | Because |
@@ -620,6 +621,7 @@ everything else in a component is Python that means what Python means.
 | `{x = 2}` | markup | state, scoped to the block | the sign the script already uses; Svelte's `{let}` and `{const}` are JavaScript keywords in a Python file |
 | `=> js.console.log(count)` | script | an effect | the same arrow with nothing to name, as `f()` alone is `x = f()` with nothing to keep |
 | `value: str <=>` | script | a prop that also travels back up | the fourth binding, and the only one that had to be a word |
+| `count := count + 1` | script, a statement of its own in a function | writing the name a read of it finds there, the component's | Python refuses a walrus standing alone, and asks for `global` first, which still works |
 
 A name declared in the markup is scoped to the block that holds it, and `bind:`
 writes it. `{draft = …}` declares state, and `{greeting => …}` a derived that
@@ -638,8 +640,8 @@ follows it, the same two signs the script uses:
 `:=` is refused on such a name: it writes the script's names, so it would reach a
 different one. `bind:` is the way to write a name the markup declared.
 
-The four in the script are the only lines a component holds that Python would
-refuse to parse. All four are rewritten **on the same line**, so nothing downstream,
+The five in the script are the only lines a component holds that Python would
+refuse to parse. All five are rewritten **on the same line**, so nothing downstream,
 line numbers, tracebacks or source maps, can tell the difference. A plain `.py`
 gets neither: a module is Python, and only a file with a template has the
 dialect.
@@ -1127,8 +1129,7 @@ needs the decorator:
 ```python
 @effect
 def watch():
-    global seen
-    seen = f"count={count}"
+    seen := f"count={count}"
 
     def cleanup():
         ...
@@ -1228,8 +1229,7 @@ count = 0
 
 
 def bump():
-    global count
-    count += 1
+    count := count + 1
     host().dispatchEvent(js.CustomEvent.new("stepped", to_js({"detail": count})))
 </script>
 
@@ -1346,9 +1346,8 @@ from browser import aio
 rows = []
 
 async def load():
-    global rows
     await aio.sleep(0)      # or aio.get(...) for a real request
-    rows = ["…"]
+    rows := ["…"]
 ```
 
 `@effect` on an `async def` runs too, as Svelte runs `$effect(async () => …)`:
@@ -1618,8 +1617,9 @@ Python.**
 
 Either way, the name is JavaScript's import, and Python reads it as JavaScript
 does, live: what its module writes next, Python reads next. It never binds it,
-since JavaScript never assigns an import: `counter = 0` or a `global counter`
-then assigned is refused when the file compiles, with its line, and so is a
+since JavaScript never assigns an import: `counter = 0`, `counter := 0` in a
+function, or a `global counter` then assigned is refused when the file
+compiles, with its line, and so is a
 write through `globals()`. A value of your own takes another name.
 
 For the platform itself, `js` is the JavaScript globals and `to_js()` converts a
@@ -1900,7 +1900,7 @@ library at all.
 
 ## Status
 
-Validated by `npm test`, 2 247 tests as written (vitest reports more, one per
+Validated by `npm test`, 2 252 tests as written (vitest reports more, one per
 row of a `test.for`), none expected to fail:
 
 - end-to-end reactivity, and which write paths propagate;

@@ -895,13 +895,18 @@ const COMPILED_FROM = (globalThis[Symbol.for('svelthon.compiledFrom')] ??= new M
 // global registry, as `COMPILED_FROM` is.
 const REFUSED_IMPORTS = (globalThis[Symbol.for('svelthon.refusedImports')] ??= new Map());
 
-const refusedFor = (file, missing, compiling) => {
+// The modules each component's star imports read (`starNames`), compiled or
+// refused for what they bring: one edited asks the component again
+// (`restarred`), as it asks a module of Python whose star reads it.
+const COMPONENT_STARS = (globalThis[Symbol.for('svelthon.componentStars')] ??= new Map());
+
+const refusedFor = (file, missing, compiling, stars = []) => {
     REFUSED_IMPORTS.delete(file);
 
     try {
         return compiling();
     } catch (error) {
-        if (file !== undefined && missing.length > 0) REFUSED_IMPORTS.set(file, missing);
+        if (file !== undefined && (missing.length > 0 || stars.length > 0)) REFUSED_IMPORTS.set(file, missing);
         throw error;
     }
 };
@@ -1178,19 +1183,37 @@ export function python(options = {}) {
             const name = nameFor(filename, root);
             const body = bodyId(root, by, name, content, about);
             const missing = [];
-            const { script, module, map, imports } = refusedFor(filename, missing, () =>
-                compile(content, name, shownPath(filename, root), {
-                    // The block alone when no markup pass came first; the whole
-                    // file the markup pass was handed when one did (`about`).
-                    sourceContent: content,
-                    ...about,
-                    resolves: (mod) => {
-                        asked.push(mod);
-                        return kindNoted(moduleKind(mod, directory, searchPath), mod, missing);
-                    },
-                    body
-                })
-            );
+            const stars = [];
+            let compiled;
+
+            try {
+                compiled = refusedFor(
+                    filename,
+                    missing,
+                    () =>
+                        compile(content, name, shownPath(filename, root), {
+                            // The block alone when no markup pass came first; the
+                            // whole file the markup pass was handed when one did
+                            // (`about`).
+                            sourceContent: content,
+                            ...about,
+                            resolves: (mod) => {
+                                asked.push(mod);
+                                return kindNoted(moduleKind(mod, directory, searchPath), mod, missing);
+                            },
+                            // What its star imports bring, as a route's are read:
+                            // the names a walrus of its script may write.
+                            starNames: (mod, level) => publishedBy(mod, level, directory, searchPath, stars),
+                            body
+                        }),
+                    stars
+                );
+            } finally {
+                if (filename !== undefined && stars.length > 0) COMPONENT_STARS.set(filename, stars);
+                else COMPONENT_STARS.delete(filename);
+            }
+
+            const { script, module, map, imports } = compiled;
 
             if (record !== undefined) {
                 const names = [...new Set([...asked, ...imports])];
@@ -2489,9 +2512,12 @@ export function svelthon(options = {}) {
             // publishes what that one exports to the framework (`starNames`):
             // the route served the new body of `GET`, and answered 405 to the
             // `POST` its starred module's `__all__` had just gained, until the
-            // route itself was edited.
+            // route itself was edited. And so a component whose walrus writes
+            // what its star imports bring (`COMPONENT_STARS`).
             const restarred = (file) => {
-                for (const { file: module, stars } of ownStores()) {
+                const starring = [...ownStores().map((one) => [one.file, one.stars]), ...COMPONENT_STARS];
+
+                for (const [module, stars] of starring) {
                     if (!handing.has(module) && existsSync(module) && stars.some(([one, text]) => one === file && readOr(one) !== text)) {
                         server.watcher.emit('change', module);
                     }

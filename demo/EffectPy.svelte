@@ -7,8 +7,7 @@ arrow_ran = "never"
 
 
 def note(value):
-    global arrow_ran
-    arrow_ran = "ran, n={}".format(value)
+    arrow_ran := "ran, n={}".format(value)
 
 
 # The arrow is the other spelling of the same thing: an effect with no name. It
@@ -19,8 +18,7 @@ def note(value):
 
 @effect
 def top():
-    global top_ran
-    top_ran = "ran, n={}".format(n)
+    top_ran := "ran, n={}".format(n)
 
 
 # The third shape, an effect decorated inside a function, is refused at compile
@@ -28,8 +26,7 @@ def top():
 
 
 def bump():
-    global n
-    n += 1
+    n := n + 1
 </script>
 
 <p>at the top, decorated: <b data-k="top">{top_ran}</b></p>

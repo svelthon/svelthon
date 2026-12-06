@@ -13,15 +13,16 @@
 count = 0
 
 def increment():
-    global count
-    count += 1
+    count := count + 1
 </script>
 
 <button onclick={increment}>increment()</button>
 <output>{count}</output>
 ```
 
-Pas de rune côté Python, pas d'API de réactivité à apprendre : du Python nu.
+Pas de rune côté Python, pas d'API de réactivité à apprendre : du Python. Dans
+une fonction, `count := …` écrit le `count` du composant, là où Python seul
+demande d'abord un `global count`, qui marche aussi.
 Le navigateur ne reçoit que du JavaScript : plus aucune transcompilation au
 chargement de la page.
 
@@ -623,8 +624,8 @@ du gabarit en Python.
 
 ### Tout le dialecte, en un tableau
 
-Huit formes se lisent autrement que du Python nu, cinq dans le balisage et
-quatre dans le script, la flèche nommée étant dans les deux, et il n'y en a pas
+Neuf formes se lisent autrement que du Python nu, cinq dans le balisage et
+cinq dans le script, la flèche nommée étant dans les deux, et il n'y en a pas
 d'autres : tout le reste d'un composant est du Python qui veut dire ce que
 Python veut dire.
 
@@ -638,6 +639,7 @@ Python veut dire.
 | `{x = 2}` | gabarit | de l'état, à portée du bloc | le signe que le script emploie déjà ; les `{let}` et `{const}` de Svelte sont des mots-clés JavaScript dans un fichier Python |
 | `=> js.console.log(count)` | script | un effet | la même flèche sans rien à nommer, comme `f()` seul est `x = f()` sans rien à garder |
 | `value: str <=>` | script | une prop qui remonte aussi | la quatrième liaison, et la seule qui devait s'écrire par un mot |
+| `count := count + 1` | script, une instruction à elle seule dans une fonction | l'écriture du nom qu'une lecture trouve là, celui du composant | Python refuse un walrus seul, et demande d'abord un `global`, qui marche toujours |
 
 Un nom déclaré dans le gabarit est à la portée du bloc qui le contient, et
 `bind:` l'écrit. `{brouillon = …}` déclare de l'état, et `{salut => …}` un
@@ -656,8 +658,8 @@ dérivé qui le suit, les deux signes que le script emploie déjà :
 `:=` y est refusé : il écrit les noms du script, donc il en atteindrait un autre.
 `bind:` est la façon d'écrire un nom déclaré par le gabarit.
 
-Les quatre du script sont les seules lignes d'un composant que Python refuserait
-de parser. Toutes quatre sont réécrites **sur la même ligne**, si bien que rien en
+Les cinq du script sont les seules lignes d'un composant que Python refuserait
+de parser. Toutes cinq sont réécrites **sur la même ligne**, si bien que rien en
 aval (numéros de ligne, tracebacks, source maps) ne peut faire la différence.
 Un `.py` ordinaire n'a ni l'une ni l'autre : un module est du Python, et seul un
 fichier qui a un gabarit porte le dialecte.
@@ -1178,8 +1180,7 @@ du décorateur :
 ```python
 @effect
 def watch():
-    global seen
-    seen = f"count={count}"
+    seen := f"count={count}"
 
     def cleanup():
         ...
@@ -1283,8 +1284,7 @@ count = 0
 
 
 def bump():
-    global count
-    count += 1
+    count := count + 1
     host().dispatchEvent(js.CustomEvent.new("stepped", to_js({"detail": count})))
 </script>
 
@@ -1405,9 +1405,8 @@ from browser import aio
 rows = []
 
 async def load():
-    global rows
     await aio.sleep(0)      # ou aio.get(...) pour une vraie requête
-    rows = ["…"]
+    rows := ["…"]
 ```
 
 `@effect` sur un `async def` s'exécute aussi, comme Svelte exécute
@@ -1693,8 +1692,9 @@ module est du Python.**
 
 Dans les deux cas, le nom est l'import de JavaScript, et Python le lit comme
 JavaScript, vivant : ce que son module écrit ensuite, Python le lit ensuite. Il
-ne le lie jamais, puisque JavaScript n'affecte jamais un import : `counter = 0`
-ou un `global counter` suivi d'une affectation est refusé à la compilation, avec
+ne le lie jamais, puisque JavaScript n'affecte jamais un import : `counter = 0`,
+`counter := 0` dans une fonction, ou un `global counter` suivi d'une affectation
+est refusé à la compilation, avec
 sa ligne, comme une écriture par `globals()`. Une valeur à vous prend un autre
 nom.
 
@@ -1944,7 +1944,7 @@ parsing, que seul le compilateur charge ; le README de Bryntime en donne le poid
 
 ## État
 
-Validé par `npm test`, 2 247 tests écrits (vitest en compte plus, un par
+Validé par `npm test`, 2 252 tests écrits (vitest en compte plus, un par
 rangée d'un `test.for`), aucun échec attendu :
 
 - réactivité de bout en bout, et quels chemins d'écriture propagent ;

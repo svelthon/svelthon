@@ -31,8 +31,7 @@ def local_typewriter(node, params):
 
 
 def toggle():
-    global shown
-    shown = not shown
+    shown := not shown
 
 
 code = {

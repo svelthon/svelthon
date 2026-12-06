@@ -611,12 +611,14 @@ all. Assign to a module-level name in Python and everything reading it re-render
 count = 0
 
 def increment():
-    global count
-    count += 1
+    count := count + 1
 </script>
 
 <button onclick={increment}>{count}</button>
 ```
+
+In a function, `count := …` writes the component's `count`, where Python alone
+asks for `global count` first, which works too.
 
 No rune, no decorator, no `setState`. That is the whole feature, and it is why
 the template can afford to look like Svelte's rather than Django's — the parts

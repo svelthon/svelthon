@@ -13,22 +13,19 @@ mine = None
 
 
 def note(n):
-    global seen
-    seen = "the child moved to {}".format(n)
+    seen := "the child moved to {}".format(n)
 
 
 def focus_the_child():
-    global outcome
-
     if mine is None:
-        outcome = "bind:this never filled the name"
+        outcome := "bind:this never filled the name"
         return
 
     try:
         mine.focus()
-        outcome = "the field is focused"
+        outcome := "the field is focused"
     except Exception as error:
-        outcome = "{}: {}".format(type(error).__name__, error)
+        outcome := "{}: {}".format(type(error).__name__, error)
 
 
 # Both sides, always: a prop is declared in the child and filled by the parent,

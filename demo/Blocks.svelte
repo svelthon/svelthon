@@ -6,8 +6,7 @@ left => sum(stock.values())
 
 
 def sell():
-    global stock
-    stock = {k: max(0, v - 1) for k, v in stock.items()}
+    stock := {k: max(0, v - 1) for k, v in stock.items()}
 </script>
 
 <ul>

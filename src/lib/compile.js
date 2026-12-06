@@ -31,6 +31,7 @@ import {
     symbolTable,
     scopeIn,
     isGlobalScope,
+    nameOwner,
     moduleBinds,
     builtinIn,
     globalReads,
@@ -802,6 +803,303 @@ function codeOfLines(src) {
     return code;
 }
 
+// The words that open a compound statement, whose body may follow its header
+// on the same line.
+const COMPOUND = new Set(['def', 'async', 'class', 'if', 'elif', 'else', 'for', 'while', 'with', 'try', 'except', 'finally', 'match', 'case']);
+
+// `count := count + 1` standing alone, where Python asks for parentheses, read
+// by the engine's own tokenizer, which knows a string, a comment, a `;`, a
+// line a bracket or a backslash carries on, and the `:` that ends the header of
+// a compound statement, `if open: shown := {}`: each walrus with its name's
+// token, its sign's, and the last token of its statement. None where the
+// tokenizer refuses the text, which the compile then reports.
+function statementWalruses(src, source) {
+    const names = Object.fromEntries(Object.entries($B.py_tokens).map(([name, number]) => [number, name]));
+    const kind = (token) => names[token.type];
+    const ends = (token) => kind(token) === 'NEWLINE' || kind(token) === 'ENDMARKER' || (kind(token) === 'OP' && token.string === ';');
+    const quiet = (token) => ['NL', 'COMMENT', 'INDENT', 'DEDENT', 'ENCODING'].includes(kind(token));
+    const opens = (token) => kind(token) === 'OP' && '([{'.includes(token.string);
+    const closes = (token) => kind(token) === 'OP' && ')]}'.includes(token.string);
+    const found = [];
+    let tokens;
+
+    try {
+        tokens = $B.tokenizer(src, source, 'file');
+    } catch {
+        return found;
+    }
+
+    let starting = true;
+    let head = null;
+    let depth = 0;
+    let lambdas = 0;
+
+    for (let i = 0; i < tokens.length; i++) {
+        const token = tokens[i];
+
+        if (ends(token) || ['INDENT', 'DEDENT'].includes(kind(token))) {
+            [starting, head, depth, lambdas] = [true, null, 0, 0];
+            continue;
+        }
+        if (quiet(token)) continue;
+
+        const next = tokens[i + 1];
+
+        if (starting && kind(token) === 'NAME' && next && kind(next) === 'OP' && next.string === ':=') {
+            let inner = 0;
+            let last = next;
+
+            for (let j = i + 2; j < tokens.length; j++) {
+                const one = tokens[j];
+
+                if (opens(one)) inner++;
+                if (closes(one)) inner--;
+                if (inner <= 0 && ends(one)) break;
+                if (!quiet(one)) last = one;
+            }
+            found.push({ name: token.string, start: token, sign: next, last });
+        }
+
+        if (opens(token)) depth++;
+        if (closes(token)) depth--;
+        if (starting) head = token.string;
+        if (depth === 0 && kind(token) === 'NAME' && token.string === 'lambda') lambdas++;
+
+        // Another starts past the `:` that ends the header of a compound
+        // statement, `def add(): count := count + 1`, each `:` of a lambda
+        // before it its own, `if f := lambda text: text: caption := f(x)`.
+        const colon = kind(token) === 'OP' && token.string === ':' && depth === 0;
+
+        starting = colon && lambdas === 0 && COMPOUND.has(head);
+        if (colon && lambdas > 0) lambdas--;
+        if (starting) head = null;
+    }
+
+    return found;
+}
+
+// The lines with each edit made, `{ line, column, length, text }`, a line
+// counted from 1: from the last, so that each stands where it was read.
+function edited(lines, edits) {
+    const out = [...lines];
+    const order = (a, b) => b.line - a.line || b.column - a.column;
+
+    for (const { line, column, length, text } of [...edits].sort(order)) {
+        out[line - 1] = out[line - 1].slice(0, column) + text + out[line - 1].slice(column + length);
+    }
+
+    return out.join('\n');
+}
+
+// What a walrus reads its name by in the text Python's scopes are asked of
+// (`takeWalruses`), never emitted.
+const WALRUS_READ = '__brycomp_walrus';
+
+// A name as Python mangles it in a class, `_Box__count` for `__count` in a
+// method of `Box`: one beginning with two underscores and not ending with two,
+// in the innermost class around the block, the class's own underscores
+// dropped.
+function privateName(name, table, block) {
+    if (!name.startsWith('__') || name.endsWith('__')) return name;
+
+    for (let at = table.parentOf(block); at !== undefined; at = table.parentOf(at)) {
+        if (at.type === $B.SYMBOL_FLAGS.TYPE_CLASS) {
+            const owner = at.name.replace(/^_+/, '');
+
+            return owner ? `_${owner}${name}` : name;
+        }
+    }
+
+    return name;
+}
+
+// What may sit between `def …:` and the first statement Python lets a
+// declaration stand before on its line: a simple one, not a compound one.
+const COMPOUND_NODES = ['If', 'For', 'AsyncFor', 'While', 'With', 'AsyncWith', 'Try', 'TryStar', 'Match', 'FunctionDef', 'AsyncFunctionDef', 'ClassDef'];
+
+// `count := count + 1` on a statement of its own, in a function of a
+// component, writes the name a read of it finds there, as Reacthon's writes a
+// name of its component: Python refuses a walrus standing alone, so no meaning
+// of Python's changes. A name of the component, the one `global` reaches, is
+// written through the namespace, as the markup's `:=` writes it
+// (`__brycomp_assign`), which no declaration has to come before a read of; one
+// of an enclosing function is declared `nonlocal` before the function's first
+// read of it. Where the name is resolved is Python's answer, its symbol table,
+// asked of the text with each walrus reading its name instead. Between
+// parentheses, and in a `.py`, the walrus is Python's. The same lines.
+function takeWalruses(src, where, lineOffset, allowed, theirs, starNames) {
+    if (!allowed || !src.includes(':=')) return src;
+
+    const found = statementWalruses(src, where);
+
+    if (found.length === 0) return src;
+
+    // A walrus with no value, `count :=` and a comment or a `;` after it,
+    // wrote `undefined`; Python refuses it, here at its line.
+    for (const { name, sign, last } of found) {
+        if (last === sign) {
+            const line = sign.lineno + lineOffset;
+
+            throw refuse(`svelthon — \`${name} :=\` writes nothing: the value goes after the sign (${where}:${line})`, where, line);
+        }
+    }
+
+    const lines = src.split('\n');
+    // The value grouped, as the right-hand side of `=` reads it: `count := 1,
+    // 2` is the tuple, which handed to the call as two arguments wrote `1`.
+    const toComponent = ({ name, start, sign, last }, written) => [
+        { line: start.lineno, column: start.col_offset, length: name.length, text: `${CALLS.assign}(${JSON.stringify(written)}` },
+        { line: sign.lineno, column: sign.col_offset, length: 2, text: ', (' },
+        { line: last.end_lineno, column: last.end_col_offset, length: 0, text: '))' }
+    ];
+    // Each walrus as the assignment it is, `count = …`, the same columns: a
+    // value Python refuses after `=`, a bare generator, is refused as Python
+    // refuses it, at its line, and so is anything else the text holds that
+    // Python refuses. The value grouped took `x := i for i in xs` for the
+    // generator between parentheses.
+    const assigned = edited(
+        lines,
+        found.map(({ sign }) => ({ line: sign.lineno, column: sign.col_offset, length: 2, text: '= ' }))
+    );
+
+    try {
+        $B._PyPegen.run_parser(new $B.Parser(`${assigned}\n`, where, 'file'));
+    } catch {
+        return assigned;
+    }
+
+    // And grouped as it is written to the component, reading its name: a value
+    // that stands only grouped as an argument, `yield "ready"`, made the read
+    // a text Python refused, and every walrus of the component was then
+    // written to the component, its checks passed by.
+    const probe = edited(
+        lines,
+        found.flatMap(({ start, sign, last }) => [
+            { line: start.lineno, column: start.col_offset, length: 0, text: `${WALRUS_READ}(` },
+            { line: sign.lineno, column: sign.col_offset, length: 2, text: ', (' },
+            { line: last.end_lineno, column: last.end_col_offset, length: 0, text: '))' }
+        ])
+    );
+    let tree;
+
+    // A value that stands only after `=`, `a := b = 1` a second assignment,
+    // is refused as Python refuses it grouped, `a = (b = 1)`, at its line.
+    try {
+        tree = $B._PyPegen.run_parser(new $B.Parser(`${probe}\n`, where, 'file'));
+    } catch {
+        return edited(
+            lines,
+            found.flatMap(({ sign, last }) => [
+                { line: sign.lineno, column: sign.col_offset, length: 2, text: '= (' },
+                { line: last.end_lineno, column: last.end_col_offset, length: 0, text: ')' }
+            ])
+        );
+    }
+    let table;
+
+    // What Python's scopes refuse, a `nonlocal` nothing binds, it says, of the
+    // text each walrus reading its name: a walrus binds nothing in its
+    // function, and handed on as an assignment it bound the name a `nonlocal`
+    // below it asked for, every check passed by.
+    try {
+        table = symbolTable(tree, where);
+    } catch {
+        return probe;
+    }
+
+    const flags = $B.SYMBOL_FLAGS;
+    const reads = [];
+
+    walkScoped(table.ast.body, (node, scope) => {
+        if (node instanceof $B.ast.Call && node.func instanceof $B.ast.Name && node.func.id === WALRUS_READ) reads.push(scope);
+    });
+
+    const bound = moduleBinds(table);
+    const imported = new Set([...theirs].map(pythonName));
+    const edits = [];
+    const declared = new Set();
+    // What the star imports bring, read off the modules they import as a
+    // route's are (`broughtByStars`); any name, null, when one of them cannot
+    // be read, as Python knows it only once the import has run.
+    const brought = broughtByStars(table.ast.body, starNames);
+
+    found.forEach((one, index) => {
+        const { name, start, sign } = one;
+        const scope = reads[index];
+        const line = start.lineno + lineOffset;
+        const fail = (why) => {
+            throw refuse(`svelthon — ${why} (${where}:${line})`, where, line);
+        };
+
+        if (scope === null || scope instanceof $B.ast.ClassDef) {
+            fail(
+                `\`${name} :=\` writes, from a function, the name a read of it finds there; ` +
+                    `${scope === null ? 'at the top level of the script' : "in a class's body"}, \`${name} = …\` binds it`
+            );
+        }
+
+        const block = table.blockOf(scope);
+        // As Python reads the name: NFKC-normalised, `K` the `K` the table
+        // holds, and in a class a private one mangled, `__count` in a method
+        // of `Box` the `_Box__count` it binds. Looked up and written by the
+        // text, the walrus missed the one and wrote the component's `__count`
+        // past a parameter `_Box__count`.
+        const python = privateName(pythonName(name), table, block);
+        const resolved = scopeIn(block, python);
+
+        if (resolved === flags.LOCAL || resolved === flags.CELL) {
+            fail(
+                `\`${name}\` is \`${scope.name}\`'s own, a parameter or a name it binds, so \`${name} :=\` ` +
+                    `would write another \`${name}\` than the one it reads; write \`${name} = …\`, or declare it \`global\``
+            );
+        }
+
+        if (resolved === flags.FREE) {
+            edits.push({ line: sign.lineno, column: sign.col_offset, length: 2, text: '=' });
+
+            const key = `${scope.lineno}:${scope.col_offset}:${python}`;
+
+            if (declared.has(key) || $B.str_dict_get(block.symbols, python, 0) & flags.DEF_NONLOCAL) return;
+            declared.add(key);
+
+            // Before the function's first statement, where Python takes a
+            // declaration on the same line; or before the walrus itself, when
+            // nothing in the function reads the name earlier.
+            const [first, second] = scope.body;
+            const opening = first instanceof $B.ast.Expr && first.value instanceof $B.ast.Constant && typeof first.value.value === 'string' && second ? second : first;
+            const simple = !COMPOUND_NODES.some((kind) => opening instanceof $B.ast[kind]);
+            let earlier = false;
+
+            walkScoped([scope], (node, inner) => {
+                const before = node.lineno < start.lineno || (node.lineno === start.lineno && node.col_offset < start.col_offset);
+
+                if (inner === scope && node instanceof $B.ast.Name && node.id === python && before) earlier = true;
+            });
+
+            if (!simple && earlier) {
+                fail(
+                    `\`${name} :=\` writes the \`${name}\` of the function around \`${scope.name}\`, which reads it ` +
+                        `earlier, in a statement Python takes no declaration before; write \`nonlocal ${name}\` at the top of \`${scope.name}\``
+                );
+            }
+
+            const slot = simple ? { line: opening.lineno, column: opening.col_offset } : { line: start.lineno, column: start.col_offset };
+
+            edits.push({ ...slot, length: 0, text: `nonlocal ${name}; ` });
+            return;
+        }
+
+        if (imported.has(python)) fail(`\`${name}\` is a JavaScript import, which Python reads and never binds, as JavaScript never assigns one`);
+        if (brought !== null && !brought.has(python) && !bound.has(python)) {
+            fail(`nothing in the script binds \`${name}\`, which \`${name} :=\` would write; bind it at the top level of the script, \`${name} = …\``);
+        }
+
+        edits.push(...toComponent(one, python));
+    });
+
+    return edited(lines, edits);
+}
+
 // `theirs` names what the author imported with `importjs`, `moduleNames` what
 // the `<script module>` binds.
 function takeArrows(src, where, lineOffset, allowed, theirs = new Set(), moduleNames = []) {
@@ -1269,8 +1567,8 @@ const HOST = {
         read: (name, cell) => `(${rev(name)}, ${stateRead(name, cell)})`,
         write: (cell, value) => `${cell} = ${value}`
     },
-    rewrite: (text, { source, lineOffset, component, bound, jsNames = [] }) =>
-        takeArrows(text, source, lineOffset, component, bound, jsNames),
+    rewrite: (text, { source, lineOffset, component, bound, jsNames = [], starNames = null }) =>
+        takeWalruses(takeArrows(text, source, lineOffset, component, bound, jsNames), source, lineOffset, component, bound, starNames),
     // Each declaration's marker read as its own statement's (`runeMarkerWords`).
     translate: (text, tree, names) => translateMarkers(text, tree, names),
     // A name of the `<script module>`, read off the getters the markup pass
@@ -3335,8 +3633,10 @@ function compile(
     //
     // In Svelthon's markup, and only there, the dot finds a key as well as an
     // attribute: the template's functions are written so before Brycomp joins
-    // them (`templateDots`), with the bridge's `readAttr` and `writeAttr`.
-    const compiled = compileCommon(HOST, src, {
+    // them (`templateDots`), with the bridge's `readAttr` and `writeAttr`. The
+    // rewrite handed what the star imports bring (`starNames`).
+    const host = { ...HOST, rewrite: (text, context) => HOST.rewrite(text, { ...context, starNames }) };
+    const compiled = compileCommon(host, src, {
         name,
         source,
         component,

@@ -21,8 +21,7 @@ def focus():
 
 
 def add():
-    global count
-    count = value() + 1
+    count := value() + 1
 
     if on_change is not None:
         on_change(count)

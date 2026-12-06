@@ -5,8 +5,7 @@ punct: str = "!"   # used when the parent passes nothing
 greeting = "Hello"
 
 def shout():
-    global greeting
-    greeting = greeting.upper()
+    greeting := greeting.upper()
 </script>
 
 <button onclick={shout}>shout()</button>

@@ -1195,6 +1195,52 @@ describe('hot update invalidates the generated module too', () => {
                 })
         );
 
+        // And a component whose walrus writes a name its star import reads off
+        // a module (`starNames`), refused while the module does not publish it
+        // and compiled once it does: the module edited, the watcher changed
+        // neither, and the error stayed until the page was reloaded, as a
+        // module of Python whose star reads it is changed (`restarred`).
+        test.for([
+            ['refused', '__all__ = []\n', '__all__ = ["count"]\n'],
+            ['compiled', '__all__ = ["count"]\n', '__all__ = []\n']
+        ])('and the watcher changes a component %s for what its star import brings, once the module is edited', ([state, before, after]) =>
+            inRoom(async ({ at }) => {
+                const handlers = {};
+                const changed = [];
+                const server = {
+                    watcher: {
+                        on: (event, handler) => (handlers[event] = handler),
+                        emit: (event, file) => changed.push([event, file])
+                    }
+                };
+                const plugin = svelthon();
+                const shared = Symbol.for('svelthon.path');
+                const kept = globalThis[shared];
+                const source = '<script lang="py">\nfrom provided import *\n\n\ndef set():\n    count := 7\n</script>\n<button onclick={set}>{count}</button>\n';
+                const compiled = () => preprocess(source, [python()], { filename: at('Uses.svelte') });
+
+                writeFileSync(at('Uses.svelte'), source);
+                writeFileSync(at('provided.py'), `count = 0\n${before}`);
+                if (state === 'refused') await expect(compiled()).rejects.toThrow(/nothing in the script binds `count`/);
+                else await compiled();
+                globalThis[shared] = kept;
+                plugin.configureServer(server);
+
+                writeFileSync(at('other.py'), 'value = 3\n');
+                handlers.change(at('other.py'));
+                expect(changed).toEqual([]);
+
+                writeFileSync(at('provided.py'), `count = 0\n${after}`);
+                handlers.change(at('provided.py'));
+                expect(changed).toEqual([['change', at('Uses.svelte')]]);
+
+                const modules = [{ id: at('Uses.svelte') }];
+
+                plugin.hotUpdate.call({ environment: graph() }, { file: at('Uses.svelte'), modules });
+                expect(modules[0].isSelfAccepting).toBe(state === 'refused' ? false : undefined);
+            })
+        );
+
         // And a route whose star import reads a module edited: the route served
         // the new body of GET, and answered 405 to the POST its starred
         // module's `__all__` had just gained, until the route was edited.
