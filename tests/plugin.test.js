@@ -659,7 +659,10 @@ describe('the plugin loads a .py itself', () => {
         ['an __all__ annotated', `${methods}__all__: list = ["GET"]\n`, null, ['GET']],
         ['a method deleted', `${methods}del POST\n`, null, ['GET', 'PUT']],
         ['a star import of its own', 'from base import *\n', 'def GET(event):\n    return None\n\n\ndef PUT(event):\n    return None\n', ['GET', 'PUT']],
-        ['an __all__ computed', `${methods}__all__ = [name for name in ["GET"]]\n`, null, ['GET', 'POST', 'PUT']]
+        ['an __all__ computed', `${methods}__all__ = [name for name in ["GET"]]\n`, null, ['GET', 'POST', 'PUT']],
+        // The names `__js__` binds, which its own level's statements do not
+        // show: the method it brought was not exported, a 405.
+        ['the names __js__ binds', '__js__ = {"./methods.js": ["POST"]}\n\ndef GET(event):\n    return None\n', null, ['GET', 'POST', 'PUT']]
     ])('a server route exports what its star import brings of %s', ([, text, base, expected]) => {
         const dir = mkdtempSync(join(tmpdir(), 'svelthon-star-'));
         const route = join(dir, 'api', '+server.py');

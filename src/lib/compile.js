@@ -471,7 +471,9 @@ function publishedNames(text, starNames = () => null) {
         }
     }
 
-    if (names.has('__js__')) return null;
+    // Read off the tree, its own level's: `surface` leaves `__js__` out of the
+    // names it binds, and the names it binds out with it.
+    if (found(tree.body, (one) => one instanceof ast.Name && one.id === '__js__' && !(one.ctx instanceof ast.Load), false)) return null;
 
     return new Set([...names].filter((one) => !one.startsWith('_')));
 }
