@@ -8,6 +8,7 @@ import { test, expect, describe, afterEach, beforeAll } from 'vitest';
 import { resolve, relative, join } from 'node:path';
 import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, symlinkSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { pathToFileURL } from 'node:url';
 import { EventEmitter } from 'node:events';
 import { preprocess, parse } from 'svelte/compiler';
 import { resolveConfig } from 'vite';
@@ -743,14 +744,34 @@ describe('the plugin loads a .py itself', () => {
     });
 });
 
+// The plugin as SvelteKit's application resolves it, after SvelteKit's own.
+const withKit = () => {
+    const plugin = svelthon();
+
+    plugin.configResolved({ root: '/', resolve: {}, plugins: [{ name: 'vite-plugin-sveltekit-guard' }, { name: 'svelthon:modules' }] });
+
+    return plugin;
+};
+
 // A JavaScript server module's `load` is exported through the transport's relay
 // (`serverLoad`), whichever way the module exports it, TypeScript included; a
 // module with no `load`, or any other module, is left as it is.
 describe("a JavaScript server module's load crosses through the transport's relay", () => {
-    const plugin = svelthon();
+    const plugin = withKit();
+
+    // Without SvelteKit, a module named as a route is a module like any
+    // other, left as Vite leaves it: relayed, it imported SvelteKit's
+    // `$app/env`, and the build of a plain Svelte application failed.
+    test('without SvelteKit, a module named as a server route is left as it is', () => {
+        const plain = svelthon();
+
+        plain.configResolved({ root: '/', resolve: {}, plugins: [{ name: 'vite-plugin-svelte' }, { name: 'svelthon:modules' }] });
+
+        expect(plain.transform('export function load() {\n    return {};\n}', '/app/fixtures/+page.server.js')).toBeUndefined();
+    });
     const wrapped = (code, file = '/app/src/routes/x/+page.server.js') => plugin.transform(code, file)?.code;
     const relayed = (code) =>
-        /const __brycomp_svelthon_load = (?:'load' in __brycomp_svelthon_stars \? )?__brycomp_svelthon_liveLoad\(\(\) => (.+?)\)(?: : undefined)?;\nexport \{ __brycomp_svelthon_load as load \};$/.exec(code)?.[1];
+        /const __brycomp_svelthon_load = (?:'load' in __brycomp_svelthon_stars \? )?__brycomp_svelthon_liveLoad\(\(\) => (.+?), __brycomp_svelthon_building\)(?: : undefined)?;\nexport \{ __brycomp_svelthon_load as load \};$/.exec(code)?.[1];
 
     test.for([
         ['a function', 'export function load(event) {\n    return {};\n}', 'load', 'function load(event)'],
@@ -777,6 +798,54 @@ describe("a JavaScript server module's load crosses through the transport's rela
         const out = wrapped(code, local === 'load' && kept.includes(':') ? '/app/src/routes/x/+layout.server.ts' : undefined);
 
         expect([relayed(out), out.includes(kept), /export\s+(?:async\s+)?(?:function|const)\s+load/.test(out)]).toEqual([local, true, false]);
+    });
+
+    // A `load` where SvelteKit finds one, as its analysis of the build runs the
+    // module (`building`, `has_server_load`: `load !== undefined`), told by
+    // running both modules: the relay was a function whatever the module's
+    // `load` held, and each navigation to a page whose `load` was `undefined`
+    // asked the server for data. At a request, a relay of any `load` the
+    // module exports, read as SvelteKit reads it at each request.
+    test.for([
+        ['a function', 'export function load() {\n    return {};\n}'],
+        ['undefined', 'export const load = undefined;'],
+        ['declared alone', 'export let load;'],
+        ['null', 'export const load = null;'],
+        ['an alias of undefined', 'const none = undefined;\nexport { none as load };'],
+        ['re-exported, undefined', "export { load } from './shared.js';", 'export const load = undefined;'],
+        ['re-exported, a function', "export { load } from './shared.js';", 'export const load = () => ({});'],
+        ['of a module it re-exports all of, undefined', "export * from './shared.js';", 'export const load = undefined;'],
+        ['of a module it re-exports all of, a function', "export * from './shared.js';", 'export const load = () => ({});'],
+        ['of a module it re-exports all of, none', "export * from './shared.js';", 'export const ssr = false;']
+    ])('a load is relayed where SvelteKit finds one: %s', async ([, code, shared]) => {
+        const run = async (building) => {
+            const dir = mkdtempSync(join(tmpdir(), 'svelthon-load-'));
+            const route = join(dir, '+page.server.js');
+            const at = (name) => pathToFileURL(join(dir, name)).href;
+
+            try {
+                const own = withKit();
+                const out = own
+                    .transform(code, route)
+                    .code.replace(JSON.stringify(route + '?svelthon-stars'), JSON.stringify('./stars.js'))
+                    .replace("'$app/env'", "'./env.js'");
+
+                writeFileSync(join(dir, 'env.js'), `export const building = ${building};\n`);
+                writeFileSync(join(dir, 'native.js'), code);
+                writeFileSync(join(dir, 'relayed.js'), out);
+                if (shared !== undefined) writeFileSync(join(dir, 'shared.js'), shared);
+                if (out.includes('./stars.js')) writeFileSync(join(dir, 'stars.js'), own.load(route + '?svelthon-stars'));
+
+                const [native, relayed] = [await import(at('native.js')), await import(at('relayed.js'))];
+
+                return [relayed.load !== undefined, building ? native.load !== undefined : 'load' in native];
+            } finally {
+                rmSync(dir, { recursive: true, force: true });
+            }
+        };
+        const [analysed, requested] = [await run(true), await run(false)];
+
+        expect([analysed[0], requested[0]]).toEqual([analysed[1], requested[1]]);
     });
 
     // The modules it re-exports all of, re-exported by a module of their own,
@@ -841,7 +910,7 @@ test.for([
         'decoders'
     ]
 ])('a module the plugin rewrites keeps its positions: %s', ([, file, lines, marker]) => {
-    const { code, map } = svelthon().transform(`${lines.join('\n')}\n`, `${file}?v=1`);
+    const { code, map } = withKit().transform(`${lines.join('\n')}\n`, `${file}?v=1`);
     const out = code.split('\n');
     const line = out.findIndex((one) => one.includes(marker));
     const found = originalPositionFor(new TraceMap(map), { line: line + 1, column: out[line].indexOf(marker) });

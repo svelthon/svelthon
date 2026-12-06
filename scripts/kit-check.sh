@@ -185,11 +185,13 @@ route /starred 'starred layout and starred page'
 # A JavaScript page re-exporting two modules that each have a `load`, two
 # bindings of one function, which JavaScript leaves out: it was run.
 route /ambiguous 'load: absent'
-# A route re-exporting a module of page options, and the ambiguous one: no
-# `load`, so none in the client's manifest, where a navigation asks the server
-# for data (`~`); the relay posed for none had one asked at each navigation.
+# A route re-exporting a module of page options, the ambiguous one, and one
+# whose `load` is `undefined`: no `load`, so none in the client's manifest,
+# where a navigation asks the server for data (`~`); the relay posed for none
+# had one asked at each navigation.
 route /options 'options shared'
-for one in /options /ambiguous; do
+route /unset 'load unset'
+for one in /options /ambiguous /unset; do
     if grep -qE "\"$one\": \[[0-9]" "$APP/.svelte-kit/generated/build/client-optimized/app.js"; then
         echo "✓ kit $one — no server load in the client's manifest"
     else

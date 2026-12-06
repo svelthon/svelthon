@@ -1948,13 +1948,16 @@ function withServerLoad(code, id) {
 
     for (const [start, stop, text] of edits) out.overwrite(start, stop, text);
 
-    const relayed = `__brycomp_svelthon_liveLoad(() => ${local})`;
+    // Told SvelteKit's analysis of the build (`building`), which runs the
+    // module to tell a page that has server data (`liveLoad`).
+    const relayed = `__brycomp_svelthon_liveLoad(() => ${local}, __brycomp_svelthon_building)`;
 
     out.append(
         [
             '',
             ...appended,
             `import { liveLoad as __brycomp_svelthon_liveLoad } from ${JSON.stringify(transportFile())};`,
+            `import { building as __brycomp_svelthon_building } from '$app/env';`,
             `const __brycomp_svelthon_load = ${exported === undefined ? relayed : `${exported} ? ${relayed} : undefined`};`,
             `export { __brycomp_svelthon_load as load };`
         ].join('\n')
@@ -2312,6 +2315,10 @@ export function svelthon(options = {}) {
     // (`configResolved`).
     let kitServer = KIT_SERVER;
 
+    // Whether SvelteKit's plugins build the application (`configResolved`):
+    // without them a module named as a route is one like any other.
+    let kit = false;
+
     let building = false;
     let throughSvelthon;
     let viteConfig;
@@ -2656,6 +2663,8 @@ export function svelthon(options = {}) {
 
             const names = config.plugins.map((one) => one.name);
 
+            kit = names.some((name) => name.startsWith('vite-plugin-sveltekit'));
+
             if (names.indexOf('vite-plugin-sveltekit-guard') > names.indexOf('svelthon:modules')) {
                 throw new Error(
                     'svelthon — list `sveltekit()` before `svelthon()` in `plugins`: SvelteKit\'s guard ' +
@@ -2810,9 +2819,11 @@ export function svelthon(options = {}) {
 
         // The client's manifest SvelteKit generates, its hooks' `transport`
         // given Python's first (`withPythonTransport`); and a JavaScript server
-        // module's `load` (`withServerLoad`).
+        // module's `load` (`withServerLoad`), SvelteKit's alone: relayed in a
+        // plain Svelte application, it imported SvelteKit's `$app/env`, and the
+        // build failed.
         transform(code, id) {
-            return withPythonTransport(code, id) ?? withServerLoad(code, id);
+            return withPythonTransport(code, id) ?? (kit ? withServerLoad(code, id) : undefined);
         },
 
         // A component's generated code lives in its own module, which Vite has

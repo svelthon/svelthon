@@ -741,7 +741,10 @@ test.for([
 
 // A module that binds its `load` again is served the one bound at each call,
 // as SvelteKit reads the module's export at each request, one it binds only
-// later too; a falsy one is skipped.
+// later too; a falsy one is skipped. As SvelteKit's analysis of the build runs
+// the module (`analysed`), one `undefined` is none, so a page asks no data at
+// each navigation (`has_server_load`), and one not bound yet, an import in a
+// cycle whose read throws, is relayed.
 test('a JavaScript server load() bound again is the one called next', async () => {
     let bound = () => {
         bound = () => ({ turn: 'second' });
@@ -761,6 +764,15 @@ test('a JavaScript server load() bound again is the one called next', async () =
     expect(await late({})).toBeUndefined();
     later = () => ({ turn: 'enabled' });
     expect((await late({})).turn).toBe('enabled');
+
+    let ready = false;
+    const cycled = liveLoad(() => {
+        if (!ready) throw new ReferenceError("Cannot access 'load' before initialization");
+        return () => ({ turn: 'bound' });
+    }, true);
+
+    ready = true;
+    expect([liveLoad(() => undefined, true), typeof liveLoad(() => null, true), (await cycled({})).turn]).toEqual([undefined, 'function', 'bound']);
 });
 
 // A hole of a sparse array stays one, and a slot written `undefined` a slot,

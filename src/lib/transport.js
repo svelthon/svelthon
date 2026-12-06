@@ -230,10 +230,23 @@ export const serverLoad = (load) => {
 };
 
 // A `load` its module may bind again, `let load = first` written over by
-// `first` itself, or binds only later: read where it is bound at each call, as
-// SvelteKit reads the module's export at each request, and relayed as above. A
-// falsy one is skipped, as SvelteKit skips it.
-export const liveLoad = (read) => {
+// `first` itself: read where it is bound at each call, as SvelteKit reads the
+// module's export at each request, and relayed as above. A falsy one is
+// skipped, as SvelteKit skips it.
+//
+// And none where the module holds `undefined` once it has run as SvelteKit's
+// analysis of the build runs it (`analysed`, `building`), to tell a page that
+// has server data (`has_server_load`): a relay of `export const load =
+// undefined` had each navigation ask the server for data. One not bound yet,
+// an import in a cycle whose read throws, is relayed; and at a request, one
+// bound later is called, as SvelteKit reads the export at each request.
+export const liveLoad = (read, analysed = false) => {
+    try {
+        if (analysed && read() === undefined) return undefined;
+    } catch {
+        // Bound later.
+    }
+
     const relays = new WeakMap();
 
     return function load(...args) {
