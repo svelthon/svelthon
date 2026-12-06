@@ -1665,7 +1665,7 @@ function compilePython(file, path, root) {
         cached &&
         cached.source === source &&
         cached.found === foundAs(cached.result.imports, dirname(file), path) &&
-        cached.stars.every(([one, text]) => readOr(one) === text)
+        !cached.stars.some((star) => starMoved(star, path))
     ) {
         REFUSED_IMPORTS.delete(file);
         return cached.result;
@@ -1681,7 +1681,7 @@ function compilePython(file, path, root) {
             ...mode,
             sourceContent: source,
             resolves: (mod) => kindNoted(moduleKind(mod, dirname(file), path), mod, missing),
-            starNames: (mod, level) => publishedBy(starredFile(mod, level, dirname(file), path), path, stars)
+            starNames: (mod, level) => publishedBy(mod, level, dirname(file), path, stars)
         })
     );
 
@@ -2123,18 +2123,27 @@ const readOr = (file) => {
     }
 };
 
-// What a starred file publishes, its own star imports read from its folder in
-// turn, each file read kept for the cache (`stars`); nothing known of a file
-// missing, or of one a cycle reads again.
-function publishedBy(found, path, stars, seen = new Set()) {
-    const text = found === undefined || seen.has(found) ? null : readOr(found);
+// What the star import of `mod` from the folder `from` publishes, its own star
+// imports read from its folder in turn; nothing known of a file missing, or of
+// one a cycle reads again. Each file read kept for the cache (`stars`), with
+// where it was looked for, a file missing too: one of that name created
+// nearer, `sub.py` beside the module whose `sub` was the path's, is read
+// instead, and the cache kept the exports of the one before (`starMoved`).
+function publishedBy(mod, level, from, path, stars, seen = new Set()) {
+    const found = starredFile(mod, level, from, path);
 
+    if (found !== undefined && seen.has(found)) return null;
+
+    const text = found === undefined ? null : readOr(found);
+
+    stars.push([found, text, mod, level, from]);
     if (text === null) return null;
 
-    stars.push([found, text]);
-
-    return publishedNames(text, (mod, level) => publishedBy(starredFile(mod, level, dirname(found), path), path, stars, new Set([...seen, found])));
+    return publishedNames(text, (inner, innerLevel) => publishedBy(inner, innerLevel, dirname(found), path, stars, new Set([...seen, found])));
 }
+
+// Whether a star a compile read is now found elsewhere, or found as other text.
+const starMoved = ([found, text, mod, level, from], path) => starredFile(mod, level, from, path) !== found || (found !== undefined && readOr(found) !== text);
 
 // The file a star import reads, `from handlers import *` as an absolute one is
 // found, `from .handlers import *` beside the module, or nothing.
@@ -2512,25 +2521,32 @@ export function svelthon(options = {}) {
             // publishes what that one exports to the framework (`starNames`):
             // the route served the new body of `GET`, and answered 405 to the
             // `POST` its starred module's `__all__` had just gained, until the
-            // route itself was edited. And so a component whose walrus writes
-            // what its star imports bring (`COMPONENT_STARS`).
-            const restarred = (file) => {
+            // route itself was edited. Or one a star of it is now found as, a
+            // file created nearer or one gone (`starMoved`). And so a component
+            // whose walrus writes what its star imports bring
+            // (`COMPONENT_STARS`).
+            const restarred = (touches) => {
                 const starring = [...ownStores().map((one) => [one.file, one.stars]), ...COMPONENT_STARS];
 
                 for (const [module, stars] of starring) {
-                    if (!handing.has(module) && existsSync(module) && stars.some(([one, text]) => one === file && readOr(one) !== text)) {
+                    if (!handing.has(module) && existsSync(module) && stars.some((star) => touches(star) && starMoved(star, searchPath))) {
                         server.watcher.emit('change', module);
                     }
                 }
             };
+            // A star found as the file now, or as it before it went.
+            const appeared = (file) => {
+                moved(file);
+                restarred(([found, , mod, level, from]) => found === file || starredFile(mod, level, from, searchPath) === file);
+            };
 
-            server.watcher.on('add', moved);
-            server.watcher.on('unlink', moved);
+            server.watcher.on('add', appeared);
+            server.watcher.on('unlink', appeared);
             server.watcher.on('change', (file) => {
                 handing.add(file);
                 try {
                     relanguaged(file);
-                    restarred(file);
+                    restarred(([found]) => found === file);
                 } finally {
                     handing.delete(file);
                 }

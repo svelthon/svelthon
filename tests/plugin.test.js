@@ -1338,6 +1338,42 @@ describe('hot update invalidates the generated module too', () => {
                 expect(changed).toEqual([['change', at('beta.py')]]);
             }));
 
+        // And a route whose starred module's own star is found as a file
+        // created nearer, a `sub.py` beside it where its `sub` was the
+        // path's: no file's text changed, and the route kept, compiled again
+        // or not, the methods of the one before.
+        test('and a route whose star import is found as a file created nearer is changed, and exports what that file publishes', () =>
+            inRoom(async ({ at }) => {
+                const handlers = {};
+                const changed = [];
+                const server = {
+                    watcher: {
+                        on: (event, handler) => (handlers[event] = handler),
+                        emit: (event, file) => changed.push([event, file]),
+                        add() {}
+                    }
+                };
+                const plugin = svelthon({ path: [at('lib')] });
+                const route = at('api/+server.py');
+                const exported = () =>
+                    ['GET', 'POST'].filter((name) =>
+                        new RegExp(`\\bas ${name}\\b|export (const|let|function) ${name}\\b`).test(plugin.load.call({ addWatchFile() {} }, `${route}?python`))
+                    );
+
+                for (const name of ['api', 'lib']) mkdirSync(at(name));
+                writeFileSync(at('lib/sub.py'), 'def GET(event):\n    return None\n');
+                writeFileSync(at('api/relay.py'), 'from sub import *\n');
+                writeFileSync(route, 'from relay import *\n');
+
+                const before = exported();
+
+                plugin.configureServer(server);
+                writeFileSync(at('api/sub.py'), 'def POST(event):\n    return None\n');
+                handlers.add(at('api/sub.py'));
+
+                expect([before, changed, exported()]).toEqual([['GET'], [['change', route]], ['POST']]);
+            }));
+
         test('and is updated when the child changed language, or its own source', () =>
             inRoom(async ({ at, compiled, asked }) => {
                 await compiled('Parent.svelte');
