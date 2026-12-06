@@ -159,7 +159,7 @@ const decode = (made, trusted = false) => {
         return decode(made[1]);
     }
     if (Array.isArray(made) && made[0] === 'p') {
-        if (!Array.isArray(made[1]) || !made[1].every((name) => typeof name === 'string')) throw malformed('p');
+        if (!Array.isArray(made[1]) || !whole(made[1]) || !made[1].every((name) => typeof name === 'string')) throw malformed('p');
 
         return top(made[1], made[2], made[3] === 1, trusted);
     }
@@ -259,9 +259,22 @@ export const liveLoad = (read) => {
 // node met again while it is being copied, before it is a copy a cycle can
 // lead back to, and a node of a shape the encoder never writes, are refused
 // (`malformed`), as Bryntime refuses them when it rebuilds.
+//
+// A node holding a hole among them, at its first: devalue makes one of a
+// hundred million slots out of fifty bytes the browser sends, and walked hole
+// by hole, a top's names or a list held the server for as long, or ran it out
+// of memory. The encoder writes holes only in a group's shape of an array
+// (`rebuilt`).
+const whole = (array) => {
+    for (let at = 0; at < array.length; at++) if (!Object.hasOwn(array, at)) return false;
+
+    return true;
+};
+
 function copied(made, memo) {
     if (made === null) return undefined;
     if (!Array.isArray(made)) return made;
+    if (!whole(made)) throw malformed(made[0]);
     if (memo.get(made) === COPYING) throw malformed(made[0]);
     if (memo.has(made)) return memo.get(made);
 
@@ -333,6 +346,8 @@ function copied(made, memo) {
         case 'n':
         case 'r': {
             const [state, list, entries, plain] = tag === 'n' ? [made[4], made[5], made[6], made[8]] : [made[3], made[4], made[5], made[7]];
+
+            if ([state, list, entries].some((one) => Array.isArray(one) && !whole(one))) throw malformed(tag);
 
             if (plain !== undefined) {
                 const value = copied(plain, memo);
@@ -545,7 +560,13 @@ const nameOf = (key, memo) => {
 function copiedTop(names, dict, held) {
     const memo = new Map();
 
-    if (!Array.isArray(dict) || dict[0] !== 'd' || dict.length !== 1 + 2 * names.length || names.some((name, at) => nameOf(dict[1 + 2 * at], memo) !== name)) {
+    if (
+        !Array.isArray(dict) ||
+        dict[0] !== 'd' ||
+        dict.length !== 1 + 2 * names.length ||
+        !whole(dict) ||
+        names.some((name, at) => nameOf(dict[1 + 2 * at], memo) !== name)
+    ) {
         throw malformed('p');
     }
 

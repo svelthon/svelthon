@@ -1513,8 +1513,22 @@ const withoutCodec = (run) => {
 };
 const emptyDict = () => pickled($B.empty_dict());
 
+// A node of a million slots, all holes past its tag, as devalue makes one of
+// fifty bytes the browser sends: each hole was walked, a top's names written
+// a million times, a list made of a million `undefined`, the server held
+// half a second, and a hundred million ran it out of memory. The encoder
+// writes holes only in a group's shape of an array (`rebuilt`).
+const holey = (tag) => {
+    const made = new Array(1_000_000);
+
+    if (tag !== undefined) made[0] = tag;
+    return made;
+};
+
 test.each([
     ['a signature around itself', () => decode(looped('k'))],
+    ['a top whose names hold holes', () => decode(['p', holey(), ['d'], 0])],
+    ...['l', 't', 'S'].map((tag) => [`a '${tag}' holding holes`, () => decode(holey(tag))]),
     ['a top around itself', () => decode(looped('p', 2))],
     ['a top whose names are no list', () => decode(['p', 'not-array', emptyDict(), 0])],
     ['a top whose names are not its keys', () => decode(['p', ['constructor'], emptyDict(), 0]).constructor],
@@ -1549,8 +1563,18 @@ test.each([
     // place, the keys never read, and a group's values that were no list none.
     ['a top whose names are not its keys', () => decode(['p', ['admin'], ['d', 'guest', true], 0]).admin],
     ['a top with fewer keys than names', () => decode(['p', ['a', 'b'], ['d', 'a', 1], 0]).a],
+    // A hole for its value, read as `undefined` where the rest of the copy
+    // refuses a hole.
+    ['a top whose dict holds a hole', () => decode(['p', ['a'], Object.assign(new Array(3), { 0: 'd', 1: 'a' }), 0]).a],
     ['a top whose key is a node the encoder never writes', () => decode(['p', ['a'], ['d', ['Z_bad'], 42], 0]).a],
-    ['a group whose values are no list', () => decode(['J', ['o', 'ok', ['j', 1]], 123])]
+    ['a group whose values are no list', () => decode(['J', ['o', 'ok', ['j', 1]], 123])],
+    ['a top whose names hold holes', () => decode(['p', holey(), ['d'], 0])],
+    ...['l', 't', 's', 'S', 'd'].map((tag) => [`a '${tag}' holding holes`, () => decode(holey(tag))]),
+    ['bytes holding holes', () => decode(['b', holey()])],
+    ["an instance's items holding holes", () => decode(['n', null, null, null, null, holey()])],
+    ["an instance's entries holding holes", () => decode(['n', null, null, null, null, null, holey()])],
+    ["an instance's state holding holes", () => decode(['n', null, null, null, holey('t')])],
+    ['a group whose values hold holes', () => decode(['J', ['a'], holey('l')])]
 ])('%s is refused as malformed before the codec is there', (name, run) => {
     expect(withoutCodec(() => outcome(run))).toBe('refused');
 });
