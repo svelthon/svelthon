@@ -40,3 +40,19 @@ def keep_first():
 def resort():
     global rows
     rows = sorted(rows, key=lambda row: -row["n"])
+
+
+def held(nested):
+    return rows[0] if nested else rows
+
+
+def kind(nested):
+    return type(held(nested)).__name__
+
+
+def insert_seven(nested):
+    held(nested).insert(1, 7)
+
+
+def meta_size():
+    return len(meta)

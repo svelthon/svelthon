@@ -508,9 +508,9 @@ test('a JavaScript server load() hands its page the Python values it returns as 
     expect([Object.hasOwn(parsed, '__proto__'), Object.getPrototypeOf(parsed) === Object.prototype, parsed.role]).toEqual([true, true, undefined]);
 
     // And deeper, as SvelteKit spreads the data alone and lets the page read
-    // what lies under it: a getter of a nested object or of one holding
-    // itself, and the iterator of a Set of a class of its own, run by the page
-    // alone.
+    // what lies under it: a getter of a nested object, of one holding itself
+    // or at an index, and the iterator of a Set of a class of its own, run by
+    // the page alone.
     let deep = 0;
     let bagWalks = 0;
     const counter = () => ({
@@ -531,6 +531,19 @@ test('a JavaScript server load() hands its page the Python values it returns as 
     const cycled = await serverLoad(() => looped)({});
     const cycledSeen = [deep, cycled.self.ticket];
 
+    deep = 0;
+
+    const indexed = Object.defineProperty([0], 0, {
+        get() {
+            deep += 1;
+            return deep;
+        },
+        enumerable: true,
+        configurable: true
+    });
+    const paged = await serverLoad(() => ({ indexed }))({});
+    const indexedSeen = [deep, paged.indexed[0]];
+
     class CountingSet extends Set {
         *[Symbol.iterator]() {
             bagWalks += 1;
@@ -541,7 +554,107 @@ test('a JavaScript server load() hands its page the Python values it returns as 
     const bagged = await serverLoad(() => ({ bag: new CountingSet([1, 2]) }))({});
     const baggedSeen = [bagWalks, [...bagged.bag], bagWalks];
 
-    expect([...nestedSeen, ...cycledSeen, ...baggedSeen]).toEqual([0, 1, 0, 1, 0, [1, 2], 1]);
+    expect([...nestedSeen, ...cycledSeen, ...indexedSeen, ...baggedSeen]).toEqual([0, 1, 0, 1, 0, 1, 0, [1, 2], 1]);
+
+    // The data made again for its `load()` holds every own property of the
+    // data, as the page SvelteKit hands the data itself to reads them: one not
+    // enumerable was dropped by a copy, and a getter kept as one.
+    const record = Object.defineProperty(
+        {
+            get ticket() {
+                return 1;
+            }
+        },
+        'title',
+        { value: 'Report', enumerable: false }
+    );
+    const pagedRecord = await serverLoad(() => record)({});
+
+    expect([pagedRecord.ticket, Object.getOwnPropertyDescriptor(pagedRecord, 'ticket').get !== undefined, pagedRecord.title, Object.getOwnPropertyDescriptor(pagedRecord, 'title')?.enumerable]).toEqual([
+        1,
+        true,
+        'Report',
+        false
+    ]);
+
+    // A symbol key among them, which devalue then refuses as SvelteKit's
+    // own data: copied by name alone, it was dropped and the data crossed.
+    const marked = Symbol('marked');
+    const symbolic = await serverLoad(() => ({ [marked]: 1, ...counter() }))({});
+
+    expect(symbolic[marked]).toBe(1);
+
+    // Under the data, each container the page reads is the one the `load()`
+    // returned, whatever it holds: copied, the page found neither the entries
+    // an iterator of its own skips, nor its class's methods, nor its private
+    // fields, nor a property beside the items of an array.
+    class Catalog extends Map {
+        *[Symbol.iterator]() {
+            for (const [title, stock] of Map.prototype.entries.call(this)) if (stock > 0) yield [title, stock];
+        }
+
+        summary() {
+            return `${this.size} titles`;
+        }
+    }
+
+    class InStock extends Set {
+        *[Symbol.iterator]() {
+            for (const one of Set.prototype.values.call(this)) if (one !== 'guide') yield one;
+        }
+    }
+
+    class Sorted extends Map {
+        #order = ['guide', 'atlas'];
+
+        *[Symbol.iterator]() {
+            for (const title of this.#order) yield [title, this.get(title)];
+        }
+    }
+
+    const listed = Object.defineProperty(Object.assign(['book'], { pageTotal: 42 }), 0, { get: () => 'book', enumerable: true, configurable: true });
+    const containers = {
+        catalog: new Catalog([['guide', 0], ['atlas', 3]]),
+        selection: new InStock(['guide', 'atlas']),
+        sorted: new Sorted([['atlas', 3], ['guide', counter()]]),
+        listed
+    };
+    const collections = await serverLoad(() => containers)({});
+
+    expect([
+        Object.keys(containers).every((name) => collections[name] === containers[name]),
+        collections.catalog.summary(),
+        collections.selection.has('guide'),
+        [...collections.sorted.keys()],
+        [...collections.sorted].map(([title]) => title),
+        collections.listed.pageTotal
+    ]).toEqual([true, '2 titles', true, ['atlas', 'guide'], ['guide', 'atlas'], 42]);
+
+    // And one object the data holds straight and in such a container is one
+    // to the page: its getter run, the page read a copy of it straight, and
+    // the original in the container.
+    const current = {
+        title: 'Atlas',
+        get stock() {
+            return 5;
+        }
+    };
+    const selected = await serverLoad(() => ({ current, catalog: new Catalog([['Atlas', current]]), favorites: new InStock([current]) }))({});
+
+    expect([selected.current === current, selected.catalog.get('Atlas') === selected.current, selected.favorites.has(selected.current)]).toEqual([true, true, true]);
+
+    // A Map holding Python values crosses in the order its iterator walks it,
+    // as devalue writes it: read off its own entries, it crossed in theirs.
+    class Reversed extends Map {
+        *[Symbol.iterator]() {
+            yield* [...Map.prototype.entries.call(this)].reverse();
+        }
+    }
+
+    const reversed = await serverLoad(() => ({ reversed: new Reversed([['guide', remote_lossy().reduced], ['atlas', remote_lossy().reduced]]) }))({});
+
+    expect([...reversed.reversed.keys()]).toEqual(['atlas', 'guide']);
+
 
     // The dict of the data itself, a Python function's: as a Python `load()`'s.
     const whole = await serverLoad(() => remote_lossy())({});

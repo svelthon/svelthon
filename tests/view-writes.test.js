@@ -88,9 +88,10 @@ describe('a length an array would refuse', () => {
 
     // A number from 2³² − 1 up is no index to an array, only a property, and
     // the view took it for one: `values['4294967295'] = 7` appended None after
-    // None, billions of times, on the page's only thread. A list holds no other
-    // property, so the write is refused, through `defineProperty` too, and
-    // the length is the array's.
+    // None, billions of times, on the page's only thread. A list made of an
+    // array holds it beside its items, as the array holds it; one Python made
+    // holds no other property, and refuses it, through `defineProperty` too;
+    // and the length is the array's.
     //
     // The calls that grow the list are counted and stopped at the tenth, so
     // that a regression fails here rather than filling the worker's memory.
@@ -102,15 +103,17 @@ describe('a length an array would refuse', () => {
     ])(
         'the property %s is no index, and the list keeps its length as an array does',
         ([, key]) => {
+            const $B = globalThis.__BRYTHON__;
             const native = [1, 2, 3];
             const { source, view: list } = view([1, 2, 3]);
-            const $B = globalThis.__BRYTHON__;
+            const own = $B.builtins.list.$factory([1, 2, 3]);
+            const pythons = __brycomp_pybridge.bound(own);
             const getattr = $B.$getattr;
             let appends = 0;
 
             $B.$getattr = function (object, name, ...rest) {
                 const found = getattr.call(this, object, name, ...rest);
-                if (object !== source || (name !== 'append' && name !== 'extend')) return found;
+                if ((object !== source && object !== own) || (name !== 'append' && name !== 'extend')) return found;
 
                 return (...given) => {
                     if (++appends > 10) throw new Error('the list grew past ten appends');
@@ -121,15 +124,19 @@ describe('a length an array would refuse', () => {
             try {
                 Reflect.set(native, key, 7);
 
-                expect(Reflect.set(list, key, 7)).toBe(false);
-                expect(() => Object.defineProperty(list, key, { value: 7 })).toThrow(TypeError);
+                expect([Reflect.set(list, key, 7), list[key]]).toEqual([true, native[key]]);
+                expect(Reflect.set(pythons, key, 7)).toBe(false);
+                expect(() => Object.defineProperty(pythons, key, { value: 7 })).toThrow(TypeError);
             } finally {
                 $B.$getattr = getattr;
             }
 
             expect(appends).toBe(0);
-            expect(list.length).toBe(native.length);
-            expect([...source]).toEqual([1, 2, 3]);
+            expect([list.length, pythons.length]).toEqual([native.length, native.length]);
+            expect([[...source], [...own]]).toEqual([
+                [1, 2, 3],
+                [1, 2, 3]
+            ]);
         }
     );
 

@@ -1,6 +1,7 @@
 import { test, expect } from 'vitest';
 import { mount, flushSync } from './mounted.js';
 import KeyedRowsReader from './fixtures/KeyedRowsReader.svelte';
+import BesideTotal from './fixtures/BesideTotal.svelte';
 import { store } from './fixtures/shared_rows.svelte.py';
 
 // Python's first read of what JavaScript handed a store changes nothing a page
@@ -97,4 +98,413 @@ test('a hole of an array handed stays a hole', () => {
     store.rows.forEach((one, at) => visited.push(at));
 
     expect([store.rows.length, visited, 0 in store.rows]).toEqual([4, [1, 3], false]);
+});
+
+// An array handed keeps what it holds besides its items, and an instance of a
+// class extending Array is kept as itself, as Svelte's state makes a proxy of
+// a plain array only: the copy was a bare array of the items, the property and
+// the class's methods gone.
+test('an array keeps its properties, and an instance of a class extending Array is itself', () => {
+    class Batch extends Array {
+        total() {
+            return this.reduce((sum, one) => sum + one, 0);
+        }
+    }
+
+    const tagged = Object.assign([2, 3], { pageTotal: 42 });
+    const batch = Batch.from([2, 3]);
+    const seen = [];
+
+    store.rows = tagged;
+    seen.push(store.rows.pageTotal, [...store.rows]);
+    store.rows = [tagged];
+    seen.push(store.rows[0].pageTotal);
+    store.rows = batch;
+    seen.push(store.rows === batch, store.rows.total());
+    store.rows = [batch];
+    seen.push(store.rows[0] === batch, store.rows[0].total());
+
+    expect(seen).toEqual([42, [2, 3], 42, true, 5, true, 5]);
+});
+
+// A getter an array holds runs at each read, as Svelte's proxy reads it, and
+// never at the copy: run there, a getter not ready yet threw at the write, the
+// store keeping the rows it held, and its first answer stayed for good.
+test('a getter an array holds runs at each read, never at the copy', () => {
+    let total;
+    const paged = () =>
+        Object.defineProperty([2, 3], 'pageTotal', {
+            get() {
+                if (total === undefined) throw new Error('not counted yet');
+                return total;
+            },
+            enumerable: true,
+            configurable: true
+        });
+    const seen = [];
+
+    store.rows = paged();
+    seen.push([...store.rows]);
+    total = 42;
+    seen.push(store.rows.pageTotal);
+    total = 84;
+    seen.push(store.rows.pageTotal);
+    total = undefined;
+    store.rows = [paged()];
+    seen.push(store.rows[0].length);
+    total = 42;
+    seen.push(store.rows[0].pageTotal);
+    total = 84;
+    seen.push(store.rows[0].pageTotal);
+
+    expect(seen).toEqual([[2, 3], 42, 84, 2, 42, 84]);
+});
+
+// And Python's read, which makes it Python's list, keeps what else it holds:
+// the list holds the items, the array the rest, whoever reads first, an array
+// in an array too. The view of the list stood for all of it, and `pageTotal`
+// was gone after a `len(rows)`.
+test.for([
+    ['a page reading first', true],
+    ['Python reading first', false]
+])('an array keeps its properties after Python reads it, %s', ([, pageFirst]) => {
+    const tagged = () => Object.assign([2, 3], { pageTotal: 42 });
+    const read = (rows) => [rows.pageTotal, Object.keys(rows), Object.hasOwn(rows, 'pageTotal'), [...rows]];
+    const seen = [];
+
+    store.rows = tagged();
+    if (pageFirst) seen.push(store.rows.pageTotal);
+    seen.push(store.size(), ...read(store.rows));
+    store.rows.note = 'kept';
+    seen.push(store.rows.note);
+    store.rows = [tagged()];
+    if (pageFirst) seen.push(store.rows[0].pageTotal);
+    seen.push(store.size(), ...read(store.rows[0]));
+
+    expect(seen).toEqual([
+        ...(pageFirst ? [42] : []),
+        2,
+        ...[42, ['0', '1', 'pageTotal'], true, [2, 3]],
+        'kept',
+        ...(pageFirst ? [42] : []),
+        1,
+        ...[42, ['0', '1', 'pageTotal'], true, [2, 3]]
+    ]);
+});
+
+// What else an array holds stays JavaScript's beside the list Python makes of
+// its items, whoever reads first, at any depth: a getter runs on the list,
+// and JavaScript writes there. Made Svelte's state for its getter, the array
+// was no list to Python, and a page that had read it failed at Python's first
+// read; read first by Python, it was the bare view of the list, which refused
+// a property.
+const ORDERS = [
+    ['the store', 'a page', false],
+    ['the store', 'Python', false],
+    ['an array in it', 'a page', true],
+    ['an array in it', 'Python', true]
+];
+
+test.for(ORDERS)('a getter of %s stays beside the list Python makes, %s reading first', ([, first, nested]) => {
+    // Not configurable, as `defineProperty` leaves it: the copy's own is, or
+    // the view of the list, which holds none, reported another.
+    const sent = Object.defineProperty([2, 3], 'pageTotal', {
+        get() {
+            return 10 * this.length + this[0];
+        },
+        enumerable: true
+    });
+    const shown = () => (nested ? store.rows[0] : store.rows);
+
+    store.rows = nested ? [sent] : sent;
+    if (first === 'a page') expect(shown().pageTotal).toBe(22);
+
+    const seen = [store.size(), store.kind(nested), shown().pageTotal];
+
+    store.insert_seven(nested);
+    seen.push([...shown()], shown().pageTotal, Object.keys(shown()));
+
+    expect(seen).toEqual([nested ? 1 : 2, 'list', 22, [2, 7, 3], 32, ['0', '1', '2', 'pageTotal']]);
+});
+
+test.for(ORDERS)('JavaScript writes beside the list Python makes of %s, %s reading first', ([, first, nested]) => {
+    const shown = () => (nested ? store.rows[0] : store.rows);
+
+    store.rows = nested ? [[2, 3]] : [2, 3];
+    if (first === 'a page') expect(shown().length).toBe(2);
+    store.size();
+    shown().pageTotal = 42;
+    store.insert_seven(nested);
+
+    expect([shown().pageTotal, [...shown()], Object.keys(shown())]).toEqual([42, [2, 7, 3], ['0', '1', '2', 'pageTotal']]);
+});
+
+// The copy runs no code of the author's, at an index as at a name, and the
+// proxy runs an accessor on itself, as Svelte's proxy calls a setter on its
+// receiver: an index's getter ran at the copy, threw at the write and kept its
+// first answer for good; a setter ran on the copy, and reached through it the
+// row JavaScript had handed, which it wrote.
+const PLACES = [
+    ['the store', false],
+    ['an array in it', true]
+];
+
+test.for(PLACES)('a getter at an index of %s runs at each read, never at the copy', ([, nested]) => {
+    let row;
+    let runs = 0;
+    const sent = Object.defineProperty([undefined, 'b'], 0, {
+        get() {
+            runs += 1;
+            if (row === undefined) throw new Error('not ready yet');
+            return row;
+        },
+        enumerable: true,
+        configurable: true
+    });
+    const shown = () => (nested ? store.rows[0] : store.rows);
+
+    store.rows = nested ? [sent] : sent;
+
+    const seen = [shown()[1], runs];
+
+    row = 42;
+    seen.push(shown()[0]);
+    row = 84;
+    seen.push(shown()[0], runs);
+
+    // And once by Python's first read, which makes the list of what it
+    // reads: the walk after it ran the getter again, and one refusing its
+    // next read made `len()` fail.
+    store.size();
+    seen.push(runs);
+
+    expect(seen).toEqual(['b', 0, 42, 84, 2, 3]);
+});
+
+// An array behind a proxy of JavaScript's is read as Svelte's proxy reads it,
+// by its `get`, a getter by its descriptor still kept: read off the
+// descriptor, its items were the target's, not what the proxy hands.
+test.for(PLACES)('an array behind a proxy of %s is copied as the proxy reads it', ([, nested]) => {
+    const sent = new Proxy([2, 3], { get: (target, key) => (key === '0' ? 22 : key === '1' ? 33 : Reflect.get(target, key)) });
+    const shown = () => (nested ? store.rows[0] : store.rows);
+
+    store.rows = nested ? [sent] : sent;
+
+    expect([...shown()]).toEqual([22, 33]);
+});
+
+// A sparse array copied by its own indices, as devalue walks one
+// (`ownIndices`): asked at every place, two million holes cost a third of a
+// second at each write.
+test('a sparse array is copied by the indices it holds, not by every place', () => {
+    const asked = [];
+    const sparse = [];
+
+    sparse[99999] = 'tail';
+    store.rows = new Proxy(sparse, {
+        getOwnPropertyDescriptor(target, key) {
+            asked.push(key);
+            return Reflect.getOwnPropertyDescriptor(target, key);
+        }
+    });
+
+    expect([asked.length < 100, store.rows.length, store.rows[99999], 0 in store.rows]).toEqual([true, 100000, 'tail', false]);
+});
+
+// What an array holds beside its items stays the store's after Python reads
+// it, as the face a page reads it by, whoever reads first, at any depth: the
+// view of the list handed the store's node of it instead, another object, or,
+// not read yet, the object JavaScript had handed, which a write then changed.
+test.for(ORDERS)('an object beside the items of %s stays the one a page reads, %s reading first', ([, first, nested]) => {
+    const sent = Object.assign([2, 3], { meta: { count: 10 } });
+    const original = sent.meta;
+    const shown = () => (nested ? store.rows[0] : store.rows);
+
+    store.rows = nested ? [sent] : sent;
+
+    const held = first === 'a page' ? shown().meta : undefined;
+
+    store.size();
+
+    const meta = shown().meta;
+
+    meta.count = 11;
+
+    expect([held === undefined || held === meta, meta === shown().meta, shown().meta.count, original.count]).toEqual([true, true, 11, 10]);
+});
+
+// An instance of a class extending Array in the store stays itself after
+// Python reads, whoever reads first, as Svelte's state keeps one: made a list
+// by Python's read, a page read another object, its methods gone.
+test.for(ORDERS.filter(([, , nested]) => nested))('an instance of a class extending Array in %s stays itself, %s reading first', ([, first]) => {
+    class Batch extends Array {
+        total() {
+            return this.reduce((sum, one) => sum + one, 0);
+        }
+    }
+
+    const batch = Batch.from([2, 3]);
+
+    store.rows = [batch];
+    if (first === 'a page') expect(store.rows[0]).toBe(batch);
+    store.size();
+
+    expect([store.rows[0] === batch, store.rows[0].total(), store.kind(true)]).not.toContain(false);
+});
+
+// An array or a plain object JavaScript writes beside the items once Python
+// has made the list is the store's, as Svelte makes what is written into its
+// state: kept as it was handed, a write to it changed the object JavaScript
+// had, and a page showing it stayed as it was.
+test.for(PLACES)('an object written beside the items of %s after Python reads is the store own', ([, nested]) => {
+    const target = document.body.appendChild(document.createElement('div'));
+    const shown = () => (nested ? store.rows[0] : store.rows);
+    const info = { total: 42 };
+
+    store.rows = nested ? [[2, 3]] : [2, 3];
+    store.size();
+    mount(BesideTotal, { target, props: { nested } });
+    shown().pageInfo = info;
+    flushSync();
+
+    const seen = [target.textContent];
+
+    shown().pageInfo.total = 84;
+    flushSync();
+    seen.push(target.textContent, info.total);
+    target.remove();
+
+    expect(seen).toEqual(['42', '84', 42]);
+});
+
+// An object under a symbol key stays the one a page reads after Python reads
+// its parent, as one under a name does: the walk after Python's read read the
+// names alone, and the object under the symbol was another to the page, a
+// write to the one it held told nobody.
+test('an object under a symbol key stays the one a page reads after Python reads', () => {
+    const key = Symbol('settings');
+
+    store.meta = { [key]: { x: 1 }, plain: { y: 2 } };
+
+    const held = store.meta[key];
+
+    store.meta_size();
+    held.x = 77;
+
+    expect([store.meta[key] === held, store.meta[key].x]).toEqual([true, 77]);
+
+    // And one at an index not enumerable, which Python's list holds as any
+    // item: walked by the enumerable ones alone, it was another to the page.
+    const rows = [];
+
+    Object.defineProperty(rows, 0, { value: { x: 1 }, writable: true, enumerable: false, configurable: true });
+    store.rows = rows;
+
+    const row = store.rows[0];
+
+    store.size();
+    row.x = 77;
+
+    expect([store.rows[0] === row, store.rows[0].x]).toEqual([true, 77]);
+});
+
+// A descriptor Svelte's `$state` refuses, the store's state refuses
+// (`state_descriptors_fixed`): a getter defined on a store's object made it
+// Svelte's state at Python's read, which then failed, and a value not
+// writable failed the read that kept it.
+test("a getter or a fixed value defined on the store's state is refused, as on $state", () => {
+    store.meta = { a: 1 };
+    store.rows = [2, 3];
+
+    const defined = (target, descriptor) => {
+        try {
+            Object.defineProperty(target, 'extra', descriptor);
+            return 'defined';
+        } catch (error) {
+            return error.constructor.name;
+        }
+    };
+    const seen = [
+        defined(store.meta, { get: () => 1, enumerable: true, configurable: true }),
+        defined(store.rows, { value: { a: 1 }, writable: false, enumerable: true, configurable: true }),
+        defined(store.meta, { value: 2, writable: true, enumerable: true, configurable: true })
+    ];
+
+    seen.push(store.meta_size(), store.size());
+
+    expect(seen).toEqual(['TypeError', 'TypeError', 'defined', 2, 2]);
+});
+
+// A property defined with its value alone is the state's as Svelte's makes
+// it, writable and configurable: defined with the flags it left out false,
+// its object could not be made the store's at its first read, which threw.
+test('a property defined on the store state with its value alone is read and written', () => {
+    store.rows = [2, 3];
+    store.meta = { a: 1 };
+    Object.defineProperty(store.rows, 'badge', { value: { total: 42 } });
+    Object.defineProperty(store.meta, 'badge', { value: { total: 42 } });
+
+    const seen = [store.rows.badge.total, store.meta.badge.total];
+
+    store.rows.badge.total = 84;
+    store.meta.badge.total = 84;
+    seen.push(store.rows.badge.total, store.meta.badge.total);
+
+    // And one that exists keeps its own flags, an array's `length` not
+    // configurable, before Python's read and after it: made configurable, or
+    // handed not enumerable to the view, it was refused.
+    Object.defineProperty(store.rows, 'length', { value: 4 });
+    seen.push(store.rows.length);
+    store.size();
+    Object.defineProperty(store.rows, 'length', { value: 5 });
+    seen.push(store.rows.length);
+
+    expect(seen).toEqual([42, 42, 84, 84, 4, 5]);
+});
+
+// The store's copy holds every own property of what it copies, as Svelte's
+// proxy reads every one its target holds: an index not enumerable was
+// dropped from a sparse array and made enumerable in a dense one.
+test.for(PLACES)('an index of %s not enumerable stays one in the store', ([, nested]) => {
+    const shown = () => (nested ? store.rows[0] : store.rows);
+    const seen = [];
+
+    for (const length of [12, 3]) {
+        const sent = [];
+
+        sent[1] = 'book';
+        sent.length = length;
+        Object.defineProperty(sent, 2, { value: 'chapter', writable: true, enumerable: false, configurable: true });
+        store.rows = nested ? [sent] : sent;
+
+        const visited = [];
+
+        shown().forEach((one) => visited.push(one));
+        seen.push([shown()[2], 2 in shown(), Object.prototype.propertyIsEnumerable.call(shown(), 2), visited]);
+    }
+
+    expect(seen).toEqual([
+        ['chapter', true, false, ['book', 'chapter']],
+        ['chapter', true, false, ['book', 'chapter']]
+    ]);
+});
+
+test.for(PLACES)('a setter of %s writes what the store holds, never the row it was handed', ([, nested]) => {
+    const line = { units: 2 };
+    const sent = Object.defineProperty([line], 'quantity', {
+        get() {
+            return this[0].units;
+        },
+        set(next) {
+            this[0].units = next;
+        },
+        enumerable: true,
+        configurable: true
+    });
+    const shown = () => (nested ? store.rows[0] : store.rows);
+
+    store.rows = nested ? [sent] : sent;
+    shown().quantity = 7;
+
+    expect([shown().quantity, shown()[0].units, line.units]).toEqual([7, 7, 2]);
 });

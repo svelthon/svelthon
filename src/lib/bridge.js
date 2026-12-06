@@ -20,6 +20,7 @@ const {
     pyScalar,
     plainScalar,
     plainObject,
+    plainArray,
     ownAttributes,
     ownAccessors,
     declares,
@@ -2636,7 +2637,7 @@ export const storeTrack = (value, bump) => {
     // (`trackAlone`).
     if (NODES.has(value)) return trackAlone(value, bump);
 
-    if (value !== bump.held && object(value) && ownedByJavascript(value) && (Array.isArray(value) || plainObject(value))) {
+    if (value !== bump.held && object(value) && ownedByJavascript(value) && (plainArray(value) || plainObject(value))) {
         if (!Array.isArray(value) && behaves(value)) return track(entering(value), bump);
 
         return trackAlone(nodeOf(value), bump);
@@ -2735,15 +2736,31 @@ const made = (node) => {
     if (known !== undefined) return known;
 
     const inside = new Map();
+    const arrays = [];
     const python = pyData(
         node,
         {
             get: (one) => MADE.get(one) ?? inside.get(one),
-            set: (one, it) => (NODES.has(one) ? MADE : inside).set(one, it),
+            set: (one, it) => {
+                if (NODES.has(one)) return MADE.set(one, it);
+
+                inside.set(one, it);
+                if (plainArray(one)) arrays.push([one, it]);
+            },
             leave: (one) => inside.delete(one)
         },
         true
     );
+
+    // An array JavaScript has not read yet: what it holds beside its items,
+    // as the store holds it (`besideFaces`), where the view of the list reads
+    // it. Read off the array, a write reached what JavaScript had handed.
+    for (const [one, list] of arrays) {
+        const keys = besideKeys(one);
+
+        if (keys.length > 0) core.BESIDE.set(list, besideFaces(ownedOnto(one, Object.create(null), (key) => stoodFor(Reflect.get(one, key)), keys), keys));
+    }
+
     const pending = [node];
     const seen = new Set();
 
@@ -2758,16 +2775,54 @@ const made = (node) => {
         const proxy = PROXY_OF.get(one);
 
         if (proxy !== undefined && !MADE_VIEW.has(one)) MADE_VIEW.set(one, handedAs(MADE.get(one), proxy));
+        if (Array.isArray(one)) besideFaces(one, besideKeys(one));
 
-        for (const child of Array.isArray(one) ? one : Object.values(one)) if (NODES.has(child)) pending.push(child);
+        for (const child of heldValues(one)) if (NODES.has(child)) pending.push(child);
     }
 
     return python;
 };
 
+// What an array of the store's holds beside its items, as JavaScript reads it
+// once Python has made the list (Bryntime's `BESIDE`): a node by its face, and
+// JavaScript's array or object copied as a read through the proxy copies it,
+// with its face. Handed the node, a page read another object than the one it
+// held; handed what JavaScript wrote, a write changed that.
+const besideFaces = (holder, keys) => {
+    for (const key of keys) {
+        const described = Reflect.getOwnPropertyDescriptor(holder, key);
+
+        if (described === undefined || !('value' in described)) continue;
+        if (NODES.has(described.value)) Object.defineProperty(holder, key, { ...described, value: shownOf(described.value) });
+        else if (javascriptData(described.value)) Object.defineProperty(holder, key, { ...described, value: handedProxy(nodeOf(described.value)) });
+    }
+
+    return holder;
+};
+
+// The values a node holds as Python's read walks it: an array's at each index
+// it holds, enumerable or not, as a list holds every item, the keys an array
+// lists before its `length`; an object's under each enumerable key, a symbol
+// among them, which Python's read made a key too. Walked by the enumerable
+// ones or by name alone, an object under an index or a symbol was another to
+// the page after Python's read. A getter's never run: the store's walks run
+// no code of the author's.
+const heldValues = (one) => {
+    const array = Array.isArray(one);
+    const keys = Reflect.ownKeys(one);
+
+    return (array ? keys.slice(0, keys.lastIndexOf('length')) : keys).flatMap((key) => {
+        const described = Reflect.getOwnPropertyDescriptor(one, key);
+
+        return 'value' in described && (array || described.enumerable) ? [described.value] : [];
+    });
+};
+
 // What JavaScript is handed for a node: its proxy, made until Python makes the
 // node its own, and then what Python hands for what it made, that same proxy if
-// JavaScript held one.
+// JavaScript held one. What else an array held, `rows.pageTotal`, the view of
+// Python's list reads and writes beside its items (Bryntime's `BESIDE`),
+// whoever read first.
 const shownOf = (node) => {
     const proxy = PROXY_OF.get(node);
 
@@ -2790,6 +2845,14 @@ const nodeOf = (one) => {
 
 const stoodFor = (one) => NODE_OF.get(one) ?? one;
 
+// What an array holds besides its items: the keys past `length`, which an
+// array lists after its items and before any key added to it.
+const besideKeys = (array) => {
+    const keys = Reflect.ownKeys(array);
+
+    return keys.slice(keys.lastIndexOf('length') + 1);
+};
+
 // An array or a plain object of JavaScript's that a store copies: no view or
 // proxy of the store's, and none of Python's.
 const javascriptData = (one) =>
@@ -2797,30 +2860,50 @@ const javascriptData = (one) =>
     !VIEWED.has(one) &&
     !NODE_OF.has(one) &&
     ownedByJavascript(one) &&
-    (Array.isArray(one) || (plainObject(one) && !behaves(one)));
+    (plainArray(one) || (plainObject(one) && !behaves(one)));
 
 // The first level of an array or a plain object, its prototype kept: what the
 // store holds of it, so that what it was handed changes nothing the store
 // holds, and nothing written through the store changes what it was handed.
 const copyOf = (one) => {
+    const valueOf = (key) => stoodFor(Reflect.get(one, key));
+
+    if (!Array.isArray(one)) return ownedOnto(one, Object.create(Object.getPrototypeOf(one)), valueOf);
+
     // Each place an array holds, a hole left one: written at every index, the
     // copy held `undefined` where the array held nothing, and `forEach` and `in`
-    // found it. Only an `undefined` is asked whether it is held.
-    if (Array.isArray(one)) {
-        const copy = new Array(one.length);
+    // found it. A copy holding fewer items than its length made as devalue
+    // makes one (`holed`): asked at every place, two million holes cost a third
+    // of a second at each write.
+    const keys = Reflect.ownKeys(one);
 
-        for (let at = 0; at < one.length; at++) {
-            const item = one[at];
+    return ownedOnto(one, keys.lastIndexOf('length') < one.length ? holed([], one.length) : new Array(one.length), valueOf, keys);
+};
 
-            if (item !== undefined || at in one) copy[at] = stoodFor(item);
-        }
+// Each own property of `one` onto `copy` as `one` holds it, an index as a name,
+// enumerable or not, as Svelte's proxy reads every one its target holds: taken
+// one kind at a time, an index not enumerable was dropped from a sparse array
+// and made enumerable in a dense one, and a name beside an array's items or
+// not enumerable dropped by a copy. A getter stays one, run at each read and
+// never by the copy, where one not ready threw at the write and its first
+// answer stayed; a value is read by `get`, which a proxy of JavaScript's
+// answers where its descriptor held the target's, and handed through
+// `valueOf`. Writable and configurable, the copy's own: as `defineProperty`
+// leaves a getter, not, the proxy of a node refused the view of Python's list,
+// which holds none of it, reporting it configurable.
+const ownedOnto = (one, copy, valueOf, keys = Reflect.ownKeys(one)) => {
+    const array = Array.isArray(one);
 
-        return copy;
+    for (const key of keys) {
+        if (array && key === 'length') continue;
+
+        const described = Reflect.getOwnPropertyDescriptor(one, key);
+
+        if (described === undefined) continue;
+        if (!('value' in described)) Object.defineProperty(copy, key, { ...described, configurable: true });
+        else if (described.enumerable) put(copy, key, valueOf(key));
+        else Object.defineProperty(copy, key, { value: valueOf(key), writable: true, enumerable: false, configurable: true });
     }
-
-    const copy = Object.create(Object.getPrototypeOf(one));
-
-    for (const key of Reflect.ownKeys(one)) if (Object.prototype.propertyIsEnumerable.call(one, key)) put(copy, key, stoodFor(one[key]));
 
     return copy;
 };
@@ -2864,21 +2947,26 @@ const changing = (node, write) => {
 };
 
 // What the proxy reads: a node, as `shownOf` hands it; JavaScript's array or
-// object not read yet, copied first, in place; anything else as it is. Once
-// Python has made a node its own, each operation goes to the view of what it
-// made, so that a proxy JavaScript kept writes what Python reads.
+// object not read yet, copied first, in place; what a getter hands, its own
+// at each read; anything else as it is. Once Python has made a node its own,
+// each operation goes to the view of what it made, so that a proxy JavaScript
+// kept writes what Python reads.
 const HANDED_TRAPS = {
-    get(node, key) {
+    get(node, key, proxy) {
         const view = MADE_VIEW.get(node);
 
         if (view !== undefined) return Reflect.get(view, key);
 
         follow(node);
 
-        const value = Reflect.get(node, key);
+        const value = Reflect.get(node, key, proxy);
 
         if (NODES.has(value)) return shownOf(value);
         if (!javascriptData(value)) return value;
+
+        const own = Reflect.getOwnPropertyDescriptor(node, key);
+
+        if (own !== undefined && !('value' in own)) return value;
 
         const copy = nodeOf(value);
 
@@ -2886,10 +2974,17 @@ const HANDED_TRAPS = {
 
         return handedProxy(copy);
     },
-    set(node, key, given) {
+    set(node, key, given, proxy) {
         const view = MADE_VIEW.get(node);
 
         if (view !== undefined) return Reflect.set(view, key, given);
+
+        // A setter runs on the proxy, as Svelte's proxy calls it on its
+        // receiver, and writes through it: run on the node, it reached the row
+        // JavaScript had handed, not copied yet, and wrote that.
+        const setter = Reflect.getOwnPropertyDescriptor(node, key)?.set;
+
+        if (setter !== undefined) return setter.call(proxy, given), true;
 
         const value = stoodFor(given);
 
@@ -2902,12 +2997,34 @@ const HANDED_TRAPS = {
 
         return changing(node, () => Reflect.deleteProperty(node, key));
     },
+    // Svelte's rule for its own state (`state_descriptors_fixed`), checked
+    // before anything is written, as a view of Python's checks it: a getter
+    // made the object Svelte's state at Python's read, which then failed, and
+    // a value not writable failed the read that kept it.
     defineProperty(node, key, descriptor) {
+        if (!('value' in descriptor) || descriptor.configurable === false || descriptor.enumerable === false || descriptor.writable === false) {
+            throw new TypeError("Property descriptors defined on a store's state must contain `value` and always be `enumerable`, `configurable` and `writable`");
+        }
+
+        // A view of Python's list holds its own rule, handed the descriptor as
+        // written: handed one made complete, an array's `length` came not
+        // enumerable, which it refuses.
         const view = MADE_VIEW.get(node);
 
         if (view !== undefined) return Reflect.defineProperty(view, key, descriptor);
 
-        const given = 'value' in descriptor ? { ...descriptor, value: stoodFor(descriptor.value) } : descriptor;
+        // And the flags it leaves out, as Svelte's state holds a property: a
+        // new one writable, configurable and enumerable, where `defineProperty`
+        // made them false and the object under it could not be made the
+        // store's at its first read, which threw; one that exists as it is,
+        // an array's `length` never configurable, which was refused.
+        const held = Reflect.getOwnPropertyDescriptor(node, key);
+        const given = {
+            value: stoodFor(descriptor.value),
+            writable: held?.writable ?? true,
+            enumerable: descriptor.enumerable ?? held?.enumerable ?? true,
+            configurable: held?.configurable ?? true
+        };
 
         return changing(node, () => Reflect.defineProperty(node, key, given));
     },
@@ -3679,6 +3796,9 @@ const shapeOf = (one) => {
 
             if (held.length < container.length) holed(made, container.length + 1);
             for (const at of held) made[at + 1] = part(container[at]);
+            // A Map or a Set by its iterator, once, as devalue writes one, the
+            // group writing what devalue would: read off its own entries, it
+            // crossed in their order where its iterator walked another.
         } else if (kind === 'm') for (const [key, value] of container) made.push(part(key), part(value));
         else if (kind === 's') for (const value of container) made.push(part(value));
         else {
@@ -3743,22 +3863,15 @@ const crossedData = (data, event) => {
 };
 
 // The data of one `load()` as a plain object of its own, which SvelteKit's
-// merge spreads anyway, a getter one the page runs, and each key a key,
-// `__proto__` among them, as devalue reads it: assigned, one `JSON.parse`
-// wrote set the copy's prototype, the page read its fields off it, and devalue
-// no longer saw the key it refuses.
+// merge spreads anyway, every own property kept as the data holds it, a
+// getter one the page runs (`ownedOnto`), and each key a key, `__proto__`
+// among them, as devalue reads it: assigned, one `JSON.parse` wrote set the
+// copy's prototype, the page read its fields off it, and devalue no longer
+// saw the key it refuses.
 const ownData = (data, free) => {
     if (Array.isArray(data) || data instanceof Map || data instanceof Set) return data;
 
-    const made = Object.create(Object.getPrototypeOf(data));
-
-    for (const key of Reflect.ownKeys(data)) {
-        const described = Object.getOwnPropertyDescriptor(data, key);
-
-        if (!described.enumerable) continue;
-        if ('value' in described) put(made, key, described.value);
-        else Object.defineProperty(made, key, { ...described, configurable: true });
-    }
+    const made = ownedOnto(data, Object.create(Object.getPrototypeOf(data)), (key) => data[key]);
 
     free.add(made);
     FREE_AFTER_LOAD.set(made, free);
