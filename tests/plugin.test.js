@@ -697,6 +697,24 @@ describe('the plugin loads a .py itself', () => {
         ['methods deleted in a block of a condition not known', `${methods}if __name__:\n    del (POST,)\n`, null, ['GET', 'POST', 'PUT', 'PATCH']],
         ['a star import of its own', 'from base import *\n', 'def GET(event):\n    return None\n\n\ndef PUT(event):\n    return None\n', ['GET', 'PUT']],
         ['an __all__ computed', `${methods}__all__ = [name for name in ["GET"]]\n`, null, ['GET', 'POST', 'PUT', 'PATCH']],
+        // An `__all__` the module does not hold once it has run, as CPython
+        // asks it: one only read, in a branch not taken or by a function, or
+        // one deleted. Any mention was taken for one, and a 405 allowed eight
+        // methods. And one held is the star's, whatever else is not known.
+        ['an __all__ read in a branch not taken', `${methods}if False:\n    print(__all__)\n`, null, ['GET', 'POST', 'PUT']],
+        ['an __all__ read by a function', `${methods}def published():\n    return __all__\n`, null, ['GET', 'POST', 'PUT']],
+        ['an __all__ assigned in a branch not taken', `${methods}if False:\n    __all__ = ["GET"]\n`, null, ['GET', 'POST', 'PUT']],
+        ['an __all__ deleted', `${methods}__all__ = ["GET"]\ndel __all__\n`, null, ['GET', 'POST', 'PUT']],
+        // Read as the branch taken, the compile's reading too: handed the
+        // whole tree, it refused the deletion a branch never taken holds.
+        ['an __all__ deleted in a branch not taken', `${methods}__all__ = ["GET"]\nif False:\n    del __all__\n`, null, ['GET']],
+        // And one written in a branch taken, which the compile's reading ran
+        // where it stands: looked for at the module's own level alone, it was
+        // not found, and a 405 allowed eight methods.
+        ['an __all__ assigned in a branch taken', `if True:\n    __all__ = ["GET"]\n${methods}`, null, ['GET']],
+        ['an __all__ assigned in an else taken', `if False:\n    pass\nelse:\n    __all__ = ["GET"]\n${methods}`, null, ['GET']],
+        ['an __all__ added to in a branch taken', `${methods}__all__ = ["GET"]\nif True:\n    __all__.append("POST")\n`, null, ['GET', 'POST']],
+        ['an __all__ beside a star import not known', `from nowhere import *\n${methods}__all__ = ["GET"]\n`, null, ['GET']],
         // The names `__js__` binds, which its own level's statements do not
         // show: the method it brought was not exported, a 405.
         ['the names __js__ binds', '__js__ = {"./methods.js": ["POST"]}\n\ndef GET(event):\n    return None\n', null, ['GET', 'POST', 'PUT', 'PATCH']]

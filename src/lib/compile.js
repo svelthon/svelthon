@@ -391,14 +391,15 @@ function broughtByStars(body, starNames) {
 }
 
 // What `from m import *` takes of a module, by its text, as Python takes it:
-// its `__all__`, as the module's compile reads it (Brycomp's
-// `declaredExports`), which runs the statements of its own level written with
-// literals; or else every name its own level binds, a name deleted no longer,
-// and what its own star imports bring (`starNames`), that does not begin with
-// `_`, the branch a literal condition takes read as CPython runs it. Null when
-// that is not told without running it: an `__all__` that compile refuses or
-// does not take for a list, a name deleted in any other block, the names
-// `__js__` binds, a star import not known, or text that does not parse.
+// the `__all__` it holds once it has run, as the module's compile reads it
+// (Brycomp's `declaredExports`), which runs the statements of its own level
+// written with literals; or else every name its own level binds, a name
+// deleted no longer, and what its own star imports bring (`starNames`), that
+// does not begin with `_`, the branch a literal condition takes read as
+// CPython runs it. Null when that is not told without running it: an
+// `__all__` that compile refuses or does not take for a list, a name deleted
+// in any other block, the names `__js__` binds, a star import not known, or
+// text that does not parse.
 function publishedNames(text, starNames = () => null) {
     let tree;
 
@@ -409,7 +410,6 @@ function publishedNames(text, starNames = () => null) {
     }
 
     const ast = $B.ast;
-    const isAll = (node) => node instanceof ast.Name && node.id === '__all__';
     const found = (node, wanted, inner = true) => {
         if (Array.isArray(node)) return node.some((one) => found(one, wanted, inner));
         if (node === null || typeof node !== 'object' || !Array.isArray(node.constructor?._fields)) return false;
@@ -420,7 +420,49 @@ function publishedNames(text, starNames = () => null) {
         return node.constructor._fields.some((field) => found(node[field], wanted, inner));
     };
 
-    if (found(tree.body, isAll)) {
+    const names = new Set();
+    let known = true;
+    // The names a `del` unbinds, among others, `del POST, (PUT, [PATCH])`.
+    const deleted = (target) =>
+        target instanceof ast.Name ? [target.id] : target instanceof ast.Tuple || target instanceof ast.List ? target.elts.flatMap(deleted) : [];
+    // `if False:` binds and deletes nothing: taken for a block not known, a
+    // deletion in it published every method.
+    const taken = (body) =>
+        body.flatMap((node) => (node instanceof ast.If && node.test instanceof ast.Constant ? taken($B.$bool(node.test.value) ? node.body : node.orelse) : [node]));
+    // What binds `__all__` at the module's level, by any form: `surface`
+    // leaves it out of the names it binds, a directive.
+    const bindsAll = (one) =>
+        (one instanceof ast.Name && one.id === '__all__' && one.ctx instanceof ast.Store) ||
+        (one instanceof ast.alias && (one.asname ?? one.name.split('.')[0]) === '__all__') ||
+        ([ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.MatchAs, ast.MatchStar].some((kind) => one instanceof kind) && one.name === '__all__') ||
+        (one instanceof ast.MatchMapping && one.rest === '__all__');
+
+    // The branches taken, the compile's reading too (`declaredExports`):
+    // handed the whole tree, it refused a deletion a branch never taken holds.
+    tree.body = taken(tree.body);
+
+    for (const node of tree.body) {
+        if (node instanceof ast.ImportFrom && node.names.some((one) => one.name === '*')) {
+            const brought = starNames(node.module ?? '', node.level ?? 0);
+
+            if (brought === null) known = false;
+            else for (const one of brought) names.add(one);
+        } else if (node instanceof ast.Delete) {
+            for (const one of node.targets.flatMap(deleted)) names.delete(one);
+        } else {
+            const { bound, starred } = surface([node]);
+
+            if (starred || found(node, (one) => one instanceof ast.Delete && one.targets.flatMap(deleted).length > 0, false)) known = false;
+            for (const one of bound) names.add(one);
+            if (found(node, bindsAll, false)) names.add('__all__');
+        }
+    }
+
+    // One it holds once it has run, as CPython asks it, whatever else is not
+    // known, a function's `global __all__` maybe binding one: one only read,
+    // or deleted, is none. Any mention was taken for one, and a 405 allowed
+    // eight methods.
+    if (names.has('__all__') || found(tree.body, (one) => one instanceof ast.Global && one.names.includes('__all__'))) {
         try {
             const declaration = declaredExports(HOST, tree, symbolTable(tree, '<star>'), '<star>', 0, text);
 
@@ -429,33 +471,7 @@ function publishedNames(text, starNames = () => null) {
             return null;
         }
     }
-
-    const names = new Set();
-    // The names a `del` unbinds, among others, `del POST, (PUT, [PATCH])`.
-    const deleted = (target) =>
-        target instanceof ast.Name ? [target.id] : target instanceof ast.Tuple || target instanceof ast.List ? target.elts.flatMap(deleted) : [];
-    // `if False:` binds and deletes nothing: taken for a block not known, a
-    // deletion in it published every method.
-    const taken = (body) =>
-        body.flatMap((node) => (node instanceof ast.If && node.test instanceof ast.Constant ? taken($B.$bool(node.test.value) ? node.body : node.orelse) : [node]));
-
-    for (const node of taken(tree.body)) {
-        if (node instanceof ast.ImportFrom && node.names.some((one) => one.name === '*')) {
-            const brought = starNames(node.module ?? '', node.level ?? 0);
-
-            if (brought === null) return null;
-            for (const one of brought) names.add(one);
-        } else if (node instanceof ast.Delete) {
-            for (const one of node.targets.flatMap(deleted)) names.delete(one);
-        } else if (found(node, (one) => one instanceof ast.Delete && one.targets.flatMap(deleted).length > 0, false)) {
-            return null;
-        } else {
-            const { bound, starred } = surface([node]);
-
-            if (starred) return null;
-            for (const one of bound) names.add(one);
-        }
-    }
+    if (!known) return null;
 
     // Read off the tree, its own level's: `surface` leaves `__js__` out of the
     // names it binds, and the names it binds out with it.
