@@ -1853,6 +1853,21 @@ const boundNames = (pattern) => {
 
 const specifierName = (name) => (name.type === 'Identifier' ? name.name : name.value);
 
+// How a statement of a module binds `name`, if it does: a function declared,
+// from the module's start; `var`, `let`, `const` or a class, from the end of
+// the statement (`after`).
+const boundBy = (statement, name, end) => {
+    const declared = statement.type === 'ExportNamedDeclaration' ? statement.declaration : statement;
+
+    if (declared?.type === 'FunctionDeclaration') return declared.id?.name === name ? { kind: 'function' } : undefined;
+    if (declared?.type === 'ClassDeclaration') return declared.id?.name === name ? { kind: 'let', after: end(statement) } : undefined;
+    if (declared?.type === 'VariableDeclaration' && declared.declarations.some((one) => boundNames(one.id).includes(name))) {
+        return { kind: declared.kind, after: end(statement) };
+    }
+
+    return undefined;
+};
+
 // The re-exports of a module that re-exports all of others, by its file.
 const STARS = '?svelthon-stars';
 const STARRED = new Map();
@@ -1879,6 +1894,10 @@ function withServerLoad(code, id) {
     const appended = [];
     const stars = [];
     let local;
+    // How the `load` is bound (`boundBy`): a function, from the module's
+    // start, or a binding of `var`, `let` or `const`, and the end of its
+    // statement.
+    let binding = { kind: 'function' };
 
     for (const node of body ?? []) {
         if (node.exportKind === 'type' || local !== undefined) continue;
@@ -1903,6 +1922,7 @@ function withServerLoad(code, id) {
             const others = names.filter((name) => name !== 'load');
 
             local = 'load';
+            binding = boundBy(node, 'load', end);
             edits.push([at(node), at(declaration), '']);
             if (others.length > 0) appended.push(`export { ${others.join(', ')} };`);
             continue;
@@ -1921,10 +1941,14 @@ function withServerLoad(code, id) {
 
         if (source === null) {
             local = specifierName(one.local);
+            binding = body.map((statement) => boundBy(statement, local, end)).find((found) => found !== undefined) ?? binding;
             edits.push([at(node), end(node), kept]);
         } else {
+            // Imported where the export stood, in the order the route imports
+            // its modules: imported first, it ran before a module imported
+            // ahead of it that sets what it reads as it starts.
             local = '__brycomp_svelthon_route_load';
-            edits.push([at(node), end(node), `import { ${code.slice(at(one.local), end(one.local))} as ${local} }${from}; ${kept}`]);
+            edits.push([at(node), end(node), `import { ${code.slice(at(one.local), end(one.local))} as ${local} }${from};${kept}`]);
         }
     }
 
@@ -1951,6 +1975,32 @@ function withServerLoad(code, id) {
     // Told SvelteKit's analysis of the build (`building`), which runs the
     // module to tell a page that has server data (`liveLoad`).
     const relayed = `__brycomp_svelthon_liveLoad(() => ${local}, __brycomp_svelthon_building)`;
+    let exporting;
+
+    // Bound as the module binds its `load`, to a module in a cycle with the
+    // route that reads it as it starts. A function, by a function declared,
+    // one from the module's start, which calls the `load` itself until the
+    // relay is set: exported at the module's end, it was none there, and a
+    // call threw. One of another module, whose binding no reading of this one
+    // tells, the same. None once the relay is set where SvelteKit's analysis
+    // finds none, the function's binding written `undefined`, as the export
+    // follows.
+    if (binding.kind === 'function') {
+        exporting = [
+            'var __brycomp_svelthon_relay;',
+            `function __brycomp_svelthon_load(...args) { return (__brycomp_svelthon_relay ?? ${local}).apply(this, args); }`,
+            `__brycomp_svelthon_relay = ${exported === undefined ? relayed : `${exported} ? ${relayed} : undefined`};`,
+            'if (__brycomp_svelthon_relay === undefined) __brycomp_svelthon_load = undefined;'
+        ];
+    } else {
+        // One of `var`, none until its line, and of `let` or `const`,
+        // unreadable until then: relayed by a binding of the same kind, from
+        // its line, and set again at the module's end as above. Relayed by a
+        // function, it was one before its line, which a module checking it
+        // called, and the call threw.
+        out.appendLeft(binding.after, `\n${binding.kind === 'var' ? 'var' : 'let'} __brycomp_svelthon_load = __brycomp_svelthon_liveLoad(() => ${local});`);
+        exporting = [`__brycomp_svelthon_load = ${relayed};`];
+    }
 
     out.append(
         [
@@ -1958,7 +2008,7 @@ function withServerLoad(code, id) {
             ...appended,
             `import { liveLoad as __brycomp_svelthon_liveLoad } from ${JSON.stringify(transportFile())};`,
             `import { building as __brycomp_svelthon_building } from '$app/env';`,
-            `const __brycomp_svelthon_load = ${exported === undefined ? relayed : `${exported} ? ${relayed} : undefined`};`,
+            ...exporting,
             `export { __brycomp_svelthon_load as load };`
         ].join('\n')
     );

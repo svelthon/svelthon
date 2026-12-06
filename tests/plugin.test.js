@@ -782,7 +782,9 @@ describe("a JavaScript server module's load crosses through the transport's rela
     });
     const wrapped = (code, file = '/app/src/routes/x/+page.server.js') => plugin.transform(code, file)?.code;
     const relayed = (code) =>
-        /const __brycomp_svelthon_load = (?:'load' in __brycomp_svelthon_stars \? )?__brycomp_svelthon_liveLoad\(\(\) => (.+?), __brycomp_svelthon_building\)(?: : undefined)?;\nexport \{ __brycomp_svelthon_load as load \};$/.exec(code)?.[1];
+        /__brycomp_svelthon_(?:relay|load) = (?:'load' in __brycomp_svelthon_stars \? )?__brycomp_svelthon_liveLoad\(\(\) => (.+?), __brycomp_svelthon_building\)(?: : undefined)?;\n(?:if \(__brycomp_svelthon_relay === undefined\) __brycomp_svelthon_load = undefined;\n)?export \{ __brycomp_svelthon_load as load \};$/.exec(
+            code
+        )?.[1];
 
     test.for([
         ['a function', 'export function load(event) {\n    return {};\n}', 'load', 'function load(event)'],
@@ -857,6 +859,68 @@ describe("a JavaScript server module's load crosses through the transport's rela
         const [analysed, requested] = [await run(true), await run(false)];
 
         expect([analysed[0], requested[0]]).toEqual([analysed[1], requested[1]]);
+    });
+
+    // A `load` is to a module in a cycle with the route, which reads it as it
+    // starts, what the route's own `load` is, however the route exports it:
+    // declared, a function from the module's start; bound by `var`, none
+    // until its line; by `let` or `const`, unreadable until then; named by a
+    // list, as the binding it names; re-exported, as the other module binds
+    // it. Relayed by a function declared whatever the form, one bound by
+    // `var` or `const` was a function before its line, which a module
+    // checking it called, and the call threw. And a re-exported one is
+    // imported where it stood, in the order the route imports its modules:
+    // imported first, it ran before a module imported ahead of it that sets
+    // what it reads as it starts.
+    test('a load is to a module in a cycle with its route what the route has, however exported, and imported where it stood', async () => {
+        const forms = [
+            "export function load() {\n    return { title: 'Atlas' };\n}",
+            "export async function load() {\n    return { title: 'Atlas' };\n}",
+            "export var load = () => ({ title: 'Atlas' });",
+            "export let load = () => ({ title: 'Atlas' });",
+            "export const load = () => ({ title: 'Atlas' });",
+            "export const { load } = { load: () => ({ title: 'Atlas' }) };",
+            "function collect() {\n    return { title: 'Atlas' };\n}\nexport { collect as load };",
+            "var collect = () => ({ title: 'Atlas' });\nexport { collect as load };",
+            "const collect = () => ({ title: 'Atlas' });\nexport { collect as load };",
+            "export { load } from './shared.js';"
+        ];
+        const ran = async (code, files, relaying = true) => {
+            const dir = mkdtempSync(join(tmpdir(), 'svelthon-cycle-'));
+
+            try {
+                for (const [name, text] of Object.entries({ 'env.js': 'export const building = false;\n', ...files })) writeFileSync(join(dir, name), text);
+                writeFileSync(join(dir, 'relayed.js'), relaying ? withKit().transform(code, join(dir, '+page.server.js')).code.replace("'$app/env'", "'./env.js'") : code);
+
+                const relayed = await import(pathToFileURL(join(dir, 'relayed.js')).href);
+
+                return [relayed.seen, typeof relayed.load, await relayed.load({})];
+            } finally {
+                rmSync(dir, { recursive: true, force: true });
+            }
+        };
+        const files = {
+            'shared.js': "export function load() {\n    return { title: 'Atlas' };\n}\n",
+            'catalog.js':
+                "import { load } from './relayed.js';\nlet seen;\ntry {\n    seen = typeof load === 'function' ? load().title : 'pending';\n} catch (error) {\n    seen = error.name;\n}\nexport { seen };\n"
+        };
+        const native = [];
+        const relayed = [];
+
+        for (const exporting of forms) {
+            const code = `${exporting}\nimport { seen } from './catalog.js';\nexport { seen };\n`;
+
+            native.push(await ran(code, files, false));
+            relayed.push(await ran(code, files));
+        }
+
+        const ordered = await ran("import { seen } from './initialize.js';\nexport { load } from './provider.js';\nexport { seen };\n", {
+            'section.js': "export const section = { title: 'Empty catalogue' };\n",
+            'initialize.js': "import { section } from './section.js';\nsection.title = 'Atlas';\nexport const seen = 'initialized';\n",
+            'provider.js': "import { section } from './section.js';\nconst first = section.title;\nexport function load() {\n    return { title: first };\n}\n"
+        });
+
+        expect([native[2][0], relayed, ordered]).toEqual(['pending', native, ['initialized', 'function', { title: 'Atlas' }]]);
     });
 
     // The modules it re-exports all of, re-exported by a module of their own,
