@@ -619,9 +619,10 @@ const ARROW_EFFECT = /^=>\s*(\S[\s\S]*)$/;
 // the same rule and told apart by the name alone.
 //
 // Blank between two of its tokens as Python reads it: a backslash ending a line
-// joins it to the next.
+// joins it to the next. And a `;` ending the line ends the statement, as
+// Python reads `inspect(count);`.
 const BLANK = String.raw`(?:\s|\\\n)*`;
-const INSPECT = new RegExp(String.raw`^inspect(_with)?${BLANK}\((\s*\S[\s\S]*)\)\s*$`);
+const INSPECT = new RegExp(String.raw`^inspect(_with)?${BLANK}\((\s*\S[\s\S]*)\)\s*;?\s*$`);
 const INSPECT_OPENED = /^inspect(_with)?\s*(?:\(|\\$)/;
 const newlines = (text) => text.split('\n').length - 1;
 

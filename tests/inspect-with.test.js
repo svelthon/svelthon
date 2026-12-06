@@ -110,3 +110,15 @@ test('inspect_with and inspect joined over lines by a backslash compile, as the 
         expect(() => compile(`count = 1\nlog = print\n${call}\n`, 'Probe', 'src/probe.svelte', {})).toThrow(/SyntaxError/);
     }
 });
+
+// A `;` ending the line ends the statement, as Python reads `inspect(count);`:
+// the call was refused as one sharing its line with another statement, a
+// comment, a parenthesis on its own line or a backslash after it as well. One
+// that does share it, `inspect(count); count = 2`, still is.
+test('inspect and inspect_with ended by a semicolon compile, as the same call without it does', () => {
+    const calls = ['inspect(count);', 'inspect_with(log, count);', 'inspect(count);  # note', 'inspect(\n    count\n);', 'inspect \\\n    (count);'];
+    const compiled = calls.map((call) => compile(`count = 1\nlog = print\n${call}\ndoubled => count * 2\n`, 'Probe', 'src/probe.svelte', {}).script);
+
+    expect(compiled.map((script) => [script.includes('$inspect('), script.includes('doubled = ')])).toEqual(calls.map(() => [true, true]));
+    expect(() => compile('count = 1\ninspect(count); count = 2\n', 'Probe', 'src/probe.svelte', {})).toThrow(/inspect/);
+});
