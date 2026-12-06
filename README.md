@@ -10,13 +10,10 @@
 <script lang="py">
 count = 0
 left => 10 - count
-
-def buy():
-    count := count + 1
 </script>
 
 {#if left}
-    <button onclick={buy}>Buy</button>
+    <button onclick={lambda: (count := count + 1)}>Buy</button>
     <p>{count} sold, {left} left</p>
 {:else}
     <p>Sold out</p>
@@ -25,9 +22,9 @@ def buy():
 
 That is the whole thing. Python: no runes, no reactivity API to learn, no
 decorators around your state. `left => …` is derived from `count`, computed
-again when it changes; in a function, `count := …` writes the component's
-`count`, where Python alone asks for `global count` first, which works too.
-The browser receives only JavaScript: unlike
+again when it changes, and `count := …` writes the component's `count`, in a
+handler's `lambda` as on a line of its own in a function, where Python alone
+asks for `global count` first. The browser receives only JavaScript: unlike
 every other Python-in-the-browser approach, nothing is transcompiled while the
 page loads.
 

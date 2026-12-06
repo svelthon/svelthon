@@ -12,13 +12,10 @@
 <script lang="py">
 count = 0
 left => 10 - count
-
-def buy():
-    count := count + 1
 </script>
 
 {#if left}
-    <button onclick={buy}>Buy</button>
+    <button onclick={lambda: (count := count + 1)}>Buy</button>
     <p>{count} sold, {left} left</p>
 {:else}
     <p>Sold out</p>
@@ -26,9 +23,9 @@ def buy():
 ```
 
 Pas de rune côté Python, pas d'API de réactivité à apprendre : du Python.
-`left => …` est dérivé de `count`, recalculé quand il change ; dans une
-fonction, `count := …` écrit le `count` du composant, là où Python seul demande
-d'abord un `global count`, qui marche aussi.
+`left => …` est dérivé de `count`, recalculé quand il change, et `count := …`
+écrit le `count` du composant, dans la `lambda` d'un gestionnaire comme seul sur
+sa ligne dans une fonction, là où Python seul demande d'abord un `global count`.
 Le navigateur ne reçoit que du JavaScript : plus aucune transcompilation au
 chargement de la page.
 

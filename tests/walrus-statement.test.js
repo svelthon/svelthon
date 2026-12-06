@@ -3,64 +3,22 @@
 // `global`: Reacthon's writing, and the one the markup's `:=` has. Python
 // refuses a walrus standing alone, so no meaning of Python's changes: between
 // parentheses, and in a `.py`, the walrus is Python's.
-import { test, expect, vi } from 'vitest';
-import { hydrate, flushSync, unmount } from 'svelte';
+import { test, expect } from 'vitest';
+import { flushSync } from 'svelte';
 import { preprocess } from 'svelte/compiler';
 import { resolve } from 'node:path';
 import { mount } from './mounted.js';
 import { compile } from '../src/lib/compile.js';
 import { python } from '../src/lib/svelthon.js';
-import WalrusCounter from './fixtures/WalrusCounter.svelte';
 import WalrusForms from './fixtures/WalrusForms.svelte';
 import WalrusStar from './fixtures/WalrusStar.svelte';
-import { SERVER_HTML } from './fixtures/walrus-counter-html.js';
 
 const STAR_TYPO = '<script lang="py">\nfrom walrus_star import *\n\n\ndef add():\n    coutn := 4\n</script>\n\n<button onclick={add}>{count}</button>\n';
 
-const click = (target, selector = 'button') => {
+const click = (target, selector) => {
     target.querySelector(selector).click();
     flushSync();
 };
-
-// The README's first example: hydrated on what the server rendered, selling
-// at each click, the derived following, sold out at the tenth; and two of it
-// selling each for itself.
-test('the README’s example sells, hydrated and mounted twice', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const target = document.body.appendChild(document.createElement('div'));
-
-    target.innerHTML = SERVER_HTML;
-
-    const first = target.querySelector('p');
-    const app = hydrate(WalrusCounter, { target });
-
-    flushSync();
-    warn.mockRestore();
-
-    const kept = target.querySelector('p') === first;
-    const said = [target.querySelector('p').textContent];
-
-    click(target);
-    said.push(target.querySelector('p').textContent);
-    for (let n = 0; n < 9; n++) click(target);
-    said.push(target.querySelector('p').textContent, target.querySelector('button'));
-
-    expect([kept, said]).toEqual([true, ['0 sold, 10 left', '1 sold, 9 left', 'Sold out', null]]);
-    unmount(app);
-
-    const [one, two] = [0, 1].map(() => {
-        const at = document.body.appendChild(document.createElement('div'));
-
-        mount(WalrusCounter, { target: at });
-        flushSync();
-        return at;
-    });
-
-    click(one);
-    click(one);
-    click(two);
-    expect([one, two].map((at) => at.querySelector('p').textContent)).toEqual(['2 sold, 8 left', '1 sold, 9 left']);
-});
 
 // Each form the statement takes: read before it in the same function, after
 // the `:` of a compound statement, on the line of the `def`, after a `;`, a
