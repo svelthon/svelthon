@@ -438,6 +438,9 @@ function publishedNames(text, starNames = () => null) {
 
     const names = new Set();
     let known = true;
+    // Whether the module holds an `__all__` once it has run is told, where an
+    // exception named so, which its handler's end unbinds, leaves it open.
+    let allKnown = true;
     // The names a `del` unbinds, among others, `del POST, (PUT, [PATCH])`.
     const deleted = (target) =>
         target instanceof ast.Name ? [target.id] : target instanceof ast.Tuple || target instanceof ast.List ? target.elts.flatMap(deleted) : [];
@@ -466,9 +469,27 @@ function publishedNames(text, starNames = () => null) {
         } else if (node instanceof ast.Delete) {
             for (const one of node.targets.flatMap(deleted)) names.delete(one);
         } else {
+            // A name `except … as` binds, which Python unbinds as its handler
+            // ends, taken off the handler before `surface` reads it as one:
+            // bound by nothing else, none after it; bound before or by the
+            // statement too, maybe so no longer, not told without running it.
+            const aliases = [];
+
+            found(
+                node,
+                (one) => {
+                    if (one instanceof ast.ExceptHandler && one.name) aliases.push(one.name);
+                    if (one instanceof ast.ExceptHandler) one.name = null;
+                    return false;
+                },
+                false
+            );
+
             const { bound, starred } = surface([node]);
 
             if (starred || found(node, (one) => one instanceof ast.Delete && one.targets.flatMap(deleted).length > 0, false)) known = false;
+            if (aliases.some((one) => names.has(one) || bound.includes(one))) known = false;
+            if (aliases.includes('__all__')) allKnown = false;
             for (const one of bound) names.add(one);
             if (found(node, bindsAll, false)) names.add('__all__');
         }
@@ -477,7 +498,10 @@ function publishedNames(text, starNames = () => null) {
     // One it holds once it has run, as CPython asks it, whatever else is not
     // known, a function's `global __all__` maybe binding one: one only read,
     // or deleted, is none. Any mention was taken for one, and a 405 allowed
-    // eight methods.
+    // eight methods. And none told where an exception named `__all__` may have
+    // unbound it: read off the one before, a 405 refused a method the module
+    // publishes.
+    if (!allKnown) return null;
     if (names.has('__all__') || found(tree.body, (one) => one instanceof ast.Global && one.names.includes('__all__'))) {
         try {
             const declaration = declaredExports(HOST, tree, symbolTable(tree, '<star>'), '<star>', 0, text);

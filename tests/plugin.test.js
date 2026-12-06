@@ -722,6 +722,17 @@ describe('the plugin loads a .py itself', () => {
         ['a method annotated alone', 'def GET(event):\n    return None\n\n\nPOST: object\n', null, ['GET']],
         ['a method annotated alone in a block', 'def GET(event):\n    return None\n\n\nif __name__:\n    PATCH: object\n', null, ['GET']],
         ['an __all__ annotated alone', `${methods}__all__: list[str]\n`, null, ['GET', 'POST', 'PUT']],
+        // A name `except … as` binds, which Python unbinds as its handler
+        // ends: bound by nothing else, none after it; bound before, maybe so
+        // no longer, not told without running it. Taken for a binding, a
+        // method the module has not was exported.
+        ['an exception named as a method', 'def GET(event):\n    return None\n\n\ntry:\n    int("x")\nexcept ValueError as POST:\n    pass\n', null, ['GET']],
+        ['a method named again by an exception', `${methods}try:\n    int("x")\nexcept ValueError as POST:\n    pass\n`, null, ['GET', 'POST', 'PUT', 'PATCH']],
+        ['a method bound after an exception named so', 'def GET(event):\n    return None\n\n\ntry:\n    int("x")\nexcept ValueError as POST:\n    pass\nPOST = GET\n', null, ['GET', 'POST']],
+        // `__all__` an exception is named, which the handler's end unbinds:
+        // held or not after it, not told without running it. Read off the
+        // `__all__` before it, a 405 refused a method the module publishes.
+        ['an __all__ named by an exception', `${methods}__all__ = ["GET"]\ntry:\n    raise ValueError()\nexcept ValueError as __all__:\n    pass\n`, null, ['GET', 'POST', 'PUT', 'PATCH']],
         // The names `__js__` binds, which its own level's statements do not
         // show: the method it brought was not exported, a 405.
         ['the names __js__ binds', '__js__ = {"./methods.js": ["POST"]}\n\ndef GET(event):\n    return None\n', null, ['GET', 'POST', 'PUT', 'PATCH']]
