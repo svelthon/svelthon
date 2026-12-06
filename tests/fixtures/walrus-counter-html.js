@@ -1,3 +1,3 @@
-// What the server renders of the README's counter (`walrus-statement-ssr`),
+// What the server renders of the README's example (`walrus-statement-ssr`),
 // which the browser hydrates on (`walrus-statement`).
-export const SERVER_HTML = '<!--[--><button>increment()</button> <output>0</output><!--]-->';
+export const SERVER_HTML = '<!--[--><!--[0--><button>Buy</button> <p>0 sold, 10 left</p><!--]--><!--]-->';

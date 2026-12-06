@@ -11,18 +11,24 @@
 ```svelte
 <script lang="py">
 count = 0
+left => 10 - count
 
-def increment():
+def buy():
     count := count + 1
 </script>
 
-<button onclick={increment}>increment()</button>
-<output>{count}</output>
+{#if left}
+    <button onclick={buy}>Buy</button>
+    <p>{count} sold, {left} left</p>
+{:else}
+    <p>Sold out</p>
+{/if}
 ```
 
-Pas de rune côté Python, pas d'API de réactivité à apprendre : du Python. Dans
-une fonction, `count := …` écrit le `count` du composant, là où Python seul
-demande d'abord un `global count`, qui marche aussi.
+Pas de rune côté Python, pas d'API de réactivité à apprendre : du Python.
+`left => …` est dérivé de `count`, recalculé quand il change ; dans une
+fonction, `count := …` écrit le `count` du composant, là où Python seul demande
+d'abord un `global count`, qui marche aussi.
 Le navigateur ne reçoit que du JavaScript : plus aucune transcompilation au
 chargement de la page.
 

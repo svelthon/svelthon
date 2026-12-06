@@ -1,9 +1,14 @@
 <script lang="py">
 count = 0
+left => 10 - count
 
-def increment():
+def buy():
     count := count + 1
 </script>
 
-<button onclick={increment}>increment()</button>
-<output>{count}</output>
+{#if left}
+    <button onclick={buy}>Buy</button>
+    <p>{count} sold, {left} left</p>
+{:else}
+    <p>Sold out</p>
+{/if}

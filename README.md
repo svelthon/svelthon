@@ -9,19 +9,25 @@
 ```svelte
 <script lang="py">
 count = 0
+left => 10 - count
 
-def increment():
+def buy():
     count := count + 1
 </script>
 
-<button onclick={increment}>increment()</button>
-<output>{count}</output>
+{#if left}
+    <button onclick={buy}>Buy</button>
+    <p>{count} sold, {left} left</p>
+{:else}
+    <p>Sold out</p>
+{/if}
 ```
 
 That is the whole thing. Python: no runes, no reactivity API to learn, no
-decorators around your state. In a function, `count := …` writes the
-component's `count`, where Python alone asks for `global count` first, which
-works too. The browser receives only JavaScript: unlike
+decorators around your state. `left => …` is derived from `count`, computed
+again when it changes; in a function, `count := …` writes the component's
+`count`, where Python alone asks for `global count` first, which works too.
+The browser receives only JavaScript: unlike
 every other Python-in-the-browser approach, nothing is transcompiled while the
 page loads.
 

@@ -22,28 +22,30 @@ const click = (target, selector = 'button') => {
     flushSync();
 };
 
-// The README's first example: hydrated on what the server rendered, counting
-// at each click, and two of it counting each for itself.
-test('the README’s counter counts, hydrated and mounted twice', () => {
+// The README's first example: hydrated on what the server rendered, selling
+// at each click, the derived following, sold out at the tenth; and two of it
+// selling each for itself.
+test('the README’s example sells, hydrated and mounted twice', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const target = document.body.appendChild(document.createElement('div'));
 
     target.innerHTML = SERVER_HTML;
 
-    const first = target.querySelector('output');
+    const first = target.querySelector('p');
     const app = hydrate(WalrusCounter, { target });
 
     flushSync();
     warn.mockRestore();
 
-    const counts = [target.querySelector('output').textContent];
+    const kept = target.querySelector('p') === first;
+    const said = [target.querySelector('p').textContent];
 
     click(target);
-    counts.push(target.querySelector('output').textContent);
-    click(target);
-    counts.push(target.querySelector('output').textContent);
+    said.push(target.querySelector('p').textContent);
+    for (let n = 0; n < 9; n++) click(target);
+    said.push(target.querySelector('p').textContent, target.querySelector('button'));
 
-    expect([target.querySelector('output') === first, counts]).toEqual([true, ['0', '1', '2']]);
+    expect([kept, said]).toEqual([true, ['0 sold, 10 left', '1 sold, 9 left', 'Sold out', null]]);
     unmount(app);
 
     const [one, two] = [0, 1].map(() => {
@@ -57,7 +59,7 @@ test('the README’s counter counts, hydrated and mounted twice', () => {
     click(one);
     click(one);
     click(two);
-    expect([one, two].map((at) => at.querySelector('output').textContent)).toEqual(['2', '1']);
+    expect([one, two].map((at) => at.querySelector('p').textContent)).toEqual(['2 sold, 8 left', '1 sold, 9 left']);
 });
 
 // Each form the statement takes: read before it in the same function, after
