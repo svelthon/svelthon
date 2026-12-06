@@ -88,3 +88,25 @@ test('inspect_with without a logger first is refused at its line', () => {
         expect(error.start.line).toBe(3);
     }
 });
+
+// A backslash ending a line joins it to the next, as Python reads it, before
+// the call's parenthesis or between its arguments: the first was refused as one
+// sharing its line with another statement, the second as `invalid syntax`, the
+// backslash and the comma taken for values. Each line keeps its number.
+test('inspect_with and inspect joined over lines by a backslash compile, as the same call on one line does', () => {
+    const calls = ['inspect_with(log \\\n    ,count)', 'inspect_with \\\n    (log, count)', 'inspect \\\n    (count)'];
+    const compiled = calls.map((call) => compile(`count = 1\nlog = print\n${call}\ndoubled => count * 2\n`, 'Probe', 'src/probe.svelte', {}).script);
+
+    expect(compiled.map((script) => [script.includes('$inspect('), script.includes('doubled = ')])).toEqual([
+        [true, true],
+        [true, true],
+        [true, true]
+    ]);
+
+    // Only as the last character of its line: a comment after it is what
+    // CPython refuses, `unexpected character after line continuation
+    // character`, which the comment, cut before the backslash was read, hid.
+    for (const call of ['inspect \\ # label\n    (count)', 'inspect_with(log \\ # label\n    , count)']) {
+        expect(() => compile(`count = 1\nlog = print\n${call}\n`, 'Probe', 'src/probe.svelte', {})).toThrow(/SyntaxError/);
+    }
+});

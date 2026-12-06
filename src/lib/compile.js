@@ -553,6 +553,10 @@ function uncommented(line) {
     return cut === -1 ? line : line.slice(0, cut).trimEnd();
 }
 
+// Whether a line joins the next, as Python reads a backslash: the last
+// character of the line, with no comment after it, which Python refuses.
+const joinsNext = (line) => line.endsWith('\\') && commentAt(line) === -1;
+
 // A name, spelled the way Python spells one. `\w` is ASCII in JavaScript, so
 // `[A-Za-z_]\w*` made `année` a name to the script's `=` and not to its `=>` or
 // its `<=>`, which refused it with Brython's `invalid syntax`. Marks are in the
@@ -587,8 +591,12 @@ const ARROW_EFFECT = /^=>\s*(\S[\s\S]*)$/;
 // keyword. `inspect_with(fn, *values)` is that form with the callable in front,
 // where Python puts it whenever position stops being enough. The two are read by
 // the same rule and told apart by the name alone.
-const INSPECT = /^inspect(_with)?\s*\((\s*\S[\s\S]*)\)\s*$/;
-const INSPECT_OPENED = /^inspect(_with)?\s*\(/;
+//
+// Blank between two of its tokens as Python reads it: a backslash ending a line
+// joins it to the next.
+const BLANK = String.raw`(?:\s|\\\n)*`;
+const INSPECT = new RegExp(String.raw`^inspect(_with)?${BLANK}\((\s*\S[\s\S]*)\)\s*$`);
+const INSPECT_OPENED = /^inspect(_with)?\s*(?:\(|\\$)/;
 const newlines = (text) => text.split('\n').length - 1;
 
 // The first argument of a call's text and the rest, where Python's parser ends
@@ -620,7 +628,7 @@ function firstArgument(text) {
     let end = starts[first.end_lineno - 1] + first.end_col_offset - 2;
     while (end < text.length && opened(text.slice(0, end)) > 0) end++;
 
-    return [text.slice(0, end).trim(), text.slice(end).replace(/^\s*,/, '').trim()];
+    return [text.slice(0, end).trim(), text.slice(end).replace(new RegExp(`^${BLANK},`), '').trim()];
 }
 
 // `value: str <=>`, a prop that also travels back up, and the fourth of the
@@ -836,7 +844,7 @@ function takeArrows(src, where, lineOffset, allowed, theirs = new Set(), moduleN
         const tail = code ? text : uncommented(codeLines[n]);
 
         depth = Math.max(0, depth + opened(tail));
-        joined = tail.endsWith('\\');
+        joined = joinsNext(code ? line : codeLines[n]);
 
         const found = statement ? text.match(ARROW_DERIVED) || text.match(ARROW_EFFECT) : null;
 
@@ -906,14 +914,18 @@ function takeArrows(src, where, lineOffset, allowed, theirs = new Set(), moduleN
         //
         // One left open on its line, as a formatter lays out a long call, is
         // the lines up to the one that closes it, read as one statement and
-        // written back over as many lines, so every line keeps its number.
+        // written back over as many lines, so every line keeps its number; so
+        // is one a backslash joins to the line after it.
         let call = text;
         let last = n;
+        // A backslash a comment follows, which Python refuses and the comment
+        // cut would have hidden: the call is left as written, for Python to say.
+        let refused = text.endsWith('\\') && !joined;
 
-        if (statement && !found && allowed && INSPECT_OPENED.test(text) && depth > 0) {
+        if (statement && !found && allowed && INSPECT_OPENED.test(text) && (depth > 0 || joined)) {
             const gathered = [text];
 
-            while (depth > 0 && last + 1 < lines.length) {
+            while ((depth > 0 || joined) && last + 1 < lines.length) {
                 last += 1;
                 // A line beginning inside a string keeps the string, and loses
                 // the comment after it, as every other line does.
@@ -921,14 +933,15 @@ function takeArrows(src, where, lineOffset, allowed, theirs = new Set(), moduleN
                 const kept = lines[last].slice(0, lines[last].length - codeLines[last].length) + counted;
 
                 depth = Math.max(0, depth + opened(counted));
-                joined = counted.endsWith('\\');
+                joined = joinsNext(codeLines[last]);
+                refused ||= counted.endsWith('\\') && !joined;
                 gathered.push(kept);
             }
 
             call = gathered.join('\n');
         }
 
-        const matched = statement && !found && allowed ? call.match(INSPECT) : null;
+        const matched = statement && !found && allowed && !refused ? call.match(INSPECT) : null;
         const inspected = matched && enclosed(matched[2]) ? matched : null;
         const rune = inspected && (inspected[1] ? 'inspect_with' : 'inspect');
         const watched = inspected && !theirs.has(rune) && !moduleNames.includes(rune) ? inspected : null;
