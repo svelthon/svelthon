@@ -90,6 +90,11 @@ if ! kill -0 "$SERVER" 2>/dev/null; then
     exit 1
 fi
 
+# Each answer read whole, then searched from a here-string rather than a pipe:
+# `grep -q` exits on its first match, what writes into the pipe, `curl` or
+# `printf`, is then cut off (curl answers 23), and `pipefail` reported a header
+# or a text that was there as missing (`browser-check.sh` reads its pages so).
+
 # A route, and what its Python wrote into the page the server rendered.
 route() {
     local path=$1 expected=$2 page code
@@ -97,7 +102,7 @@ route() {
     page=$(curl -s -w '\n%{http_code}' "$ORIGIN$path")
     code=${page##*$'\n'}
 
-    if [ "$code" = 200 ] && printf %s "$page" | grep -qF "$expected"; then
+    if [ "$code" = 200 ] && grep -qF -- "$expected" <<< "$page"; then
         echo "✓ kit $path — $expected"
     else
         echo "✗ kit $path — $code, not found: $expected"
@@ -114,7 +119,7 @@ answered() {
     head=$(curl -s -o /dev/null -D - "$ORIGIN$path")
     code=$(printf %s "$head" | head -1 | cut -d' ' -f2)
 
-    if [ "$code" = "$wanted" ] && { [ -z "$location" ] || printf %s "$head" | grep -qi "^location: $location"; }; then
+    if [ "$code" = "$wanted" ] && { [ -z "$location" ] || grep -qi "^location: $location" <<< "$head"; }; then
         echo "✓ kit $path — $wanted${location:+ to $location}"
     else
         echo "✗ kit $path — $code, not $wanted${location:+ to $location}"
@@ -126,9 +131,11 @@ answered() {
 # by the extensions `moduleExtensions` names, as a route module is, since
 # SvelteKit 3: a `.py` of them needed a JavaScript file re-exporting it.
 header() {
-    local path=$1 wanted=$2
+    local path=$1 wanted=$2 head
 
-    if curl -s -o /dev/null -D - "$ORIGIN$path" | grep -qi "^$wanted"; then
+    head=$(curl -s -o /dev/null -D - "$ORIGIN$path")
+
+    if grep -qi "^$wanted" <<< "$head"; then
         echo "✓ kit $path — $wanted"
     else
         echo "✗ kit $path — no $wanted"
@@ -144,7 +151,7 @@ remote() {
     id=$(grep -rhoE "[A-Za-z0-9_-]+/$name\b" "$APP/build/client" | head -1)
     answer=$(curl -s "$ORIGIN/_app/remote/$id")
 
-    if printf %s "$answer" | grep -qF '"type":"result"' && printf %s "$answer" | grep -qF "$expected"; then
+    if grep -qF '"type":"result"' <<< "$answer" && grep -qF -- "$expected" <<< "$answer"; then
         echo "✓ kit remote — $name() answered from Python"
     else
         echo "✗ kit remote — ${id:-no id for $name}: ${answer:0:200}"
@@ -302,9 +309,11 @@ cp package.json "$NESTED/node_modules/svelthon/"
 cp -r src/lib "$NESTED/node_modules/svelthon/src/lib"
 
 nested() {
-    local what=$1 path=$2 expected=$3
+    local what=$1 path=$2 expected=$3 page
 
-    if curl -s "$path" | grep -qF "$expected"; then
+    page=$(curl -s "$path")
+
+    if grep -qF -- "$expected" <<< "$page"; then
         echo "✓ kit nested $what — $expected"
     else
         echo "✗ kit nested $what — $(grep -m1 -iE 'loaded twice|cannot find|error' "$LOG" || echo "not found: $expected")"
