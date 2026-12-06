@@ -3619,7 +3619,14 @@ const shapeOf = (one) => {
         } else if (kind === 'a') for (let at = 0; at < container.length; at++) made.push(at in container ? part(container[at]) : ours('h'));
         else if (kind === 'm') for (const [key, value] of container) made.push(part(key), part(value));
         else if (kind === 's') for (const value of container) made.push(part(value));
-        else for (const [name, value] of Object.entries(container)) made.push(name, part(value));
+        else {
+            // A key that is a `Symbol` refused, as devalue refuses it: the
+            // shape dropped it, and the page showed without it.
+            if (Object.getOwnPropertySymbols(container).some((key) => Object.getOwnPropertyDescriptor(container, key).enumerable)) {
+                throw Object.assign(new Error('Cannot stringify POJOs with symbolic keys'), { name: 'DevalueError' });
+            }
+            for (const [name, value] of Object.entries(container)) made.push(name, part(value));
+        }
 
         return made;
     };

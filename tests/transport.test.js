@@ -276,6 +276,25 @@ test.for([
     expect([data.uses.options.list === data.data.rows.list, data.type]).toEqual([true, 'data']);
 });
 
+// An object with a key that is a `Symbol`, which devalue refuses, `Cannot
+// stringify POJOs with symbolic keys`, is refused where its Python values cross
+// together too: the group made of it dropped the key and the page showed
+// without it. Refused as the data of a request and as the `load()` returns for
+// the page; one devalue takes, its symbol not enumerable, crosses.
+test('a JavaScript object with a symbol key around Python values is refused as devalue refuses it', async () => {
+    const caption = Symbol('caption');
+    const returned = () => ({ payload: { [caption]: 'shown', one, two } });
+    const hidden = { payload: Object.defineProperty({ one, two }, caption, { value: 'hidden', enumerable: false }) };
+    const refused = /Cannot stringify POJOs with symbolic keys/;
+
+    expect(() => viaJson(returned())).toThrow(refused);
+    await expect(serverLoad(returned)({})).rejects.toThrow(refused);
+
+    const data = viaJson(hidden);
+
+    expect(data.payload.two.list).toBe(data.payload.one.list);
+});
+
 // A group decoded before its values can be rebuilt, SvelteKit's remote data at
 // hydration among them: copies JavaScript reads, each read by Python, once the
 // codec is there, as the value rebuilt. So does a page, through the array of
