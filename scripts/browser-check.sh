@@ -5,7 +5,14 @@
 # no import at all, which is also what Bryntime arranges for jsdom.
 set -uo pipefail
 
-PORT=${PORT:-5199}
+# One check of the working copy at a time, whichever: the demo this check
+# serves is the one the HMR check edits (`check-ports`). Locked on the
+# directory, which no editor's save replaces.
+exec 9<.
+flock -n 9 || { echo "… another check of this working copy is running: waiting for it"; flock 9; }
+
+# A port of its own: the kit check's run from 5196 to 5199 (`check-ports`).
+PORT=${PORT:-5194}
 URL="http://localhost:$PORT/probe.html"
 EXPECTED='preloaded=OK True | doc=OK DOMNode | create=OK INPUT | tagName=OK INPUT | realm=OK GET|peps'
 

@@ -11,6 +11,12 @@
 # answers over HTTP as the browser calls it.
 set -uo pipefail
 
+# One check of the working copy at a time, whichever: the application this
+# check builds where it lies, and the route it adds there (`check-ports`).
+# Locked on the directory, which no editor's save replaces.
+exec 9<.
+flock -n 9 || { echo "… another check of this working copy is running: waiting for it"; flock 9; }
+
 PORT=${PORT:-5196}
 ORIGIN="http://localhost:$PORT"
 APP=tests/kit-app
@@ -28,6 +34,16 @@ cleanup() {
     rm -rf "$LOG" "$READS" "$PROFILE" "$APP/src/routes/leak" "${NESTED:-}"
 }
 trap cleanup EXIT
+
+# Its four ports, the servers and the development servers, the application's
+# and the nested one's: one held by another program answered the pages below
+# with its own, as the browser check says.
+for one in $PORT $((PORT + 1)) $((PORT + 2)) $((PORT + 3)); do
+    if ss -ltn 2>/dev/null | grep -q ":$one "; then
+        echo "✗ port $one is held by another program: run with PORT set to a free one"
+        exit 1
+    fi
+done
 
 # What Python hands the browser, read there as on the server, in a headless
 # Chromium (`kit-data.mjs`): Svelte warns of no text a hydration changes.

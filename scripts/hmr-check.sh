@@ -6,7 +6,16 @@
 # paths: the component (through the preprocessor) and the store (through load()).
 set -uo pipefail
 
-PORT=${PORT:-5197}
+# One check of the working copy at a time, whichever: each writes or serves its
+# files, the demo this check edits and the browser check serves, the kit's
+# application built where it lies. Two of this check at once, the second backed
+# up the first's edit of the demo and wrote it back for good (`check-ports`).
+# Locked on the directory, which no editor's save replaces.
+exec 9<.
+flock -n 9 || { echo "… another check of this working copy is running: waiting for it"; flock 9; }
+
+# A port of its own: the kit check's run from 5196 to 5199 (`check-ports`).
+PORT=${PORT:-5195}
 V="http://localhost:$PORT"
 BACKUPS=$(mktemp -d)
 
@@ -21,6 +30,13 @@ cleanup() {
     [ -n "$SERVER" ] && kill "$SERVER" 2>/dev/null
 }
 trap cleanup EXIT
+
+# Held, the port is held by another program, whose pages the edits below would
+# be checked against once vite gives up in silence, as the browser check says.
+if ss -ltn 2>/dev/null | grep -q ":$PORT "; then
+    echo "✗ port $PORT is held by another program: run with PORT set to a free one"
+    exit 1
+fi
 
 cp demo/Counter.svelte "$BACKUPS/Counter.svelte"
 cp demo/counter_store.svelte.py "$BACKUPS/counter_store.svelte.py"
