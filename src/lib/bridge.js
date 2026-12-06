@@ -3502,13 +3502,50 @@ const written = (one) => {
     return found ?? undefined;
 };
 
+// What the walk looking for Python values reads of a container, ahead of
+// devalue as ahead of the page on the server (`crossedData`): no code of the
+// author's, each own property by its descriptor, a getter never called, and a
+// Map or a Set by their own methods, an iterator of theirs never called.
+// Called, either was called again by whatever read the value next, devalue,
+// the group or the page, `ticket 2` where SvelteKit shows `ticket 1`, and a
+// copy of what it read, handed on instead, differed from the data the author
+// returned. A Python value that only a getter or an iterator hands is not
+// looked for: alone, it crosses as itself, and the page on the server reads
+// the value the server holds where the browser reads its copy.
+const ownValues = (one, keys) =>
+    keys.flatMap((key) => {
+        const described = Object.getOwnPropertyDescriptor(one, key);
+
+        return described !== undefined && 'value' in described ? [described.value] : [];
+    });
+
+const entriesOf = (map) => {
+    const found = [];
+
+    Map.prototype.forEach.call(map, (value, key) => found.push(key, value));
+    return found;
+};
+
+const membersOf = (set) => {
+    const found = [];
+
+    Set.prototype.forEach.call(set, (value) => found.push(value));
+    return found;
+};
+
 // An array as devalue reads it: its own indices by index (`ownIndices`).
 // Walked by its iterator, one of its own that skipped an index hid a Python
 // value, and an index its prototype answered was read.
-const ownItems = (array) => ownIndices(array).map((at) => array[at]);
+const ownItems = (array) => ownValues(array, ownIndices(array));
 
-const partsOf = (one, kind = kindOf(one)) =>
-    kind === 'x' ? [written(one)[1]] : kind === 'a' ? ownItems(one) : kind === 'm' ? [...one].flat() : kind === 's' ? [...one] : Object.values(one);
+const partsOf = (one, kind = kindOf(one)) => {
+    if (kind === 'x') return [written(one)[1]];
+    if (kind === 'a') return ownItems(one);
+    if (kind === 'm') return entriesOf(one);
+    if (kind === 's') return membersOf(one);
+
+    return ownValues(one, Object.keys(one));
+};
 
 const crossesWhole = (one) => TOPS.has(one) || ANSWERS.has(one) || CROSSED_GROUPS.has(one) || origins(one).length > 0;
 
@@ -3706,11 +3743,22 @@ const crossedData = (data, event) => {
 };
 
 // The data of one `load()` as a plain object of its own, which SvelteKit's
-// merge spreads anyway.
+// merge spreads anyway, a getter one the page runs, and each key a key,
+// `__proto__` among them, as devalue reads it: assigned, one `JSON.parse`
+// wrote set the copy's prototype, the page read its fields off it, and devalue
+// no longer saw the key it refuses.
 const ownData = (data, free) => {
     if (Array.isArray(data) || data instanceof Map || data instanceof Set) return data;
 
-    const made = Object.assign(Object.create(Object.getPrototypeOf(data)), data);
+    const made = Object.create(Object.getPrototypeOf(data));
+
+    for (const key of Reflect.ownKeys(data)) {
+        const described = Object.getOwnPropertyDescriptor(data, key);
+
+        if (!described.enumerable) continue;
+        if ('value' in described) put(made, key, described.value);
+        else Object.defineProperty(made, key, { ...described, configurable: true });
+    }
 
     free.add(made);
     FREE_AFTER_LOAD.set(made, free);

@@ -1492,7 +1492,10 @@ leaves out is gone on both sides, and a dict's iterator is the list iterator
 CPython rebuilds it as. So does a page whose `load()` is written in JavaScript
 and returns Python values, in JavaScript containers that cross as SvelteKit
 writes them: one your own `transport` writes is made again by its `decode`, an
-object with no prototype has none. Where no copy could differ from the value,
+object with no prototype has none. A Python value that only a getter or an
+iterator of yours hands is not looked for there, so that no code of yours runs
+before the page: the server's page reads the value itself, the browser its
+copy. Where no copy could differ from the value,
 nothing is rebuilt, and the server's page reads the value itself, as SvelteKit
 hands a page the data of a JavaScript `load()`: dicts, lists, and instances
 whose class leaves their rebuilding to pickle's defaults. Only data holding an
@@ -1903,7 +1906,7 @@ library at all.
 
 ## Status
 
-Validated by `npm test`, 2 259 tests as written (vitest reports more, one per
+Validated by `npm test`, 2 260 tests as written (vitest reports more, one per
 row of a `test.for`), none expected to fail:
 
 - end-to-end reactivity, and which write paths propagate;

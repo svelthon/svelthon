@@ -439,6 +439,110 @@ test('a JavaScript server load() hands its page the Python values it returns as 
     expect(seen(viaScript({ type: 'data', data: group, uses: {} }).data.reduced)).toBe('kept');
     expect(seen(viaJson({ data: single }).data.reduced)).toBe('kept');
 
+    // Handed by a getter, at the top or deeper: the walk preparing the page
+    // calls none, as the walk ahead of devalue, and the page on the server
+    // reads the value the server holds, where the browser reads its copy.
+    const behind = await serverLoad(() => ({
+        get reduced() {
+            return remote_lossy().reduced;
+        },
+        nested: {
+            get reduced() {
+                return remote_lossy().reduced;
+            }
+        }
+    }))({});
+
+    expect([seen(behind.reduced), seen(behind.nested.reduced)]).toEqual(['changed', 'changed']);
+
+    // A Map whose iterator hands pairs that are no arrays, each read as
+    // devalue reads it, `[key, value]`: flattened, the pair was taken whole,
+    // and the value in it was not rebuilt.
+    const paired = new Map([['report', remote_lossy().reduced]]);
+    const pairs = paired[Symbol.iterator].bind(paired);
+
+    paired[Symbol.iterator] = function* () {
+        for (const [key, value] of pairs()) yield Object.assign(Object.create({ *[Symbol.iterator]() { yield this[0]; yield this[1]; } }), { 0: key, 1: value });
+    };
+
+    expect(seen((await serverLoad(() => ({ paired }))({})).paired.get('report'))).toBe('kept');
+
+    // No code of the author's run before the page, which runs a getter itself
+    // as SvelteKit's merge does: run by the walk too, a getter ran twice,
+    // `ticket 2` where SvelteKit shows `ticket 1`. Among Python values, the
+    // group writes the data once, as devalue does, an iterator walked by it
+    // alone, and the page reads what it wrote.
+    let reads = 0;
+    let walks = 0;
+    const counted = (extra) =>
+        serverLoad(() => ({
+            ...extra,
+            get ticket() {
+                reads += 1;
+                return reads;
+            }
+        }))({});
+    const plain = await counted({});
+    const plainSeen = [reads, plain.ticket];
+
+    reads = 0;
+
+    const mixed = await counted({ reduced: remote_lossy().reduced });
+    const mixedSeen = [mixed.ticket, mixed.ticket, reads];
+    const walked = new Map([['report', remote_lossy().reduced]]);
+    const entries = walked[Symbol.iterator].bind(walked);
+
+    walked[Symbol.iterator] = function* () {
+        walks += 1;
+        yield* entries();
+    };
+    await serverLoad(() => ({ walked }))({});
+
+    expect([...plainSeen, ...mixedSeen, walks]).toEqual([0, 1, 1, 1, 1, 1]);
+
+    // A key `__proto__` the data holds as its own, as `JSON.parse` writes one,
+    // copied as a key: assigned, it set the copy's prototype, the page read
+    // `role` off it and devalue no longer saw the key it refuses.
+    const parsed = await serverLoad(() => JSON.parse('{"__proto__": {"role": "admin"}, "ok": 1}'))({});
+
+    expect([Object.hasOwn(parsed, '__proto__'), Object.getPrototypeOf(parsed) === Object.prototype, parsed.role]).toEqual([true, true, undefined]);
+
+    // And deeper, as SvelteKit spreads the data alone and lets the page read
+    // what lies under it: a getter of a nested object or of one holding
+    // itself, and the iterator of a Set of a class of its own, run by the page
+    // alone.
+    let deep = 0;
+    let bagWalks = 0;
+    const counter = () => ({
+        get ticket() {
+            deep += 1;
+            return deep;
+        }
+    });
+    const nested = await serverLoad(() => ({ nested: counter() }))({});
+    const nestedSeen = [deep, nested.nested.ticket];
+
+    deep = 0;
+
+    const looped = counter();
+
+    looped.self = looped;
+
+    const cycled = await serverLoad(() => looped)({});
+    const cycledSeen = [deep, cycled.self.ticket];
+
+    class CountingSet extends Set {
+        *[Symbol.iterator]() {
+            bagWalks += 1;
+            yield* Set.prototype.values.call(this);
+        }
+    }
+
+    const bagged = await serverLoad(() => ({ bag: new CountingSet([1, 2]) }))({});
+    const baggedSeen = [bagWalks, [...bagged.bag], bagWalks];
+
+    expect([...nestedSeen, ...cycledSeen, ...baggedSeen]).toEqual([0, 1, 0, 1, 0, [1, 2], 1]);
+
     // The dict of the data itself, a Python function's: as a Python `load()`'s.
     const whole = await serverLoad(() => remote_lossy())({});
 
@@ -568,6 +672,89 @@ test.for([
         [5, '1 3 4', 3]
     ]);
     expect(browser.sparse[3].list).toBe(browser.sparse[1].list);
+});
+
+// What a JavaScript `load()` returns, on a request for its data, read once as
+// devalue reads it: the walk looking for Python values read each property
+// before devalue did, and a getter counting its reads, at the top, deeper, or
+// in an item of a Map or a Set, showed `ticket 2` where SvelteKit shows
+// `ticket 1`. Read by its descriptors, the walk calls no getter, and copies
+// nothing: copied, a row a Map and a Set held too was no longer their key or
+// their member, and a getter that deleted a field failed the navigation. And
+// a Map or a Set read by their own methods, no iterator of theirs called.
+test('a getter of what a load() returns is read once on a request for its data, as devalue reads it', async () => {
+    const counted = { reads: 0, inner: 0, keyed: 0, member: 0, grouped: 0, map: 0, set: 0 };
+    const iterated = (collection, name) => {
+        const own = collection[Symbol.iterator].bind(collection);
+
+        collection[Symbol.iterator] = () => {
+            counted[name] += 1;
+            return own();
+        };
+        return collection;
+    };
+    const getter = (name) => ({
+        get ticket() {
+            counted[name] += 1;
+            return `${name} ${counted[name]}`;
+        }
+    });
+    const shared = { label: 'shared' };
+    const nested = Object.assign(getter('inner'), { shared });
+    const keyed = getter('keyed');
+    const member = getter('member');
+    const data = {
+        get ticket() {
+            counted.reads += 1;
+            return `reads ${counted.reads}`;
+        },
+        get title() {
+            delete this.draft;
+            return 'title';
+        },
+        draft: 'unsaved',
+        nested,
+        rows: [shared, , nested],
+        shared,
+        index: new Map([[shared, 'picked'], [keyed, 'keyed']]),
+        marked: new Set([shared, member]),
+        // Among Python values, which cross as one group.
+        values: Object.assign(getter('grouped'), { one, two }),
+        labels: iterated(new Map([['k', 'v']]), 'map'),
+        tags: iterated(new Set(['t']), 'set')
+    };
+
+    data.self = data;
+
+    const crossed = viaJson(await serverLoad(() => data)({ isDataRequest: true }));
+
+    expect([
+        counted,
+        crossed.ticket,
+        crossed.nested.ticket,
+        crossed.rows[0] === crossed.shared,
+        crossed.nested.shared === crossed.shared,
+        Object.hasOwn(crossed.rows, 1),
+        crossed.rows[2] === crossed.nested,
+        crossed.self === crossed,
+        crossed.index.get(crossed.shared),
+        crossed.marked.has(crossed.shared),
+        crossed.title,
+        [crossed.values.ticket, crossed.values.two.list === crossed.values.one.list]
+    ]).toEqual([
+        { reads: 1, inner: 1, keyed: 1, member: 1, grouped: 1, map: 1, set: 1 },
+        'reads 1',
+        'inner 1',
+        true,
+        true,
+        false,
+        true,
+        true,
+        'picked',
+        true,
+        'title',
+        ['grouped 1', true]
+    ]);
 });
 
 // Its holes written as devalue writes an array's own, a count of them where

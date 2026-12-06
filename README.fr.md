@@ -1556,7 +1556,9 @@ dict est l'itérateur de liste que CPython en refait. De même pour une page don
 le `load()` est écrit en JavaScript et rend des valeurs Python, dans des
 conteneurs JavaScript qui traversent comme SvelteKit les écrit : celui que
 votre propre `transport` écrit est refait par son `decode`, un objet sans
-prototype n'en a pas. Là où aucune
+prototype n'en a pas. Une valeur Python que seul un getter ou un itérateur à
+vous donne n'y est pas cherchée, pour qu'aucun code à vous ne tourne avant la
+page : la page du serveur lit la valeur elle-même, le navigateur sa copie. Là où aucune
 copie ne peut différer de la valeur, rien n'est reconstruit, et la page du
 serveur lit la valeur elle-même, comme SvelteKit passe à une page les données
 d'un `load()` JavaScript : des dicts, des listes, des instances dont la classe
@@ -1947,7 +1949,7 @@ parsing, que seul le compilateur charge ; le README de Bryntime en donne le poid
 
 ## État
 
-Validé par `npm test`, 2 259 tests écrits (vitest en compte plus, un par
+Validé par `npm test`, 2 260 tests écrits (vitest en compte plus, un par
 rangée d'un `test.for`), aucun échec attendu :
 
 - réactivité de bout en bout, et quels chemins d'écriture propagent ;
