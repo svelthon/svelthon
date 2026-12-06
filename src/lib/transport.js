@@ -394,7 +394,7 @@ const SHAPES = new Map([
 // What JavaScript's own containers that held Python values cross as (the
 // bridge's `grouped`): each container made again, an array, a Map, a Set, a
 // plain object or one with no prototype (`'O'`), each value at its place, a
-// JavaScript one itself, and a hole of an array (`'h'`) a hole, which `reduce`
+// JavaScript one itself, and a hole of an array's node a hole, which `reduce`
 // and `in` tell from `undefined`; one the application's transport writes
 // (`'x'`) by its decoder, from what its encoder made of it, made again.
 export function rebuilt(node, values, memo = new Map()) {
@@ -424,22 +424,27 @@ export function rebuilt(node, values, memo = new Map()) {
     }
 
     const named = kind === 'o' || kind === 'O';
-    const out = kind === 'a' ? [] : kind === 'm' ? new Map() : kind === 's' ? new Set() : kind === 'o' ? {} : kind === 'O' ? Object.create(null) : undefined;
+    // The slots an array's node holds, as devalue sets only those a sparse
+    // array lists: a node of a hundred million slots, fifty bytes from the
+    // browser, was walked slot by slot.
+    const held = kind === 'a' ? ownIndices(node) : undefined;
+    const out =
+        kind === 'a' ? (held.length < node.length ? holed([], node.length - 1) : []) : kind === 'm' ? new Map() : kind === 's' ? new Set() : kind === 'o' ? {} : kind === 'O' ? Object.create(null) : undefined;
 
     if (out === undefined || ((named || kind === 'm') && node.length % 2 === 0)) throw malformed();
     memo.set(node, out);
 
+    if (kind === 'a') {
+        for (const at of held) if (at > 0) out[at - 1] = rebuilt(node[at], values, memo);
+        return out;
+    }
+
     for (let at = 1; at < node.length; at += named || kind === 'm' ? 2 : 1) {
         if (named && typeof node[at] !== 'string') throw malformed();
-        if (kind === 'a' && Array.isArray(node[at]) && node[at].length === 1 && node[at][0] === 'h') {
-            out.length += 1;
-            continue;
-        }
 
         const one = named ? node[at] : rebuilt(node[at], values, memo);
 
-        if (kind === 'a') out.push(one);
-        else if (kind === 's') out.add(one);
+        if (kind === 's') out.add(one);
         else if (kind === 'm') out.set(one, rebuilt(node[at + 1], values, memo));
         else define(out, one, rebuilt(node[at + 1], values, memo));
     }
@@ -472,6 +477,17 @@ export const ownIndices = (array) => {
     }
 
     return found;
+};
+
+// An array given a length with holes as devalue makes one
+// (`createSparseArray`): V8 sets aside at once every slot of an array whose
+// length is set below 10^8, unless its largest index was written first.
+export const holed = (array, length) => {
+    array[2 ** 32 - 2] = undefined;
+    delete array[2 ** 32 - 2];
+    array.length = length;
+
+    return array;
 };
 
 // Named by its tag, when the data gave one a string.

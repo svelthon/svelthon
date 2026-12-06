@@ -4,7 +4,7 @@
 // sharing and the cycles, an instance of the class it was (`transport.js`).
 import { test, expect, vi } from 'vitest';
 import * as devalue from 'devalue';
-import { transport, codecLoaded, serverLoad, liveLoad, applicationTransport } from '../src/lib/transport.js';
+import { transport, codecLoaded, serverLoad, liveLoad, applicationTransport, rebuilt } from '../src/lib/transport.js';
 import { pickled, unpickled } from 'bryntime';
 import { __brycomp_pybridge, pyBind, routeLoad, routeServerLoad, routeActions, routeData, remoteHelper } from '../src/lib/bridge.js';
 import {
@@ -568,6 +568,49 @@ test.for([
         [5, '1 3 4', 3]
     ]);
     expect(browser.sparse[3].list).toBe(browser.sparse[1].list);
+});
+
+// Its holes written as devalue writes an array's own, a count of them where
+// they are many: each was a node of its own, and an array of 7 200 slots
+// holding two Python values crossed as 64 KB where JavaScript's took 151 bytes.
+test('a sparse array holding Python values crosses its holes as devalue writes them', () => {
+    const written = (length) => {
+        const sparse = new Array(length);
+
+        sparse[180] = one;
+        sparse[700] = two;
+        return devalue.stringify({ sparse }, { svelthon: encode });
+    };
+    const [small, large] = [written(720), written(7200)];
+    const back = devalue.parse(large, { svelthon: decode }).sparse;
+
+    expect([large.length - small.length, back.length, Object.keys(back).join(' '), back[700].list === back[180].list]).toEqual([1, 7200, '180 700', true]);
+
+    // Walked by the indices it holds, as devalue walks them, and made again as
+    // devalue makes a sparse array: each slot was asked for, on the server and
+    // in the browser, and a node of a hundred million slots, fifty bytes from
+    // the browser, was walked slot by slot.
+    const sparse = [];
+
+    sparse[100] = one;
+    sparse[200_000] = two;
+
+    const owned = vi.spyOn(Object, 'hasOwn');
+    const crossed = devalue.parse(devalue.stringify({ sparse }, { svelthon: encode }), { svelthon: decode }).sparse;
+    const slots = owned.mock.calls.length;
+
+    owned.mockRestore();
+
+    const far = rebuilt(devalue.parse('[[-7,100000001,0,1,100000000,2],"a",[3,4],"j",5]'), []);
+
+    expect([slots < 1000, crossed.length, Object.keys(crossed).join(' '), far.length, Object.keys(far).join(' '), far[99_999_999]]).toEqual([
+        true,
+        200_001,
+        '100 200000',
+        100_000_000,
+        '99999999',
+        5
+    ]);
 });
 
 // A JavaScript container around Python values crosses as SvelteKit writes it

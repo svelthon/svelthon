@@ -8,7 +8,7 @@ import { createSubscriber } from 'svelte/reactivity';
 import BROWSER from 'esm-env/browser';
 import { attributeWrapper, textAttribute } from './attributes.js';
 import { CALLS } from './template-names.js';
-import { markTop, origins, codecLoaded, rebuilt, transporters, liveLoad, transport, malformed, ownIndices } from './transport.js';
+import { markTop, origins, codecLoaded, rebuilt, transporters, liveLoad, transport, malformed, ownIndices, holed } from './transport.js';
 
 // Held here as constants of this module: a binding imported is read through the
 // module's cell at each use, which the hot paths of a crossing paid.
@@ -3592,7 +3592,10 @@ const NOTHING_HELD = Object.freeze({ python: new Set(), whole: false, done: true
 // A container's shape, each container that holds Python values a node of its
 // kind, each Python value its place in the list of the values, anything else
 // JavaScript's own, a whole that crosses by itself among them, and a hole of
-// an array a hole (`'h'`).
+// an array a hole of its node, which devalue writes as it writes an array's
+// own: a node each, an array of 7 200 slots holding two values crossed as
+// 64 KB. Its slots walked as devalue walks them (`ownIndices`), and its node
+// made as devalue makes a sparse array (`holed`).
 const shapeOf = (one) => {
     const values = [];
     const places = new Map();
@@ -3621,8 +3624,12 @@ const shapeOf = (one) => {
             const [key, form] = written(container);
 
             made.push(key, part(form));
-        } else if (kind === 'a') for (let at = 0; at < container.length; at++) made.push(Object.hasOwn(container, at) ? part(container[at]) : ours('h'));
-        else if (kind === 'm') for (const [key, value] of container) made.push(part(key), part(value));
+        } else if (kind === 'a') {
+            const held = ownIndices(container);
+
+            if (held.length < container.length) holed(made, container.length + 1);
+            for (const at of held) made[at + 1] = part(container[at]);
+        } else if (kind === 'm') for (const [key, value] of container) made.push(part(key), part(value));
         else if (kind === 's') for (const value of container) made.push(part(value));
         else {
             // A key that is a `Symbol` refused, as devalue refuses it: the
