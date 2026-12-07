@@ -128,9 +128,10 @@ test('an array keeps its properties, and an instance of a class extending Array 
 });
 
 // A getter an array holds runs at each read, as Svelte's proxy reads it, and
-// never at the copy: run there, a getter not ready yet threw at the write, the
-// store keeping the rows it held, and its first answer stayed for good.
-test('a getter an array holds runs at each read, never at the copy', () => {
+// never as the store takes the array: run there, a getter not ready yet threw
+// at the write, the store keeping the rows it held, and its first answer
+// stayed for good.
+test('a getter an array holds runs at each read, never as the store takes it', () => {
     let total;
     const paged = () =>
         Object.defineProperty([2, 3], 'pageTotal', {
@@ -239,17 +240,17 @@ test.for(ORDERS)('JavaScript writes beside the list Python makes of %s, %s readi
     expect([shown().pageTotal, [...shown()], Object.keys(shown())]).toEqual([42, [2, 7, 3], ['0', '1', '2', 'pageTotal']]);
 });
 
-// The copy runs no code of the author's, at an index as at a name, and the
-// proxy runs an accessor on itself, as Svelte's proxy calls a setter on its
-// receiver: an index's getter ran at the copy, threw at the write and kept its
-// first answer for good; a setter ran on the copy, and reached through it the
-// row JavaScript had handed, which it wrote.
+// The store runs no code of the author's as it takes an array, at an index as
+// at a name, and the proxy runs an accessor on itself, as Svelte's proxy calls
+// a setter on its receiver: an index's getter ran at a copy, threw at the write
+// and kept its first answer for good; a setter ran on the copy, and reached
+// through it the row JavaScript had handed, which it wrote.
 const PLACES = [
     ['the store', false],
     ['an array in it', true]
 ];
 
-test.for(PLACES)('a getter at an index of %s runs at each read, never at the copy', ([, nested]) => {
+test.for(PLACES)('a getter at an index of %s runs at each read, never as the store takes it', ([, nested]) => {
     let row;
     let runs = 0;
     const sent = Object.defineProperty([undefined, 'b'], 0, {
@@ -284,7 +285,7 @@ test.for(PLACES)('a getter at an index of %s runs at each read, never at the cop
 // An array behind a proxy of JavaScript's is read as Svelte's proxy reads it,
 // by its `get`, a getter by its descriptor still kept: read off the
 // descriptor, its items were the target's, not what the proxy hands.
-test.for(PLACES)('an array behind a proxy of %s is copied as the proxy reads it', ([, nested]) => {
+test.for(PLACES)('an array behind a proxy of %s is read as the proxy reads it', ([, nested]) => {
     const sent = new Proxy([2, 3], { get: (target, key) => (key === '0' ? 22 : key === '1' ? 33 : Reflect.get(target, key)) });
     const shown = () => (nested ? store.rows[0] : store.rows);
 
@@ -293,10 +294,9 @@ test.for(PLACES)('an array behind a proxy of %s is copied as the proxy reads it'
     expect([...shown()]).toEqual([22, 33]);
 });
 
-// A sparse array copied by its own indices, as devalue walks one
-// (`ownIndices`): asked at every place, two million holes cost a third of a
-// second at each write.
-test('a sparse array is copied by the indices it holds, not by every place', () => {
+// A sparse array taken with no walk of its places: asked at every place, two
+// million holes cost a third of a second at each write.
+test('a sparse array is taken without asking every place', () => {
     const asked = [];
     const sparse = [];
 
@@ -462,8 +462,8 @@ test('a property defined on the store state with its value alone is read and wri
     expect(seen).toEqual([42, 42, 84, 84, 4, 5]);
 });
 
-// The store's copy holds every own property of what it copies, as Svelte's
-// proxy reads every one its target holds: an index not enumerable was
+// The store reads every own property of what it was handed, as Svelte's proxy
+// reads every one its target holds: copied, an index not enumerable was
 // dropped from a sparse array and made enumerable in a dense one.
 test.for(PLACES)('an index of %s not enumerable stays one in the store', ([, nested]) => {
     const shown = () => (nested ? store.rows[0] : store.rows);
@@ -487,6 +487,91 @@ test.for(PLACES)('an index of %s not enumerable stays one in the store', ([, nes
         ['chapter', true, false, ['book', 'chapter']],
         ['chapter', true, false, ['book', 'chapter']]
     ]);
+});
+
+// The store's state is Svelte's proxy of what it was handed, as `$state` is:
+// what was handed never written, each place read at its first read, and what
+// Svelte's proxy leaves unwritten left so. Copied at the write, a place read
+// after a write to what was handed held the old value, a getter alone or a name
+// of the prototype was written on the copy, an item written came before a name,
+// and the copy's prototype could be set.
+test("the store's state reads and writes what it was handed as Svelte's proxy does", () => {
+    const meta = { a: 1, b: 1 };
+
+    store.meta = meta;
+
+    const seen = [store.meta.a];
+
+    meta.a = 2;
+    meta.b = 2;
+    seen.push(store.meta.a, store.meta.b);
+    store.meta.a = 5;
+    delete store.meta.b;
+    store.meta.added = 1;
+    seen.push(meta.a, meta.b, 'added' in meta);
+
+    store.rows = Object.defineProperty([1, 2], 'total', { get: () => 1, enumerable: true, configurable: true });
+    store.rows.total = 5;
+    store.rows.toString = () => 'mine';
+    store.rows.tag = 'x';
+    store.rows.push(3);
+    seen.push(store.rows.total, Object.hasOwn(store.rows, 'toString'), Object.keys(store.rows));
+
+    try {
+        Object.setPrototypeOf(store.rows, null);
+        seen.push('set');
+    } catch (error) {
+        seen.push(error.constructor.name);
+    }
+
+    seen.push(store.size());
+
+    // And a property's descriptor hands what a read hands: handed what the
+    // store held beneath the proxy, a write there told no page.
+    store.rows = [{ title: 'Draft' }];
+    store.meta = { featured: { title: 'Draft' } };
+
+    const row = store.rows[0];
+    const featured = store.meta.featured;
+
+    seen.push(Object.getOwnPropertyDescriptor(store.rows, '0').value === row, Object.getOwnPropertyDescriptor(store.meta, 'featured').value === featured);
+
+    // Its keys listed with none of its values read, as Svelte's proxy lists
+    // them: read, a getter of what was handed ran, and the value it found
+    // stayed, a later change of what was handed never seen.
+    const sent = { title: 'Draft' };
+    let ready = false;
+
+    store.meta = new Proxy(sent, {
+        get(target, key) {
+            if (key === 'title' && !ready) throw new Error('not ready yet');
+            return Reflect.get(target, key);
+        }
+    });
+
+    const listed = Object.keys(store.meta);
+
+    sent.title = 'Published';
+    ready = true;
+    seen.push(listed, store.meta.title);
+
+    // A getter beside the items runs on the proxy, before Python's read as
+    // after it: run on the view of Python's list, `this` was another object.
+    const headings = new WeakMap();
+
+    store.rows = Object.defineProperty(['Atlas'], 'heading', {
+        get() {
+            return headings.get(this) ?? 'Missing';
+        },
+        enumerable: true,
+        configurable: true
+    });
+    headings.set(store.rows, 'Latest arrivals');
+    seen.push(store.rows.heading);
+    store.size();
+    seen.push(store.rows.heading);
+
+    expect(seen).toEqual([1, 1, 2, 2, 2, false, 1, false, ['0', '1', 'total', 'tag', '2'], 'TypeError', 3, true, true, ['title'], 'Published', 'Latest arrivals', 'Latest arrivals']);
 });
 
 test.for(PLACES)('a setter of %s writes what the store holds, never the row it was handed', ([, nested]) => {

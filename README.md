@@ -897,8 +897,9 @@ array or a plain object JavaScript hands a store, `store.rows = [...]` or
 through a proxy that tells of each change, each level made the store's at its
 first read, as `$state` makes its proxies. Python's first read makes it a list
 and dicts, everything JavaScript did in it there, one for each place it held,
-and a page keeps the very objects it read. What was handed is not the
-store's: changed afterwards, it tells nobody, as with `$state`.
+and a page keeps the very objects it read. What was handed is never written
+and is not the store's: changed afterwards, it tells nobody, and a place not
+read yet reads what it holds then, as with `$state`.
 `tests/store-from-javascript.test.js` holds both halves.
 
 Every other line propagates, and a test holds each one.
@@ -1906,7 +1907,7 @@ library at all.
 
 ## Status
 
-Validated by `npm test`, 2 270 tests as written (vitest reports more, one per
+Validated by `npm test`, 2 271 tests as written (vitest reports more, one per
 row of a `test.for`), none expected to fail:
 
 - end-to-end reactivity, and which write paths propagate;

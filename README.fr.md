@@ -927,8 +927,9 @@ et l'écrit par un proxy qui prévient de chaque changement, chaque niveau fait
 sien à sa première lecture, comme `$state` fait ses proxys. La première lecture
 de Python en fait une liste et des dicts, avec tout ce que JavaScript y a fait,
 un par emplacement, et une page garde les objets mêmes qu'elle a lus. Ce qui a
-été donné n'est pas au store : modifié ensuite, il ne prévient personne, comme
-avec `$state`. `tests/store-from-javascript.test.js` tient les deux moitiés.
+été donné n'est jamais écrit et n'est pas au store : modifié ensuite, il ne
+prévient personne, et un emplacement pas encore lu lit ce qu'il tient alors,
+comme avec `$state`. `tests/store-from-javascript.test.js` tient les deux moitiés.
 
 Toutes les autres lignes propagent, et chacune est tenue par un test.
 
@@ -1949,7 +1950,7 @@ parsing, que seul le compilateur charge ; le README de Bryntime en donne le poid
 
 ## État
 
-Validé par `npm test`, 2 270 tests écrits (vitest en compte plus, un par
+Validé par `npm test`, 2 271 tests écrits (vitest en compte plus, un par
 rangée d'un `test.for`), aucun échec attendu :
 
 - réactivité de bout en bout, et quels chemins d'écriture propagent ;
