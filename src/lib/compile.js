@@ -3953,17 +3953,23 @@ function elementProps(src, jsNames = []) {
     const { tree, theirs } = read;
 
     // Which names are props is `surface`'s answer, the one the compile acts on;
-    // what is read here is only the type each annotation names, anywhere a
-    // prop can be declared.
+    // what is read here is only the type the annotation names, anywhere a prop
+    // can be declared, the first one, which declares it, as `surface` takes it.
+    // Taken from the last, `quantity: bool` in a branch that may not run made
+    // the element's `quantity: int` a Boolean; and so it did after a first one
+    // of any other shape, `int | None`, `typing.Any` or `"str"`, which names no
+    // type of the table and declares the prop all the same.
     const types = new Map();
     const annotations = (statements) => {
         for (const node of statements) {
-            if (node instanceof $B.ast.AnnAssign && node.target instanceof $B.ast.Name) {
+            if (node instanceof $B.ast.AnnAssign && node.target instanceof $B.ast.Name && !types.has(node.target.id)) {
                 const annotation = node.annotation instanceof $B.ast.Subscript ? node.annotation.value : node.annotation;
+
                 // The table's own names: `constructor` is on its prototype.
-                if (annotation instanceof $B.ast.Name) {
-                    types.set(node.target.id, Object.hasOwn(ELEMENT_TYPES, annotation.id) ? ELEMENT_TYPES[annotation.id] : undefined);
-                }
+                types.set(
+                    node.target.id,
+                    annotation instanceof $B.ast.Name && Object.hasOwn(ELEMENT_TYPES, annotation.id) ? ELEMENT_TYPES[annotation.id] : undefined
+                );
             }
 
             if (node instanceof $B.ast.FunctionDef || node instanceof $B.ast.AsyncFunctionDef || node instanceof $B.ast.ClassDef) {

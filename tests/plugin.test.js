@@ -76,6 +76,17 @@ test('a custom element prop takes its type from its own annotation, not a class 
     expect(elementProps('count: str = "0"\n\nclass Row:\n    count: int = 0\n\ndef f():\n    count: float = 1.0\n')).toEqual([
         { name: 'count', type: 'String' }
     ]);
+    // And from the annotation that declares it, the one the compile takes for
+    // the prop: one written later, in a branch that may not run, made the
+    // element's `quantity: int` a Boolean, `quantity="7"` the truth `true`.
+    expect(
+        ['quantity: int = 0\nif False:\n    quantity: bool\n', 'if True:\n    quantity: int = 0\nelse:\n    quantity: bool\n'].map((source) => elementProps(source))
+    ).toEqual([[{ name: 'quantity', type: 'Number' }], [{ name: 'quantity', type: 'Number' }]]);
+    // Whatever its shape: one that names no type of the table declares the
+    // prop all the same, and leaves its type to Svelte.
+    expect(
+        ['int | None = None', 'typing.Any = None', '"str" = ""'].map((first) => elementProps(`import typing\nquantity: ${first}\nif False:\n    quantity: bool\n`))
+    ).toEqual([[{ name: 'quantity', type: undefined }], [{ name: 'quantity', type: undefined }], [{ name: 'quantity', type: undefined }]]);
 });
 
 // The template language follows the script language, with no third mode: a
