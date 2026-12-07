@@ -3,6 +3,58 @@
 rows = []
 meta = {}
 kept = {}
+left = {"title": ""}
+right = {"title": ""}
+
+
+def receive(record):
+    global left, right
+    left = right = record
+
+
+def rename(title):
+    left["title"] = title
+
+
+def one_pair():
+    return left is right
+
+
+def choose(shelf, book):
+    global rows, left
+    rows = shelf
+    left = book
+
+
+def choose_from(catalogue):
+    choose(catalogue["rows"], catalogue["selected"])
+
+
+def chosen_first():
+    return rows[0] is left
+
+
+class Kind:
+    pass
+
+
+def run(callback):
+    callback()
+
+
+def pair_then_count(record, shelf):
+    global left, right, rows
+    left = right = record
+    rows = shelf
+    title = left["title"]
+    return [title, len(rows)]
+
+
+async def rows_later(shelf, ready):
+    global rows
+    await ready
+    rows = shelf
+    return len(rows)
 
 
 def total():
@@ -68,3 +120,12 @@ def joined(nested):
 
 def meta_size():
     return len(meta)
+
+
+def count_none():
+    return rows.count(None)
+
+
+def drop_rows():
+    global rows
+    del rows

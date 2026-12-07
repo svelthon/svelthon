@@ -920,16 +920,24 @@ place, puisque Svelte compare la valeur à celle qu'il a appliquée la fois
 d'avant, par identité : le seul écart que `tests/parity.test.js` documente, en
 faisant tourner le même composant dans les deux langages, ligne pour ligne.
 
-Les noms d'un store sont des états comme le `$state` de Svelte en est un, au
-même coût : un tableau ou un objet simple que JavaScript donne à un store,
-`store.rows = [...]` ou `store.take(rows)`, est au store, et JavaScript le lit
-et l'écrit par un proxy qui prévient de chaque changement, chaque niveau fait
-sien à sa première lecture, comme `$state` fait ses proxys. La première lecture
-de Python en fait une liste et des dicts, avec tout ce que JavaScript y a fait,
-un par emplacement, et une page garde les objets mêmes qu'elle a lus. Ce qui a
-été donné n'est jamais écrit et n'est pas au store : modifié ensuite, il ne
-prévient personne, et un emplacement pas encore lu lit ce qu'il tient alors,
-comme avec `$state`. `tests/store-from-javascript.test.js` tient les deux moitiés.
+Les noms d'un store sont des états comme le `$state` de Svelte en est un. Un
+tableau ou un objet simple que JavaScript donne à un store, `store.rows = [...]`
+ou `store.take(rows)`, est gardé tel qu'il a été donné, et l'écriture ne coûte
+rien, comme une écriture dans `$state`. La première lecture du nom, par une page
+ou par Python, en fait une liste et des dicts, comme une écriture dans les
+données de Python : un seul dict pour un objet qu'il tient deux fois, un cycle
+reste un cycle, un trou devient None, et un tableau est la liste de ses seuls
+éléments. Dès lors il n'y a qu'une valeur, celle de Python, que JavaScript lit
+et écrit par sa vue, qui prévient de chaque changement, et une page garde les
+objets mêmes qu'elle a lus. Ce qui a été donné n'est jamais écrit : modifié
+avant cette première lecture, le changement y est ; modifié après, il ne
+prévient personne. Un getter à un indice d'un tableau donné s'exécute une fois,
+à cette lecture, et celui qui lit alors le nom est refusé, puisque le nom ne
+tient rien tant qu'il n'est pas fait : il lit ce qu'on lui donne, `this`. Un
+objet qui a un getter ou un setter devient au contraire un état de Svelte, comme
+`$state` le fait, son getter lu à chaque fois, et suit les règles de Svelte : une
+partie de lui donnée à côté est un autre objet, comme avec deux `$state`.
+`tests/store-from-javascript.test.js` tient les deux moitiés.
 
 Toutes les autres lignes propagent, et chacune est tenue par un test.
 
@@ -1924,7 +1932,7 @@ parsing, que seul le compilateur charge ; le README de Bryntime en donne le poid
 
 ## État
 
-Validé par `npm test`, 2 260 tests écrits (vitest en compte plus, un par
+Validé par `npm test`, 2 268 tests écrits (vitest en compte plus, un par
 rangée d'un `test.for`), aucun échec attendu :
 
 - réactivité de bout en bout, et quels chemins d'écriture propagent ;
@@ -1934,7 +1942,7 @@ rangée d'un `test.for`), aucun échec attendu :
   contrôle et frames. Chaque valeur attendue a été produite par CPython 3.12 en
   exécutant le code du composant tel quel, jamais écrite à la main. Brython
   reproduit CPython sur **chaque point** ;
-- build de production : **296 Ko gzip**, runtime Brython compris : ce que la
+- build de production : **295 Ko gzip**, runtime Brython compris : ce que la
   page de démo charge, son script, les modules qu'elle précharge et ses styles,
   mesuré après chaque build par `scripts/build-size.mjs`.
 
@@ -2036,9 +2044,9 @@ WebAssembly.
 où Svelte lit une valeur JavaScript. Moins de 4 ms pour 500 lignes, ce qu'une
 page ne ressent pas.
 
-L'autre prix est au chargement : 296 Ko gzip, runtime Brython compris, et
-**0,12 s jusqu'au contenu de la démo** en production, cache vide. Payé une
-fois par session, pas par page, puisque l'application ne recharge jamais.
+L'autre prix est au chargement, runtime Brython compris : **0,12 s jusqu'au
+contenu de la démo** en production, cache vide. Payé une fois par session, pas
+par page, puisque l'application ne recharge jamais.
 
 ## Pour aller plus loin
 

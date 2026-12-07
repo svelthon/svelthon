@@ -891,15 +891,21 @@ since Svelte compares the value against the one it last applied, by identity:
 the one divergence `tests/parity.test.js` documents, running the same component
 in both languages, line for line.
 
-A store's names are states as Svelte's `$state` is one, at the same cost: an
-array or a plain object JavaScript hands a store, `store.rows = [...]` or
-`store.take(rows)`, is the store's own, and JavaScript reads and writes it
-through a proxy that tells of each change, each level made the store's at its
-first read, as `$state` makes its proxies. Python's first read makes it a list
-and dicts, everything JavaScript did in it there, one for each place it held,
-and a page keeps the very objects it read. What was handed is never written
-and is not the store's: changed afterwards, it tells nobody, and a place not
-read yet reads what it holds then, as with `$state`.
+A store's names are states as Svelte's `$state` is one. An array or a plain
+object JavaScript hands a store, `store.rows = [...]` or `store.take(rows)`, is
+kept as it was handed, and a write costs nothing, as a write to `$state` does.
+The first read of the name, by a page or by Python, makes it a list and dicts,
+as a write into Python's data does: one dict for an object it holds twice, a
+cycle as a cycle, a hole as None, and an array as the list of its items alone.
+From then on there is one value, Python's, which JavaScript reads and writes
+through its view, which tells of each change, and a page keeps the very objects
+it read. What was handed is never written: changed before that first read, the
+change is there; changed after, it tells nobody. A getter at an index of an
+array handed runs once, at that read, and one that reads the name then is
+refused, as the name holds nothing until it is made: it reads what it is given,
+`this`. An object with a getter or a setter becomes Svelte's state instead, as
+`$state` makes it, its getter read each time, and follows Svelte's rules: a
+part of it handed beside it is another object, as with two `$state`.
 `tests/store-from-javascript.test.js` holds both halves.
 
 Every other line propagates, and a test holds each one.
@@ -1882,7 +1888,7 @@ library at all.
 
 ## Status
 
-Validated by `npm test`, 2 260 tests as written (vitest reports more, one per
+Validated by `npm test`, 2 268 tests as written (vitest reports more, one per
 row of a `test.for`), none expected to fail:
 
 - end-to-end reactivity, and which write paths propagate;
@@ -1892,7 +1898,7 @@ row of a `test.for`), none expected to fail:
   Every expected value was produced by running the component's Python through
   CPython 3.12 as-is, never written by hand. Brython matches CPython on **every
   point**;
-- production build: **296 KB gzip**, Brython runtime included: what the demo
+- production build: **295 KB gzip**, Brython runtime included: what the demo
   page loads, its script, the modules it preloads and its styles, measured
   after each build by `scripts/build-size.mjs`.
 
@@ -1962,9 +1968,9 @@ runs. Keep hot loops out of a component, or reach for the C extensions
 Svelte reads a JavaScript value. Under 4 ms for 500 rows, which a page does
 not feel.
 
-Loading is the other price: 296 KB gzip, the Brython runtime included, and
-**0.12 s to the demo's content** in production with a cold cache. Paid once per
-session, not per page, since the app never reloads.
+Loading is the other price, the Brython runtime included: **0.12 s to the demo's
+content** in production with a cold cache. Paid once per session, not per page,
+since the app never reloads.
 
 ## Further reading
 

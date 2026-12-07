@@ -20,12 +20,10 @@ const {
     pyScalar,
     plainScalar,
     plainObject,
-    plainArray,
     ownAttributes,
     ownAccessors,
     declares,
     declaresSlots,
-    behaves,
     pyContainer,
     pyEntries,
     pyDict,
@@ -56,10 +54,10 @@ const {
     lent,
     pyBind,
     pyData,
+    enters,
     entering,
     iterated,
     javascriptOwn,
-    ownedByJavascript,
     opaque,
     boxed,
     unboxed,
@@ -105,7 +103,7 @@ const {
     shaped,
     SHAPING,
     track,
-    trackAlone,
+    holdHanded,
     changesNothing,
     trackEach,
     trackOwns,
@@ -166,7 +164,6 @@ const {
     readBack,
     listedNow,
     readsAsPython,
-    handedAs,
     standsForPython
 } = core;
 
@@ -2599,64 +2596,148 @@ export function storeMember(value) {
     return pyExport(value);
 }
 
-// And what a store's setter hands its name: the instance a view stands for, as
-// a call of a Python function finds it again, since the setter assigns with no
-// call in between; what a proxy of the store's own stands for (`handedProxy`);
-// anything else as an argument crosses, which the name keeps as it keeps what
-// Python writes (`storeTrack`).
-export function storeValue(value) {
-    const node = stoodFor(value);
+// A store's setter, writing its name: the instance a view stands for, as a
+// call of a Python function finds it again, since the setter assigns with no
+// call in between; anything else as an argument crosses, which the name keeps
+// as it keeps what Python writes (`storeTrack`).
+//
+// A write of JavaScript's own is a hand-over of its own, with a load of its
+// own, whatever Python call it runs under (`OWN_LOADS`): the same array written
+// again, changed, is read anew, from a callback a Python function called too,
+// where it was taken for the list that call had made of it. That load lasts
+// the write: kept past a name that takes no load, a class or an import, it was
+// taken by a later write of the same object, which a call then split from the
+// name written with it.
+export function storeSet(namespace, name, value) {
+    const handed = VIEWED.has(value) ? pyBind(value) : pyArg(value);
 
-    if (NODES.has(node)) return node;
-
-    return VIEWED.has(value) ? pyBind(value) : pyArg(value);
-}
-
-// How a store's name tracks a value written, by its setter or by Python, a
-// function JavaScript called with an array among it. An array or a plain object
-// of JavaScript's is a state as Svelte's `$state` is one, and costs what it
-// costs there: the store keeps it as it was handed, never written, beside what
-// is written to it (`nodeOf`), JavaScript reads and writes it through a proxy
-// that tells of each change and makes each level a node at its first read
-// (`handedProxy`), as Svelte makes a proxy of each at its first read, and
-// Python's first read, by any door, makes it Python's own list and dicts
-// (`made`). Made Python's at the write, 50 000 rows cost 200
-// ms, where Svelte's cost nothing. One object is one node wherever the store
-// holds it, under two names or two parents, as one object is one proxy of
-// Svelte's: written through either, it is written for both. One with a getter
-// or a setter becomes Svelte's state, as a view makes it (`entering`).
-// Anything else as it is, Python's own told first (`ownedByJavascript`): every
-// write of a store's name asks, but of the value the name holds already, kept
-// as it was written, which `rows += [x]` writes again.
-export const storeTrack = (value, bump) => {
-    value = NODE_OF.get(value) ?? value;
-
-    // A node the store holds, written under a name or put back after a
-    // refusal: its marker alone, what it holds told by its proxy
-    // (`trackAlone`).
-    if (NODES.has(value)) return trackAlone(value, bump);
-
-    if (value !== bump.held && object(value) && ownedByJavascript(value) && (plainArray(value) || plainObject(value))) {
-        if (!Array.isArray(value) && behaves(value)) return track(entering(value), bump);
-
-        return trackAlone(nodeOf(value), bump);
+    if (!enters(handed)) {
+        namespace[name] = handed;
+        return;
     }
 
-    return track(value, bump);
+    OWN_LOADS.set(handed, new WeakMap());
+    try {
+        namespace[name] = handed;
+    } finally {
+        OWN_LOADS.delete(handed);
+    }
+}
+
+// The load of a write of JavaScript's own while it is written (`storeSet`),
+// taken by the name it is written to (`storeTrack`).
+const OWN_LOADS = new WeakMap();
+
+// What a store's name holds of an array or a plain object of JavaScript's,
+// until the name is first read: what was handed, as it was, the load it was
+// handed in (`handing`), and what Python made of it at that read. One for
+// each write, so that writing the same array again, changed, is a change its
+// readers hear of.
+class Handed {
+    constructor(value, load) {
+        this.value = value;
+        this.load = load;
+        this.made = undefined;
+    }
+}
+
+// The loads a first read is making Python's (`storeHeld`).
+const MAKING = new WeakSet();
+
+// How a store's name keeps a value written, by its setter or by Python, a
+// function JavaScript called with an array among it. An array or a plain object
+// of JavaScript's, one `entering` makes Python's (`enters`), is kept as it was
+// handed, under no watch (`holdHanded`), and made Python's whole at the first
+// read of the name, by JavaScript or by Python (`storeHeld`): a write nobody
+// reads costs nothing, as a write to Svelte's `$state` costs nothing. Anything
+// else is the same value at each write of it, so writing it back changes
+// nothing: a state of Svelte's as itself, an object standing for a Python
+// value as that value, Python's own as it is. Kept anew at each write, a state
+// written back was a change each time, which an effect writing it saw without
+// end. And what was handed, put back after a refusal, as the name held it.
+export const storeTrack = (value, bump) => {
+    if (value instanceof Handed) {
+        if (value.made === undefined) return holdHanded(value, bump);
+
+        track(value.made, bump);
+
+        return value;
+    }
+
+    // What JavaScript hands in one go is one object to Python wherever it
+    // lands (`handing`): written to two names, `left = right = record`, or
+    // held by one and written to the other, `rows = catalogue; selected =
+    // catalogue[0]`, it is one value. Made at each name's first read, a
+    // write through one name went unseen through the other.
+    if (enters(value)) {
+        const load = OWN_LOADS.get(value) ?? core.handing();
+        const made = load.get(value);
+
+        return made === undefined ? holdHanded(new Handed(value, load), bump) : track(made, bump);
+    }
+
+    return track(core.stoodFor(value) ?? value, bump);
 };
 
-// What Python reads of what a store's name holds: what Python made of a node
-// (`made`), the name then following that in its place, and anything else as it
-// is. JavaScript's read of the name, the store's getter, takes a node as it is
-// (`storeShown`).
+// What a store's name hands its reader, JavaScript's getter and Python alike:
+// what was handed made Python's at the first read, as a write into Python's
+// data makes it (`entering`), one dict for an object it holds twice, a cycle
+// a cycle, a hole None and an array the list of its items; from then on the
+// one value, which JavaScript reads and writes through its view and the name
+// follows. What was handed is the store's no more: changed after that read, it
+// tells nobody. A read a getter interrupts makes nothing, and the next read
+// makes it whole.
+//
+// The name holds nothing while it is made, nor any name handed in the same
+// load, which may hold what is being made: code of the author's that runs
+// then, a getter of what was handed or a proxy's trap, and reads one of them
+// is refused. Served the value half made, a derived kept what it read there
+// for good; served another conversion, the page followed the one the first
+// read then replaced; and a name handed with it made a second copy of what
+// they shared.
 export const storeHeld = (value, bump) => {
-    if (shown || !object(value) || !NODES.has(value)) return value;
+    if (!(value instanceof Handed)) return value;
+    if (value.made === undefined) {
+        const { load } = value;
+        // What its load made already, by a name handed with it: the name holds
+        // that, made whole, while another is made. Refused then, `right` of
+        // `left = right = record` read by a getter of a list handed beside
+        // them failed, `left` having made the record before.
+        let python = load.get(value.value);
 
-    const python = made(value);
+        if (python === undefined) {
+            if (MAKING.has(load)) {
+                throw core.refusal(
+                    "a store's name was read while the store was making what JavaScript handed it Python's, at its first read, " +
+                        'by a getter or a proxy of what was handed: the name, and those handed with it, hold nothing until then. ' +
+                        'Read it from what the getter is given, `this`, or hand the store values rather than getters that read it'
+                );
+            }
 
-    if (bump.held === value) track(python, bump);
+            // Made with what its load made already, and adding to it only once
+            // whole: an interrupted read leaves nothing half made behind.
+            const attempt = new Map();
 
-    return python;
+            MAKING.add(load);
+            try {
+                python = entering(value.value, { get: (one) => attempt.get(one) ?? load.get(one), set: (one, made) => attempt.set(one, made) });
+            } finally {
+                MAKING.delete(load);
+            }
+
+            for (const [one, made] of attempt) load.set(one, made);
+        }
+
+        // What was handed let go: kept, it was a second copy of every row.
+        value.made = python;
+        value.value = undefined;
+        value.load = undefined;
+    }
+
+    // Each name holding it follows the one value from its own first read.
+    if (bump.held === value) track(value.made, bump);
+
+    return value.made;
 };
 
 // A store's names as its module holds them now, as Python's `hasattr` answers,
@@ -2684,441 +2765,6 @@ export const storeFacade = (members, ns) => {
         }
     });
 };
-
-// What the store's getter hands JavaScript for one of its names: a node as
-// `shownOf` hands it, and anything else as a member.
-export const storeShown = (ns, name) => {
-    shown = true;
-
-    let value;
-
-    try {
-        value = ns[name];
-    } finally {
-        shown = false;
-    }
-
-    return object(value) && NODES.has(value) ? shownOf(value) : storeMember(value);
-};
-
-let shown = false;
-
-// The objects the store holds, one for each array or plain object of
-// JavaScript's it keeps (`nodeOf`); what Python made of each, at its first read
-// of any of them, and the view of it that a proxy JavaScript held reads and
-// writes then; and their proxies both ways.
-const NODES = new WeakSet();
-const MADE = new WeakMap();
-const MADE_VIEW = new WeakMap();
-const PROXY_OF = new WeakMap();
-const NODE_OF = new WeakMap();
-
-// Python's own of a node and of what it holds, made once, at Python's first
-// read of it by any door: the walk `pyData` makes through the node's proxy,
-// recording what it made of each node for every other root that holds it, and
-// one value for each place JavaScript has not read yet, read off what it
-// handed (`walking`), as JavaScript's first read of a place makes it a node:
-// two places holding one object are two values, as Svelte's are, whoever reads
-// first, and only one the walk is inside of, a cycle, is the one value
-// (`leave`). Shared by the walk, an object met twice made what a Python write
-// reached hang on what a page had read.
-//
-// Each node JavaScript read is then told of a change Python makes to what it
-// was made into, so a page that read it before reads what Python writes, and
-// its proxy is what Python hands for it from now on (`handedAs`), whatever
-// hands it, the getter, a function's result, a list Python made anew: the same
-// row to a page that keyed on it. Handed the view instead, a page saw another
-// object after a mere `len(rows)` in Python, and an `{#each}` keyed by the row
-// made its field again, what was typed in it gone.
-const made = (node) => {
-    const known = MADE.get(node);
-
-    if (known !== undefined) return known;
-
-    const inside = new Map();
-    const arrays = [];
-    // What this read makes of each node, the store's once the read is whole:
-    // kept as it went, an interrupted read left what it had made so far, which
-    // the next found, a list short of an item, one never filled, or one never
-    // handed to the page.
-    const making = new Map();
-    // And what JavaScript handed for a node the walk is inside of, that node:
-    // met again as it was handed, through a link back to a row a page had
-    // read, it was another dict, a cycle no longer one.
-    const claimed = new Set();
-    const outer = walking;
-    let python;
-
-    walking = true;
-
-    try {
-        python = pyData(
-            handedProxy(node),
-            {
-                get: (one) => MADE.get(NODE_OF.get(one)) ?? making.get(NODE_OF.get(one)) ?? inside.get(one),
-                set: (one, it) => {
-                    const own = NODE_OF.get(one);
-
-                    if (own === undefined) inside.set(one, it);
-                    else {
-                        making.set(own, it);
-                        if (!inside.has(TARGETS.get(own))) inside.set(TARGETS.get(own), it), claimed.add(own);
-                    }
-                    if (Array.isArray(one)) arrays.push([one, it]);
-                },
-                leave: (one) => {
-                    const own = NODE_OF.get(one);
-
-                    if (own === undefined) inside.delete(one);
-                    else if (claimed.delete(own)) inside.delete(TARGETS.get(own));
-                }
-            },
-            true
-        );
-    } finally {
-        walking = outer;
-    }
-
-    // What an array holds beside its items, read and written by the view of
-    // the list as its node holds it (`besideOf`): read off the array, an
-    // object there was the one JavaScript had handed, which a write changed.
-    for (const [one, list] of arrays) {
-        const own = NODE_OF.get(one) ?? (besideKeys(one).length > 0 ? nodeOf(one) : undefined);
-
-        if (own !== undefined) core.BESIDE.set(list, besideOf(own));
-    }
-
-    for (const [one, it] of making) MADE.set(one, it);
-
-    for (const one of making.keys()) {
-        if (MARKS.has(one)) inherit(one, MADE.get(one), undefined, true);
-
-        const proxy = PROXY_OF.get(one);
-
-        if (proxy !== undefined && !MADE_VIEW.has(one)) MADE_VIEW.set(one, handedAs(MADE.get(one), proxy));
-    }
-
-    return python;
-};
-
-// What an array of the store's holds beside its items, as the view of the list
-// Python made of it reads it (Bryntime's `BESIDE`): what its node holds there,
-// a node by its face, a getter run on the view.
-const besideOf = (node) => {
-    const on = Object.create(null);
-
-    return new Proxy(on, {
-        get: (_, key, receiver) => faceOf(heldAt(node, key, receiver)),
-        has: (_, key) => hasAt(node, key),
-        ownKeys: () => keysOf(node),
-        getOwnPropertyDescriptor: (_, key) => describedAt(node, key, on)
-    });
-};
-
-// What JavaScript is handed for a node: its proxy, made until Python makes the
-// node its own, and then what Python hands for what it made, that same proxy if
-// JavaScript held one. What else an array held, `rows.pageTotal`, the view of
-// Python's list reads and writes beside its items (Bryntime's `BESIDE`),
-// whoever read first.
-const shownOf = (node) => {
-    const proxy = PROXY_OF.get(node);
-
-    if (proxy !== undefined) return proxy;
-
-    const python = MADE.get(node);
-
-    return python === undefined ? handedProxy(node) : viewOf(python);
-};
-
-// The node a store holds for JavaScript's array or plain object: what it was
-// handed, never written (`TARGETS`), and what is written to it since, a key
-// deleted `UNSET` (`SOURCES`), as Svelte's state proxy keeps the object it was
-// handed and writes its own signals alone. The node itself an empty one of the
-// same kind, which its proxy stands on: an array to `Array.isArray`, an object
-// of the prototype handed. Copied instead, each kind of property a copy could
-// miss, beside an array's items, not enumerable, under a symbol, a hole, a
-// getter, was one the store lost.
-const TARGETS = new WeakMap();
-const SOURCES = new WeakMap();
-const UNSET = Symbol('svelthon.unset');
-
-const nodeOf = (one) => {
-    const array = Array.isArray(one);
-    const node = array ? [] : Object.create(Object.getPrototypeOf(one));
-    const sources = new Map();
-
-    // An array's length its own from the start, as Svelte's proxy holds it.
-    if (array) sources.set('length', one.length);
-    NODES.add(node);
-    TARGETS.set(node, one);
-    SOURCES.set(node, sources);
-
-    return node;
-};
-
-// What the store keeps of a value JavaScript hands it: a proxy of the store's
-// as its node, an array or a plain object of JavaScript's as a node of its own.
-const adopted = (given) => {
-    const value = stoodFor(given);
-
-    return NODES.has(value) || !javascriptData(value) ? value : nodeOf(value);
-};
-
-// Whether Python's first read is walking the store (`made`): a place
-// JavaScript has not read is then read off what it handed, and Python makes
-// its own value of it, no node.
-let walking = false;
-
-const faceOf = (one) => (NODES.has(one) ? shownOf(one) : one);
-
-// What a node holds at `key`, as Svelte's proxy reads it: what was written
-// there, or, read once and kept, the value JavaScript handed there, an array or
-// a plain object made a node of its own; a getter, a value fixed or one of the
-// prototype, read off what was handed at each read, `receiver` its `this`.
-const heldAt = (node, key, receiver) => {
-    const sources = SOURCES.get(node);
-
-    if (sources.has(key)) {
-        const value = sources.get(key);
-
-        return value === UNSET ? undefined : value;
-    }
-
-    const target = TARGETS.get(node);
-
-    if (!Reflect.getOwnPropertyDescriptor(target, key)?.writable) return Reflect.get(target, key, receiver);
-
-    const value = stoodFor(Reflect.get(target, key));
-
-    if (walking) return value;
-
-    const own = adopted(value);
-
-    sources.set(key, own);
-
-    return own;
-};
-
-const hasAt = (node, key) => {
-    const sources = SOURCES.get(node);
-
-    return sources.has(key) ? sources.get(key) !== UNSET : Reflect.has(TARGETS.get(node), key);
-};
-
-// A node's keys as Svelte's proxy lists them: those handed and not deleted,
-// then those written since.
-const keysOf = (node) => {
-    const sources = SOURCES.get(node);
-    const target = TARGETS.get(node);
-    const keys = Reflect.ownKeys(target).filter((key) => sources.get(key) !== UNSET);
-
-    for (const [key, value] of sources) if (value !== UNSET && !(key in target)) keys.push(key);
-
-    return keys;
-};
-
-// A property's descriptor as Svelte's proxy hands it: what was handed, its
-// value the one the node read or was written there; one written where nothing
-// was, a plain value. A place not read yet is not read for it: read, listing
-// the keys ran a getter of what was handed and kept the value it found, a
-// later change never seen. Configurable where what the proxy stands on (`on`)
-// holds no such property, as a proxy must report it: one fixed reported where
-// its target held none was refused.
-const describedAt = (node, key, on) => {
-    const sources = SOURCES.get(node);
-
-    if (sources.get(key) === UNSET) return undefined;
-
-    const described = Reflect.getOwnPropertyDescriptor(TARGETS.get(node), key);
-    let found = described;
-
-    if (sources.has(key)) {
-        const value = faceOf(sources.get(key));
-
-        found = described !== undefined && 'value' in described ? { ...described, value } : { value, writable: true, enumerable: true, configurable: true };
-    }
-
-    return found && { ...found, configurable: Reflect.getOwnPropertyDescriptor(on, key)?.configurable ?? true };
-};
-
-const stoodFor = (one) => NODE_OF.get(one) ?? one;
-
-// What an array holds besides its items: the keys past `length`, which an
-// array lists after its items and before any key added to it.
-const besideKeys = (array) => {
-    const keys = Reflect.ownKeys(array);
-
-    return keys.slice(keys.lastIndexOf('length') + 1);
-};
-
-// An array or a plain object of JavaScript's that a store keeps as a node: no
-// view or proxy of the store's, and none of Python's.
-const javascriptData = (one) =>
-    object(one) &&
-    !VIEWED.has(one) &&
-    !NODE_OF.has(one) &&
-    ownedByJavascript(one) &&
-    (plainArray(one) || (plainObject(one) && !behaves(one)));
-
-// The proxy of a node, the same each time, and the node's marker, which a read
-// through the proxy follows and a write through it tells, as each proxy of
-// Svelte's has its signals: a page that read the node hears of it, under
-// whatever name or parent it read it. Made without a walk of what the node
-// holds, and held by nothing until something reads it.
-const handedProxy = (node) => {
-    let proxy = PROXY_OF.get(node);
-
-    if (proxy === undefined) {
-        if (!MARKS.has(node)) mark(node, false);
-
-        proxy = new Proxy(node, HANDED_TRAPS);
-        PROXY_OF.set(node, proxy);
-        NODE_OF.set(proxy, node);
-    }
-
-    return proxy;
-};
-
-// A write through a proxy, told to the node's readers: as Svelte's state,
-// refused before anything is written where Svelte refuses a write.
-const changing = (node, write) => {
-    const marker = MARKS.get(node);
-
-    if (marker !== undefined && host.refuses()) marker();
-
-    const done = write();
-
-    if (marker !== undefined) marker();
-
-    return done;
-};
-
-// What the proxy reads and writes, as Svelte's proxy of its state does: what
-// the node holds (`heldAt`), a node as `shownOf` hands it, a getter run on the
-// proxy; each write the node's own (`SOURCES`), what JavaScript handed never
-// written. Once Python has made a node its own, each operation goes to the
-// view of what it made, so that a proxy JavaScript kept writes what Python
-// reads, a getter there still run on the proxy: run on the view, its `this`
-// was another object.
-const HANDED_TRAPS = {
-    get(node, key, proxy) {
-        const view = MADE_VIEW.get(node);
-
-        if (view !== undefined) return Reflect.get(view, key, proxy);
-        if (!walking) follow(node);
-
-        return faceOf(heldAt(node, key, proxy));
-    },
-    set(node, key, given, proxy) {
-        const view = MADE_VIEW.get(node);
-
-        if (view !== undefined) return Reflect.set(view, key, given);
-
-        const sources = SOURCES.get(node);
-        const target = TARGETS.get(node);
-        const held = sources.has(key) ? sources.get(key) !== UNSET : key in target;
-
-        // A property handed that holds no value to write, as Svelte's proxy
-        // leaves it: a setter called on the proxy, which writes through it,
-        // and a getter alone, a value fixed or one of the prototype, written
-        // nowhere. Run on what was handed, a setter wrote the row JavaScript
-        // had handed.
-        if (!sources.has(key) && held && !Reflect.getOwnPropertyDescriptor(target, key)?.writable) {
-            Reflect.getOwnPropertyDescriptor(target, key)?.set?.call(proxy, given);
-
-            return true;
-        }
-
-        return changing(node, () => {
-            const array = Array.isArray(node);
-
-            // A length written shorter leaves no item past it, and an item
-            // written past the length makes it longer, as on an array.
-            if (array && key === 'length') {
-                for (let at = given; at < sources.get('length'); at += 1) {
-                    if (sources.has(String(at)) || String(at) in target) sources.set(String(at), UNSET);
-                }
-            }
-
-            sources.set(key, adopted(given));
-
-            const at = typeof key === 'string' ? Number(key) : NaN;
-
-            if (array && !held && Number.isInteger(at) && at >= sources.get('length')) sources.set('length', at + 1);
-
-            return true;
-        });
-    },
-    deleteProperty(node, key) {
-        const view = MADE_VIEW.get(node);
-
-        if (view !== undefined) return Reflect.deleteProperty(view, key);
-
-        const sources = SOURCES.get(node);
-
-        return changing(node, () => {
-            if (sources.has(key) || key in TARGETS.get(node)) sources.set(key, UNSET);
-
-            return true;
-        });
-    },
-    // Svelte's rule for its own state (`state_descriptors_fixed`), checked
-    // before anything is written, as a view of Python's checks it: a getter
-    // made the object Svelte's state at Python's read, which then failed, and
-    // a value not writable failed the read that kept it.
-    defineProperty(node, key, descriptor) {
-        if (!('value' in descriptor) || descriptor.configurable === false || descriptor.enumerable === false || descriptor.writable === false) {
-            throw new TypeError("Property descriptors defined on a store's state must contain `value` and always be `enumerable`, `configurable` and `writable`");
-        }
-
-        // A view of Python's list holds its own rule, handed the descriptor as
-        // written: handed one made complete, an array's `length` came not
-        // enumerable, which it refuses.
-        const view = MADE_VIEW.get(node);
-
-        if (view !== undefined) return Reflect.defineProperty(view, key, descriptor);
-
-        // Its value alone, as Svelte's proxy keeps it, the flags left out.
-        return changing(node, () => (SOURCES.get(node).set(key, stoodFor(descriptor.value)), true));
-    },
-    has(node, key) {
-        const view = MADE_VIEW.get(node);
-
-        if (view !== undefined) return Reflect.has(view, key);
-        if (!walking) follow(node);
-
-        return hasAt(node, key);
-    },
-    ownKeys(node) {
-        const view = MADE_VIEW.get(node);
-
-        if (view !== undefined) return Reflect.ownKeys(view);
-        if (!walking) follow(node);
-
-        return keysOf(node);
-    },
-    getOwnPropertyDescriptor(node, key) {
-        const view = MADE_VIEW.get(node);
-
-        if (view !== undefined) return Reflect.getOwnPropertyDescriptor(view, key);
-        if (!walking) follow(node);
-
-        return describedAt(node, key, node);
-    },
-    // Its prototype fixed, as Svelte's state refuses another
-    // (`state_prototype_fixed`).
-    setPrototypeOf() {
-        throw new TypeError("Cannot set the prototype of a store's state");
-    }
-};
-
-// What a proxy of the store's stands for in Python, wherever Python first meets
-// it: what Python made of its node.
-readsAsPython((one) => {
-    const node = NODE_OF.get(one);
-
-    return node === undefined ? undefined : made(node);
-});
 
 // And what an instance's `@export` hands JavaScript, the value its name holds
 // as each binding of the name hands it over (`liveExport`): the one function

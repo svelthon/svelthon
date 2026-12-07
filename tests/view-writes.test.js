@@ -88,10 +88,9 @@ describe('a length an array would refuse', () => {
 
     // A number from 2³² − 1 up is no index to an array, only a property, and
     // the view took it for one: `values['4294967295'] = 7` appended None after
-    // None, billions of times, on the page's only thread. A list made of an
-    // array holds it beside its items, as the array holds it; one Python made
-    // holds no other property, and refuses it, through `defineProperty` too;
-    // and the length is the array's.
+    // None, billions of times, on the page's only thread. A list holds no
+    // other property, whoever made it, and refuses it, through
+    // `defineProperty` too; and the length is the array's.
     //
     // The calls that grow the list are counted and stopped at the tenth, so
     // that a regression fails here rather than filling the worker's memory.
@@ -124,7 +123,7 @@ describe('a length an array would refuse', () => {
             try {
                 Reflect.set(native, key, 7);
 
-                expect([Reflect.set(list, key, 7), list[key]]).toEqual([true, native[key]]);
+                expect([Reflect.set(list, key, 7), list[key], native[key]]).toEqual([false, undefined, 7]);
                 expect(Reflect.set(pythons, key, 7)).toBe(false);
                 expect(() => Object.defineProperty(pythons, key, { value: 7 })).toThrow(TypeError);
             } finally {

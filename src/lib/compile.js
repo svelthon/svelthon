@@ -1379,10 +1379,9 @@ const RUNTIME = {
     pyBind: '__brycomp_pyBind',
     plainScalar: '__brycomp_plainScalar',
     storeMember: '__brycomp_storeMember',
-    storeValue: '__brycomp_storeValue',
+    storeSet: '__brycomp_storeSet',
     storeTrack: '__brycomp_storeTrack',
     storeHeld: '__brycomp_storeHeld',
-    storeShown: '__brycomp_storeShown',
     storeFacade: '__brycomp_storeFacade',
     exportedMember: '__brycomp_exportedMember',
     directiveAction: '__brycomp_directiveAction',
@@ -2589,8 +2588,8 @@ function preamble(c) {
             ...(c.plainProps.includes('data') && routeComponent(c.source) ? ['routeData'] : []),
             ...(c.plainProps.some((one) => !c.written.has(one)) ? ['readOnlyProp'] : []),
             'directiveAction', 'directiveTransition', 'directiveAnimate',
-            'plainScalar', 'storeMember', 'storeValue', 'invoke',
-            ...(c.store ? ['pythonModule', 'storeTrack', 'storeHeld', 'storeShown', 'storeFacade'] : SUBSCRIBING(c) ? ['unsubscribe'] : []),
+            'plainScalar', 'storeMember', 'storeSet', 'invoke',
+            ...(c.store ? ['pythonModule', 'storeTrack', 'storeHeld', 'storeFacade'] : SUBSCRIBING(c) ? ['unsubscribe'] : []),
             // Each by the rule that decides the code it is imported for.
             ...(c.store && storeExports(c).length ? ['liveExport'] : []),
             ...(exportsApi(c) ? ['liveExport', 'exportedMember'] : []),
@@ -2926,8 +2925,14 @@ function authorBindings(c) {
         // Brycomp's accessor (`stateBinding`): the rows of an `{#each}` follow
         // the value's own changes and what they read under it
         // (`__brycomp_pybridge.walk`). A store's name keeps JavaScript's array as it
-        // was handed until Python reads it (`storeTrack`, `storeHeld`).
-        ...c.state.map((n) => stateBinding(HOST, n, n, c.store ? { track: RUNTIME.storeTrack, read: RUNTIME.storeHeld } : { subs: SUBS })),
+        // was handed until it is first read (`storeTrack`, `storeHeld`), and a
+        // question about the name, whether it holds one, its deletion, the
+        // keys of `globals()`, reads it as held (`held`): read by the getter,
+        // `'rows' in store` made the array Python's, and a getter of it that
+        // threw failed `del rows`.
+        ...c.state.map((n) =>
+            stateBinding(HOST, n, n, c.store ? { track: RUNTIME.storeTrack, read: RUNTIME.storeHeld, held: stateRead(n, n) } : { subs: SUBS })
+        ),
         // A name bound by `class` is declared, no state: no revision, no watch.
         // Its accessor follows, in a reaction, the special methods its
         // metaclass gives it when the metaclass is the author's
@@ -3013,8 +3018,9 @@ function injectedBindings(c) {
 // A store's name as JavaScript reads it, from `value`, the expression that reads
 // what it holds now.
 const storeRead = (value) => `${RUNTIME.storeMember}(${value})`;
-// And what its setter keeps of `value`, what JavaScript assigned.
-const storeWrite = (value) => `${RUNTIME.storeValue}(${value})`;
+// And its setter, writing the name `name` (an expression) to `value`, what
+// JavaScript assigned.
+const storeWrite = (name, value) => `${RUNTIME.storeSet}(${NS}, ${name}, ${value})`;
 
 
 // And the names those star imports brought, on a store with no `__all__`: it
@@ -3028,7 +3034,7 @@ const starredMembers = (c) =>
                   ` if (__brycomp_global.Object.hasOwn(${STORE_FACADE}, __brycomp_name)) continue;` +
                   ` __brycomp_global.Object.defineProperty(${STORE_FACADE}, __brycomp_name, { enumerable: true,` +
                   ` get: () => ${storeRead(`${NS}[__brycomp_name]`)},` +
-                  ` set: (${NEXT_VALUE}) => { ${NS}[__brycomp_name] = ${storeWrite(NEXT_VALUE)}; } }); }`
+                  ` set: (${NEXT_VALUE}) => { ${storeWrite('__brycomp_name', NEXT_VALUE)}; } }); }`
           ]
         : [];
 
@@ -3142,11 +3148,11 @@ function instanceExports(c) {
                   // cell a cleanup is handed as born, and the rows of a loop.
                   // Read off its cell, a deleted derived ran a body it no longer
                   // had, and a state read `undefined` in an early cleanup. A
-                  // state's read as JavaScript's (`storeShown`), which takes a
-                  // value handed as it is, where Python's makes it its own.
+                  // state's read as Python's, which makes an array handed
+                  // Python's at the first read, whoever reads (`storeHeld`).
                   // Its keys those the module holds now (`storeFacade`).
                   `const ${STORE_FACADE} = ${RUNTIME.storeFacade}({`,
-                  ...c.state.filter(c.published).map((n) => `    get ${n}() { return ${RUNTIME.storeShown}(${NS}, '${n}'); },`),
+                  ...c.state.filter(c.published).map((n) => `    get ${n}() { return ${storeRead(`${NS}.${n}`)}; },`),
                   ...c.unsignalled.map((n) => `    get ${n}() { return ${storeRead(`${NS}.${n}`)}; },`),
                   // The parameter and the name its body reads are one constant.
                   // `__brycomp_pyArg`, because this setter is a **crossing**:
@@ -3161,12 +3167,12 @@ function instanceExports(c) {
                   // Written through the namespace, as a Python assignment is:
                   // its accessor is the one door that tracks the value and puts
                   // back a name `del` removed, and that keeps an array as it
-                  // was handed until Python reads it (`storeTrack`), whichever
+                  // was handed until it is first read (`storeTrack`), whichever
                   // door wrote it.
                   ...c.state
                       .filter(c.published)
-                      .map((n) => `    set ${n}(${NEXT_VALUE}) { ${NS}.${n} = ${storeWrite(NEXT_VALUE)}; },`),
-                  ...c.unsignalled.map((n) => `    set ${n}(${NEXT_VALUE}) { ${NS}.${n} = ${storeWrite(NEXT_VALUE)}; },`),
+                      .map((n) => `    set ${n}(${NEXT_VALUE}) { ${storeWrite(JSON.stringify(n), NEXT_VALUE)}; },`),
+                  ...c.unsignalled.map((n) => `    set ${n}(${NEXT_VALUE}) { ${storeWrite(JSON.stringify(n), NEXT_VALUE)}; },`),
                   ...c.deriveds
                       .filter((d) => c.published(d.name))
                       .map((d) => `    get ${d.name}() { return ${storeRead(`${NS}.${d.name}`)}; },`),
