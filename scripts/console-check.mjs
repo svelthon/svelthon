@@ -37,6 +37,12 @@ const PORT = process.env.CDP_PORT || '9334';
 const urls = process.argv.slice(2);
 const WAIT = Number(process.env.CONSOLE_WAIT || 8000);
 
+// No page heard is nothing checked, where it passed as "nothing said".
+if (urls.length === 0) {
+    console.log('✗ console — no page given');
+    process.exit(2);
+}
+
 const targets = await (await fetch(`http://127.0.0.1:${PORT}/json`)).json();
 const page = targets.find((one) => one.type === 'page');
 
@@ -50,12 +56,35 @@ const said = [];
 
 let id = 0;
 const pending = new Map();
+// A command the browser never answers, its renderer dead or its connection
+// closed, fails the check, as `page-report.mjs` fails a page that answers
+// nothing: waiting for ever, it held the check's lock and every check after.
+let lost = false;
 const send = (method, params = {}) =>
     new Promise((resolve, reject) => {
+        if (lost) return reject(new Error('the browser closed its connection'));
+
         const at = ++id;
-        pending.set(at, { resolve, reject });
+        const timer = setTimeout(() => {
+            pending.delete(at);
+            reject(new Error(`${method} answered nothing in 40 s`));
+        }, 40_000);
+
+        pending.set(at, {
+            resolve: (result) => (clearTimeout(timer), resolve(result)),
+            reject: (error) => (clearTimeout(timer), reject(error))
+        });
         socket.send(JSON.stringify({ id: at, method, params }));
     });
+
+const closed = () => {
+    lost = true;
+    for (const one of pending.values()) one.reject(new Error('the browser closed its connection'));
+    pending.clear();
+};
+
+socket.addEventListener('close', closed);
+socket.addEventListener('error', closed);
 
 const text = (one) => one.value ?? one.description ?? one.unserializableValue ?? one.type;
 
@@ -80,13 +109,31 @@ socket.addEventListener('message', (event) => {
     message.error ? waiting.reject(new Error(JSON.stringify(message.error))) : waiting.resolve(message.result);
 });
 
-await new Promise((resolve) => socket.addEventListener('open', resolve));
+await new Promise((resolve, reject) => {
+    socket.addEventListener('open', resolve);
+    socket.addEventListener('error', () => reject(new Error('the browser refused its connection')));
+});
 await send('Page.enable');
 await send('Runtime.enable');
 
+// A page the browser could not load, a 204 left on `about:blank`, says nothing
+// either: it fails the check.
 for (const url of urls) {
-    await send('Page.navigate', { url });
+    const { errorText } = await send('Page.navigate', { url });
+
+    if (errorText) {
+        console.log(`✗ console — ${url} was not loaded: ${errorText}`);
+        process.exit(1);
+    }
+
     await new Promise((resolve) => setTimeout(resolve, WAIT));
+}
+
+// Gone while the pages were watched, no command waiting, it heard the rest of
+// them say nothing, and passed.
+if (lost) {
+    console.log('✗ console — the browser closed its connection before the pages were heard out');
+    process.exit(1);
 }
 
 socket.close();

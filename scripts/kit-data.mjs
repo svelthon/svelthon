@@ -7,9 +7,19 @@
 // server's own.
 //
 //   node scripts/kit-data.mjs <origin> [doors]      CDP_PORT, a headless Chromium
-const [origin, doorList = 'ssr,nav,action,stream,js,jsload,jsgroup'] = process.argv.slice(2);
+const DOORS = ['ssr', 'nav', 'action', 'stream', 'js', 'jsload', 'jsgroup'];
+const [origin, doorList = DOORS.join(',')] = process.argv.slice(2);
 const doors = doorList.split(',');
 const cdp = process.env.CDP_PORT ?? '9334';
+
+// A door it does not know is refused: read as none, `strema` compared nothing
+// and passed.
+const unknown = doors.filter((one) => !DOORS.includes(one));
+
+if (unknown.length > 0) {
+    console.log(`✗ kit data — no door ${unknown.join(', ')}; the doors are ${DOORS.join(', ')}`);
+    process.exit(2);
+}
 
 const decoded = (text) =>
     text
@@ -31,13 +41,35 @@ let id = 0;
 const pending = new Map();
 let said = [];
 
+// A command the browser never answers, its renderer dead or its connection
+// closed, fails the check, as `page-report.mjs` fails a page that answers
+// nothing: waiting for ever, it held the check's lock and every check after.
+let lost = false;
 const send = (method, params = {}) =>
     new Promise((resolve, reject) => {
-        const at = ++id;
+        if (lost) return reject(new Error('the browser closed its connection'));
 
-        pending.set(at, { resolve, reject });
+        const at = ++id;
+        const timer = setTimeout(() => {
+            pending.delete(at);
+            reject(new Error(`${method} answered nothing in 40 s`));
+        }, 40_000);
+
+        pending.set(at, {
+            resolve: (result) => (clearTimeout(timer), resolve(result)),
+            reject: (error) => (clearTimeout(timer), reject(error))
+        });
         socket.send(JSON.stringify({ id: at, method, params }));
     });
+
+const closed = () => {
+    lost = true;
+    for (const one of pending.values()) one.reject(new Error('the browser closed its connection'));
+    pending.clear();
+};
+
+socket.addEventListener('close', closed);
+socket.addEventListener('error', closed);
 
 socket.addEventListener('message', (event) => {
     const message = JSON.parse(event.data);
@@ -55,14 +87,21 @@ socket.addEventListener('message', (event) => {
     message.error ? one.reject(new Error(JSON.stringify(message.error))) : one.resolve(message.result);
 });
 
-await new Promise((resolve) => socket.addEventListener('open', resolve));
+await new Promise((resolve, reject) => {
+    socket.addEventListener('open', resolve);
+    socket.addEventListener('error', () => reject(new Error('the browser refused its connection')));
+});
 await send('Page.enable');
 await send('Runtime.enable');
 
 const evaluate = async (expression) =>
     (await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })).result.value;
 
-// Until the page says so, a time limit only for a page that never does.
+let failed = false;
+
+// Until the page says so, a time limit only for a page that never does, which
+// fails the check: let pass, a page served with its text and no script ran
+// passed for one the browser rendered.
 const until = async (expression, limit = 8000) => {
     const start = Date.now();
 
@@ -71,11 +110,22 @@ const until = async (expression, limit = 8000) => {
         await new Promise((resolve) => setTimeout(resolve, 50));
     }
 
+    console.log(`✗ kit data waited in vain — ${expression}`);
+    failed = true;
     return false;
 };
 
+// A page loaded and hydrated, its layout's mark set: one the browser could not
+// load, a 204 left on the page before, fails the check.
 const visit = async (path) => {
-    await send('Page.navigate', { url: `${origin}${path}` });
+    const { errorText } = await send('Page.navigate', { url: `${origin}${path}` });
+
+    if (errorText) {
+        console.log(`✗ kit data ${path} — ${errorText}`);
+        failed = true;
+        return false;
+    }
+
     return until(`document.readyState === 'complete' && document.body.dataset.navigated === '1'`);
 };
 
@@ -100,10 +150,13 @@ const REBUILT = {
     // after: used up by then, as SvelteKit writes an action's answer.
     walked: (seen) => seen === 'zip:[]'
 };
-let failed = false;
+
+let compared = 0;
 
 const compare = (door, name, key, expected, seen) => {
     const words = [...new Set(said)];
+
+    compared += 1;
     const same = expected !== null && seen !== null && (expected === seen || REBUILT[name]?.(seen) === true) && words.length === 0;
 
     console.log(`${same ? '✓' : '✗'} kit data ${door} ${name} ${key} — ${seen}`);
@@ -289,4 +342,6 @@ if (doors.includes('ssr')) {
 }
 
 socket.close();
-process.exit(failed || names.length === 0 ? 1 : 0);
+// A run that compared nothing checked nothing.
+if (compared === 0) console.log('✗ kit data — nothing compared');
+process.exit(failed || compared === 0 || names.length === 0 ? 1 : 0);

@@ -1,6 +1,6 @@
 <script>
-    // The mark the browser check waits for, rather than a delay: the page
-    // hydrated (`afterNavigate` runs once mounted) or navigated to.
+    // The mark the browser check waits for, rather than a delay, on every page:
+    // the page hydrated (`afterNavigate` runs once mounted) or navigated to.
     import { afterNavigate } from '$app/navigation';
 
     let { children } = $props();
