@@ -3606,58 +3606,15 @@ export const routeLoad = (value, where) => {
 // data as it is returned, and the transport writes it for the browser.
 export const routeServerLoad = routeLoad;
 
-// A route module's `actions` as SvelteKit calls them, each answer, and the one
-// a `fail()` holds, handed to JavaScript as a view, which the page reads as
-// the action returned it, as SvelteKit hands a page an action's answer. Each
-// action is the module's own at every call, one relay per function.
-const ACTION_RELAYS = new WeakMap();
-
-const answered = (answer) => {
-    const failure = object(answer) && !VIEWED.has(answer) && pythonOf(answer.data) !== undefined;
-    const python = pythonOf(failure ? answer.data : answer);
-
-    if (python === undefined) return answer;
-
-    const view = pyExport(python);
-
-    if (!failure) return view;
-
-    answer.data = view;
-    return answer;
-};
-
-const actionRelay = (action) => {
-    let relay = ACTION_RELAYS.get(action);
-
-    if (relay === undefined) {
-        relay = identified(
-            (...args) => {
-                const answer = action(...args);
-
-                return thenable(answer) ? Promise.resolve(answer).then(answered) : answered(answer);
-            },
-            action.name,
-            action.length
-        );
-        ACTION_RELAYS.set(action, relay);
-    }
-
-    return relay;
-};
-
-export const routeActions = (value, where) => {
-    const actions = pyExport(value, where);
-
-    if (actions === null || typeof actions !== 'object') return actions;
-
-    return new Proxy(actions, {
-        get(target, key) {
-            const one = Reflect.get(target, key);
-
-            return typeof one === 'function' ? actionRelay(one) : one;
-        }
-    });
-};
+// A route module's `actions` as SvelteKit reads them, as the module exports
+// them: a dict as its view, whose functions answer as every Python function
+// JavaScript calls does, a dict as its view, and a table of JavaScript's as it
+// is, each answer as the action returned it, a `fail()`'s among them, as
+// SvelteKit hands a page an action's answer. Wrapped in a proxy of the
+// bridge's, a frozen table could not hand its own functions, which a proxy
+// must answer for a property fixed; and an answer's `data` rewritten, a frozen
+// answer threw, and a copy of it lost an accessor.
+export const routeActions = (value, where) => pyExport(value, where);
 
 // What a derived Svelte recomputes raises leaves Python there, as a template
 // expression's does: an ordinary `Error` (`pyError`). A derived Python reads,

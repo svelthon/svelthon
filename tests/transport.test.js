@@ -809,6 +809,42 @@ test('an action’s answer is read on the server as it was returned, and by the 
     expect([seen(answer), seen(viaScript({ form: answer }).form), seen(failed.data)]).toEqual(['changed', 'kept', 'changed']);
 });
 
+// An action's answer that is not Python's is handed as the action returned it,
+// as SvelteKit hands it, a `fail()`'s, a frozen one a helper made, one with an
+// accessor not enumerable: its Python value crossed as its view already.
+// Written with the view, a frozen one threw, a 500; copied, one lost its
+// accessor.
+test('an action’s answer that is not Python’s is handed as it was returned', async () => {
+    class Failure {
+        constructor(status, data) {
+            this.status = status;
+            this.data = data;
+        }
+    }
+
+    const data = lossy({});
+    const frozen = Object.freeze({ status: 200, data });
+    const failure = new Failure(400, data);
+    const described = Object.defineProperty({ data }, 'heading', { get: () => 'Selection of the day', enumerable: false });
+    const relayed = routeActions({ frozen: () => frozen, failed: () => failure, described: () => described }, 'answers — transport');
+    const answers = [await relayed.frozen({}), await relayed.failed({}), await relayed.described({})];
+
+    expect([...answers.map((one, at) => one === [frozen, failure, described][at]), answers[2].heading, pyBind(answers[1].data) === pyBind(data)]).toEqual([
+        true,
+        true,
+        true,
+        'Selection of the day',
+        true
+    ]);
+
+    // And a table of actions as the module exports it, a frozen one too: in a
+    // proxy of the bridge's, its fixed function was refused, a 500.
+    const save = () => ({ title: 'Atlas' });
+    const table = routeActions(Object.freeze({ default: save }), 'frozen — transport');
+
+    expect([table.default === save, table.default().title]).toEqual([true, 'Atlas']);
+});
+
 // The answer a page holds after a form's POST, decoded at hydration before the
 // codec is there and first read by Python in the page's template: rebuilt in
 // that reaction, a `__setstate__` filling its instance through `self.__dict__`
