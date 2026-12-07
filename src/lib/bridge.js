@@ -2744,6 +2744,10 @@ const made = (node) => {
     // the next found, a list short of an item, one never filled, or one never
     // handed to the page.
     const making = new Map();
+    // And what JavaScript handed for a node the walk is inside of, that node:
+    // met again as it was handed, through a link back to a row a page had
+    // read, it was another dict, a cycle no longer one.
+    const claimed = new Set();
     const outer = walking;
     let python;
 
@@ -2758,10 +2762,18 @@ const made = (node) => {
                     const own = NODE_OF.get(one);
 
                     if (own === undefined) inside.set(one, it);
-                    else making.set(own, it);
+                    else {
+                        making.set(own, it);
+                        if (!inside.has(TARGETS.get(own))) inside.set(TARGETS.get(own), it), claimed.add(own);
+                    }
                     if (Array.isArray(one)) arrays.push([one, it]);
                 },
-                leave: (one) => inside.delete(one)
+                leave: (one) => {
+                    const own = NODE_OF.get(one);
+
+                    if (own === undefined) inside.delete(one);
+                    else if (claimed.delete(own)) inside.delete(TARGETS.get(own));
+                }
             },
             true
         );

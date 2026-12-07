@@ -29,6 +29,14 @@ def holds_itself():
     return rows[0]["self"] is rows[0]
 
 
+def owned_by_itself():
+    return rows[0]["child"]["owner"] is rows[0]
+
+
+def publish_through(link):
+    (rows[0]["self"] if link == "self" else rows[0]["child"]["owner"])["title"] = "Published"
+
+
 def first():
     return rows[0]
 

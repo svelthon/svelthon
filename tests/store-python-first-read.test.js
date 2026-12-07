@@ -83,6 +83,26 @@ test('an object that holds itself is one object to Python', () => {
     expect(store.holds_itself()).toBe(true);
 });
 
+// And so after a page read it, the object it holds itself through, straight
+// or through another, met as JavaScript handed it: read first, the row was a
+// node of the store's, and the walk met that object as another, a Python
+// write through the link reaching no page.
+test.for([['self'], ['owner']])('an object that holds itself through %s stays one to Python after a page read it', ([link]) => {
+    const row = { title: 'Draft' };
+
+    row.self = row;
+    row.child = { owner: row };
+    store.rows = [row];
+
+    const shown = store.rows[0];
+    const seen = [shown.title, store.holds_itself(), store.owned_by_itself()];
+
+    store.publish_through(link);
+    seen.push(shown.title, store.rows[0].title, row.title);
+
+    expect(seen).toEqual(['Draft', true, true, 'Published', 'Published', 'Draft']);
+});
+
 // A hole of an array handed stays a hole, as in the array and in Svelte's
 // state: the copy wrote every index, and `forEach` and `in` found an
 // `undefined` there.
