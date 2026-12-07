@@ -1996,7 +1996,9 @@ const heldStates = (value, visited, accessors = new Map()) => {
 // Svelte's `deep_read_state`, which an action's effect runs on its value: a
 // state is read to its end, and any other object only for the states it holds
 // at its top, an array not at all. A Python list, tuple or dict is a state
-// here, as `$state` is there.
+// here, as `$state` is there. Each property read once, as Svelte reads it: read
+// twice, a getter answering a state, then another value, left the state unread,
+// and the action missed its next `update`.
 const readState = (value) => {
     if (typeof value !== 'object' || value === null || value instanceof EventTarget) return;
 
@@ -2004,7 +2006,11 @@ const readState = (value) => {
     else if (pyContainer(value)) heldStates(value, new Set());
     else if (Array.isArray(value) || VIEWED.has(value)) return;
     else if (quietPyType(value) === undefined) {
-        for (const key in value) if (stateOwned(value[key])) deepRead(value[key], new Set());
+        for (const key in value) {
+            const one = value[key];
+
+            if (stateOwned(one)) deepRead(one, new Set());
+        }
     } else {
         for (const one of storedFields(value)) if (stateOwned(one)) deepRead(one, new Set());
     }
