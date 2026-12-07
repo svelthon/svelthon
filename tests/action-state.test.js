@@ -29,7 +29,8 @@ const SCALARS = ['int', 'float', 'str', 'bytes', 'bytearray'].map((base) => `cou
 const COUNTED = [...CONTAINERS, ...SCALARS];
 const KINDS = [
     'direct', 'list', 'dict', 'nested', 'instance', 'slots', 'mixed', 'local', 'listbox', 'dictbox', 'tuplebox', 'listslots',
-    'gauged', 'inherited', ...COUNTED
+    'gauged', 'inherited', ...COUNTED, 'boxlist', 'boxdict', 'boxtuple', 'slottedlist', 'boxgauged', 'wrapped',
+    'wrappedlist', 'wrappeddict', 'wrappedbox', 'boxwrapped', 'held', 'heldbox'
 ];
 
 const READS = {
@@ -47,7 +48,19 @@ const READS = {
     listslots: (value) => value[0].model.n,
     gauged: (value) => value[0].amount,
     inherited: (value) => value[0].amount,
-    ...Object.fromEntries(COUNTED.map((kind) => [kind, (value) => value[0].amount]))
+    ...Object.fromEntries(COUNTED.map((kind) => [kind, (value) => value[0].amount])),
+    boxlist: (value) => value.model[0].n,
+    boxdict: (value) => value.model.child.n,
+    boxtuple: (value) => value.model[0].n,
+    slottedlist: (value) => value.model[0].n,
+    boxgauged: (value) => value.model[0].amount,
+    wrapped: (value) => value.rows[0].n,
+    wrappedlist: (value) => value[0].rows[0].n,
+    wrappeddict: (value) => value.item.rows[0].n,
+    wrappedbox: (value) => value[0].rows.model.n,
+    boxwrapped: (value) => value.model[0].rows[0].n,
+    held: (value) => value.rows[0].n,
+    heldbox: (value) => value.rows.model.n
 };
 
 const LAST = { local: ['local', 'update', 2], inherited: ['inherited', 'install', 1] };

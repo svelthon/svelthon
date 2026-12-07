@@ -4,6 +4,12 @@
     let { Child, observe, report, python_action } = $props();
     let model = $state({ n: 1 });
     let child;
+    const wrap = (rows) => ({ rows });
+    const hold = (rows) => {
+        const held = $state({ rows });
+
+        return held;
+    };
 
     export function bump() {
         model.n += 1;
@@ -14,4 +20,4 @@
     }
 </script>
 
-<Child {model} {observe} {report} {python_action} bind:this={child} />
+<Child {model} {observe} {report} {wrap} {hold} {python_action} bind:this={child} />

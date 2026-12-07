@@ -10,8 +10,10 @@
     // ActionState in Svelte: its containers are states of its own, and its
     // instance a class's. The prop is read once, by a function, as the Python
     // child reads it once.
-    let { model, observe, report, python_action = false } = $props();
+    let { model, observe, report, wrap, hold, python_action = false } = $props();
     const given = () => model;
+    const wrapper = () => wrap;
+    const holder = () => hold;
     let rows = $state([given()]);
     let record = $state({ child: given() });
     let nested = $state({ child: { inner: given() } });
@@ -71,6 +73,28 @@
     let countedstr = $state([new CountedString('a')]);
     let countedbytes = $state([new CountedBytes([97])]);
     let countedbytearray = $state([new CountedBytes([97])]);
+    const boxlistRows = $state([given()]);
+    const boxdictRecord = $state({ child: given() });
+    const boxtupleRows = $state([given()]);
+    const slottedlistRows = $state([given()]);
+    const boxgaugedRows = $state([new Gauge()]);
+    const wrappedRows = $state([given()]);
+    let boxlist = new Box(boxlistRows);
+    let boxdict = new Box(boxdictRecord);
+    let boxtuple = new Box(boxtupleRows);
+    let slottedlist = new Box(slottedlistRows);
+    let boxgauged = new Box(boxgaugedRows);
+    let wrapped = wrapper()(wrappedRows);
+    const wrappedlistRows = $state([given()]);
+    const wrappeddictRows = $state([given()]);
+    const boxwrappedInner = $state([given()]);
+    const boxwrappedRows = $state([wrapper()(boxwrappedInner)]);
+    let wrappedlist = $state([wrapper()(wrappedlistRows)]);
+    let wrappeddict = $state({ item: wrapper()(wrappeddictRows) });
+    let wrappedbox = $state([wrapper()(new Box(given()))]);
+    let boxwrapped = new Box(boxwrappedRows);
+    let held = holder()([given()]);
+    let heldbox = holder()(new Box(given()));
 
     export function bump_local() {
         local[0].n += 1;
@@ -100,4 +124,16 @@
 <div data-k="countedstr" use:observe={countedstr}></div>
 <div data-k="countedbytes" use:observe={countedbytes}></div>
 <div data-k="countedbytearray" use:observe={countedbytearray}></div>
+<div data-k="boxlist" use:observe={boxlist}></div>
+<div data-k="boxdict" use:observe={boxdict}></div>
+<div data-k="boxtuple" use:observe={boxtuple}></div>
+<div data-k="slottedlist" use:observe={slottedlist}></div>
+<div data-k="boxgauged" use:observe={boxgauged}></div>
+<div data-k="wrapped" use:observe={wrapped}></div>
+<div data-k="wrappedlist" use:observe={wrappedlist}></div>
+<div data-k="wrappeddict" use:observe={wrappeddict}></div>
+<div data-k="wrappedbox" use:observe={wrappedbox}></div>
+<div data-k="boxwrapped" use:observe={boxwrapped}></div>
+<div data-k="held" use:observe={held}></div>
+<div data-k="heldbox" use:observe={heldbox}></div>
 <p>{model.n}|{rows[0].n}|{record.child.n}|{nested.child.inner.n}|{box.model.n}|{slotted.model.n}|{mixed.model.n}|{local[0].n}</p>

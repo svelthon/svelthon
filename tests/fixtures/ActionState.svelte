@@ -5,6 +5,8 @@
 model: object
 observe: object
 report: object
+wrap: object
+hold: object
 python_action: bool = False
 
 class Box:
@@ -55,6 +57,21 @@ tuplebox = (Box(model),)
 listslots = [Slotted(model)]
 gauged = [Gauge()]
 inherited = [Inherited()]
+# The container at the top of an instance, or of an object of JavaScript's
+# that holds its view.
+boxlist = Box([model])
+boxdict = Box({"child": model})
+boxtuple = Box((model,))
+slottedlist = Slotted([model])
+boxgauged = Box([Gauge()])
+wrapped = wrap([model])
+# Python's under JavaScript's, in a container of Python's or in a state.
+wrappedlist = [wrap([model])]
+wrappeddict = {"item": wrap([model])}
+wrappedbox = [wrap(Box(model))]
+boxwrapped = Box([wrap([model])])
+held = hold([model])
+heldbox = hold(Box(model))
 countedlist = counted(list, [1])
 counteddict = counted(dict, {"a": 1})
 countedset = counted(set, {1})
@@ -83,6 +100,24 @@ def number(kind, value):
         return value[0]["n"]
     if kind in ("gauged", "inherited") or kind.startswith("counted"):
         return value[0].amount
+    if kind in ("boxlist", "boxtuple", "slottedlist"):
+        return value.model[0].n
+    if kind == "boxdict":
+        return value.model["child"].n
+    if kind == "boxgauged":
+        return value.model[0].amount
+    if kind in ("wrapped", "held"):
+        return value.rows[0].n
+    if kind == "wrappedlist":
+        return value[0].rows[0].n
+    if kind == "wrappeddict":
+        return value["item"].rows[0].n
+    if kind == "wrappedbox":
+        return value[0].rows.model.n
+    if kind == "boxwrapped":
+        return value.model[0].rows[0].n
+    if kind == "heldbox":
+        return value.rows.model.n
     return value[0].n
 
 
@@ -127,4 +162,16 @@ def bump_local():
 <div data-k="countedstr" use:chosen={countedstr}></div>
 <div data-k="countedbytes" use:chosen={countedbytes}></div>
 <div data-k="countedbytearray" use:chosen={countedbytearray}></div>
+<div data-k="boxlist" use:chosen={boxlist}></div>
+<div data-k="boxdict" use:chosen={boxdict}></div>
+<div data-k="boxtuple" use:chosen={boxtuple}></div>
+<div data-k="slottedlist" use:chosen={slottedlist}></div>
+<div data-k="boxgauged" use:chosen={boxgauged}></div>
+<div data-k="wrapped" use:chosen={wrapped}></div>
+<div data-k="wrappedlist" use:chosen={wrappedlist}></div>
+<div data-k="wrappeddict" use:chosen={wrappeddict}></div>
+<div data-k="wrappedbox" use:chosen={wrappedbox}></div>
+<div data-k="boxwrapped" use:chosen={boxwrapped}></div>
+<div data-k="held" use:chosen={held}></div>
+<div data-k="heldbox" use:chosen={heldbox}></div>
 <p>{model.n}|{rows[0].n}|{record["child"].n}|{nested["child"]["inner"].n}|{box.model.n}|{slotted.model.n}|{mixed.model.n}|{local[0]["n"]}</p>

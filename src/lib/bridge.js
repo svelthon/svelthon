@@ -1892,12 +1892,18 @@ const PLAIN_PROTOTYPES = new Set([Object.prototype, Array.prototype, Map.prototy
 
 // Svelte's `deep_read`: every object reached is read to its end, a Date by its
 // time and an instance of a class of its own by its prototype's getters, so
-// the effect reading it follows each change inside it. An object of Python's
-// is not walked, its engine's own fields with it: what Python changes in it
-// is followed already.
-const deepRead = (value, visited) => {
+// the effect reading it follows each change inside it. An object of Python's,
+// as it is or through its view, is walked as stored (`heldStates`), never by
+// its engine's own fields: left unwalked, `[wrap([model])]` or a state holding
+// a list's view followed `model` no more.
+const deepRead = (value, visited, accessors = new Map()) => {
     if (typeof value !== 'object' || value === null || value instanceof EventTarget || visited.has(value)) return;
-    if (VIEWED.has(value) || (!stateOwned(value) && quietPyType(value) !== undefined)) return;
+    if (VIEWED.has(value) || (!stateOwned(value) && quietPyType(value) !== undefined)) {
+        const python = VIEWED.has(value) ? pyBind(value) : value;
+
+        if (pyContainer(python) || authoredType(python) !== undefined) heldStates(python, visited, accessors);
+        return;
+    }
 
     visited.add(value);
 
@@ -1905,7 +1911,7 @@ const deepRead = (value, visited) => {
 
     for (const key in value) {
         try {
-            deepRead(value[key], visited);
+            deepRead(value[key], visited, accessors);
         } catch {
             // Read on, as Svelte does.
         }
@@ -1973,7 +1979,7 @@ const heldStates = (value, visited, accessors = new Map()) => {
         if (typeof one !== 'object' || one === null) return;
 
         if (pyContainer(one) || authoredType(one) !== undefined) heldStates(one, visited, accessors);
-        else deepRead(one, visited);
+        else deepRead(one, visited, accessors);
     };
 
     if (Array.isArray(value)) for (const one of value) visit(one);
@@ -1993,26 +1999,39 @@ const heldStates = (value, visited, accessors = new Map()) => {
     }
 };
 
+// A state read to its end, and whether `value` was one. A Python list, tuple or
+// dict is a state here, as `$state` is there, held as it is or through its
+// view.
+const readHeld = (value) => {
+    if (typeof value !== 'object' || value === null) return false;
+    if (stateOwned(value)) {
+        deepRead(value, new Set());
+        return true;
+    }
+
+    const python = VIEWED.has(value) ? pyBind(value) : value;
+
+    if (!pyContainer(python)) return false;
+    heldStates(python, new Set());
+    return true;
+};
+
 // Svelte's `deep_read_state`, which an action's effect runs on its value: a
 // state is read to its end, and any other object only for the states it holds
-// at its top, an array not at all. A Python list, tuple or dict is a state
-// here, as `$state` is there. Each property read once, as Svelte reads it: read
+// at its top, an array not at all. At its top as at the value: `Box([model])`
+// followed `model` no more. Each property read once, as Svelte reads it: read
 // twice, a getter answering a state, then another value, left the state unread,
 // and the action missed its next `update`.
-const readState = (value) => {
-    if (typeof value !== 'object' || value === null || value instanceof EventTarget) return;
+const readState = (given) => {
+    if (typeof given !== 'object' || given === null || given instanceof EventTarget) return;
 
-    if (stateOwned(value)) deepRead(value, new Set());
-    else if (pyContainer(value)) heldStates(value, new Set());
-    else if (Array.isArray(value) || VIEWED.has(value)) return;
-    else if (quietPyType(value) === undefined) {
-        for (const key in value) {
-            const one = value[key];
+    const value = VIEWED.has(given) ? pyBind(given) : given;
 
-            if (stateOwned(one)) deepRead(one, new Set());
-        }
+    if (readHeld(value) || Array.isArray(value)) return;
+    if (quietPyType(value) === undefined) {
+        for (const key in value) readHeld(value[key]);
     } else {
-        for (const one of storedFields(value)) if (stateOwned(one)) deepRead(one, new Set());
+        for (const one of storedFields(value)) readHeld(one);
     }
 };
 
