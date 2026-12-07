@@ -1745,14 +1745,6 @@ const transportWrapper = (real, key) =>
 // is never handed.
 const forServer = (context) => context?.environment !== undefined && context.environment.name !== 'client';
 
-// What a `.remote.py` imports of `$app/server` on the server: SvelteKit's own,
-// its four remote functions taking the Python function they declare through
-// the bridge's relay (`remoteHelper`), which hands SvelteKit what the browser
-// reads of each answer where a page of the server reads it, outside a remote
-// request.
-const KIT_SERVER = '$app/server';
-const REMOTE_SERVER = '\0svelthon-remote-server?';
-
 // Whether Node finds this plugin's own package by the name `svelthon` from a
 // directory, as it will from a server built there: by its own resolver where
 // it has it (`findPackageJSON`, Node 22.14 and 23.2), and before it by the
@@ -1776,211 +1768,6 @@ const ownPackageFrom = (root) => {
         return false;
     }
 };
-
-const remoteServer = (real) =>
-    [
-        `export * from ${JSON.stringify(real)};`,
-        `import { query as __brycomp_query, command as __brycomp_command, form as __brycomp_form, prerender as __brycomp_prerender, getRequestEvent as __brycomp_event } from ${JSON.stringify(real)};`,
-        `import { remoteHelper as __brycomp_remote } from 'svelthon/bridge';`,
-        `const __brycomp_inRemote = () => { try { return __brycomp_event().isRemoteRequest === true; } catch { return false; } };`,
-        `export const query = __brycomp_remote(__brycomp_query, __brycomp_inRemote);`,
-        `export const command = __brycomp_remote(__brycomp_command, __brycomp_inRemote);`,
-        `export const form = __brycomp_remote(__brycomp_form, __brycomp_inRemote);`,
-        `export const prerender = __brycomp_remote(__brycomp_prerender, __brycomp_inRemote);`
-    ].join('\n');
-
-// A JavaScript server module's `load`, `+page.server.js` or `.ts`, wrapped by
-// the transport's relay (`serverLoad`): its page reads on the server what the
-// browser reads of the Python values it returns. The binding the module exports
-// as `load` is exported no more, its wrapper is in its place: a declaration
-// binding `load`, a list naming one, re-exported from another module or not,
-// or a module it re-exports all of. Read by Svelte's own parser, TypeScript
-// included, so that a `load` in a comment or a string is none. The wrapper
-// reads the binding at each call (`liveLoad`), as SvelteKit reads the export at
-// each request: a module that binds `load` again is served the new one.
-const SERVER_ROUTE = /[/\\]\+(?:page|layout)\.server\.[cm]?[jt]s$/;
-const SCRIPT_OPEN = '<script lang="ts">';
-
-// The names a declaration binds: a plain name, or each one a pattern holds.
-const boundNames = (pattern) => {
-    switch (pattern?.type) {
-        case 'Identifier':
-            return [pattern.name];
-        case 'ObjectPattern':
-            return pattern.properties.flatMap((one) => boundNames(one.type === 'RestElement' ? one.argument : one.value));
-        case 'ArrayPattern':
-            return pattern.elements.flatMap(boundNames);
-        case 'AssignmentPattern':
-            return boundNames(pattern.left);
-        case 'RestElement':
-            return boundNames(pattern.argument);
-    }
-    return [];
-};
-
-const specifierName = (name) => (name.type === 'Identifier' ? name.name : name.value);
-
-// How a statement of a module binds `name`, if it does: a function declared,
-// from the module's start; `var`, `let`, `const` or a class, from the end of
-// the statement (`after`).
-const boundBy = (statement, name, end) => {
-    const declared = statement.type === 'ExportNamedDeclaration' ? statement.declaration : statement;
-
-    if (declared?.type === 'FunctionDeclaration') return declared.id?.name === name ? { kind: 'function' } : undefined;
-    if (declared?.type === 'ClassDeclaration') return declared.id?.name === name ? { kind: 'let', after: end(statement) } : undefined;
-    if (declared?.type === 'VariableDeclaration' && declared.declarations.some((one) => boundNames(one.id).includes(name))) {
-        return { kind: declared.kind, after: end(statement) };
-    }
-
-    return undefined;
-};
-
-// The re-exports of a module that re-exports all of others, by its file.
-const STARS = '?svelthon-stars';
-const STARRED = new Map();
-
-const starredModule = (id) => (STARRED.get(id.slice(0, -STARS.length)) ?? []).map((from) => `export * from ${from};`).join('\n');
-
-// Each server route as the parser reads it: a text searched for `export *`
-// missed `export /* … */ *`, and the page read Python's values as the server
-// holds them.
-function withServerLoad(code, id) {
-    if (id.endsWith(STARS) || !SERVER_ROUTE.test(splitQuery(id)[0])) return undefined;
-
-    let body;
-
-    try {
-        body = parse(`${SCRIPT_OPEN}${code.replaceAll('</script', '</scrip_')}</script>`, { modern: true }).instance?.content.body;
-    } catch {
-        return undefined;
-    }
-
-    const at = (node) => node.start - SCRIPT_OPEN.length;
-    const end = (node) => node.end - SCRIPT_OPEN.length;
-    const edits = [];
-    const appended = [];
-    const stars = [];
-    let local;
-    // How the `load` is bound (`boundBy`): a function, from the module's
-    // start, or a binding of `var`, `let` or `const`, and the end of its
-    // statement.
-    let binding = { kind: 'function' };
-
-    for (const node of body ?? []) {
-        if (node.exportKind === 'type' || local !== undefined) continue;
-        if (node.type === 'ExportAllDeclaration') {
-            if (node.exported === null) stars.push(code.slice(at(node.source), end(node.source)));
-            continue;
-        }
-        if (node.type !== 'ExportNamedDeclaration') continue;
-
-        const { declaration, specifiers, source } = node;
-
-        if (declaration) {
-            const names =
-                declaration.type === 'FunctionDeclaration'
-                    ? [declaration.id?.name]
-                    : declaration.type === 'VariableDeclaration'
-                      ? declaration.declarations.flatMap((one) => boundNames(one.id))
-                      : [];
-
-            if (!names.includes('load')) continue;
-
-            const others = names.filter((name) => name !== 'load');
-
-            local = 'load';
-            binding = boundBy(node, 'load', end);
-            edits.push([at(node), at(declaration), '']);
-            if (others.length > 0) appended.push(`export { ${others.join(', ')} };`);
-            continue;
-        }
-
-        // A type re-exported under the name, `export { type Payload as load }`,
-        // is no load: taken for one, its value was imported, which the module
-        // has not, and the build stopped.
-        const one = specifiers.find((spec) => specifierName(spec.exported) === 'load' && spec.exportKind !== 'type');
-
-        if (one === undefined) continue;
-
-        const from = source ? ` from ${code.slice(at(source), end(source))}` : '';
-        const rest = specifiers.filter((spec) => spec !== one).map((spec) => code.slice(at(spec), end(spec)));
-        const kept = rest.length > 0 ? `export { ${rest.join(', ')} }${from};` : '';
-
-        if (source === null) {
-            local = specifierName(one.local);
-            binding = body.map((statement) => boundBy(statement, local, end)).find((found) => found !== undefined) ?? binding;
-            edits.push([at(node), end(node), kept]);
-        } else {
-            // Imported where the export stood, in the order the route imports
-            // its modules: imported first, it ran before a module imported
-            // ahead of it that sets what it reads as it starts.
-            local = '__brycomp_svelthon_route_load';
-            edits.push([at(node), end(node), `import { ${code.slice(at(one.local), end(one.local))} as ${local} }${from};${kept}`]);
-        }
-    }
-
-    // Exported by a module it re-exports all of: read off a module that does
-    // nothing but re-export them (`STARS`), which the module system resolves
-    // as it resolves this one, a `load` two of them export differently left out.
-    // None exported is none (`exported`): a relay would have SvelteKit ask the
-    // server for data at each navigation, a module of shared options among them.
-    let exported;
-
-    if (local === undefined && stars.length > 0) {
-        STARRED.set(splitQuery(id)[0], stars);
-        appended.push(`import * as __brycomp_svelthon_stars from ${JSON.stringify(splitQuery(id)[0] + STARS)};`);
-        local = '__brycomp_svelthon_stars.load';
-        exported = `'load' in __brycomp_svelthon_stars`;
-    }
-
-    if (local === undefined) return undefined;
-
-    const out = new MagicString(code);
-
-    for (const [start, stop, text] of edits) out.overwrite(start, stop, text);
-
-    // Told SvelteKit's analysis of the build (`building`), which runs the
-    // module to tell a page that has server data (`liveLoad`).
-    const relayed = `__brycomp_svelthon_liveLoad(() => ${local}, __brycomp_svelthon_building)`;
-    let exporting;
-
-    // Bound as the module binds its `load`, to a module in a cycle with the
-    // route that reads it as it starts. A function, by a function declared,
-    // one from the module's start, which calls the `load` itself until the
-    // relay is set: exported at the module's end, it was none there, and a
-    // call threw. One of another module, whose binding no reading of this one
-    // tells, the same. None once the relay is set where SvelteKit's analysis
-    // finds none, the function's binding written `undefined`, as the export
-    // follows.
-    if (binding.kind === 'function') {
-        exporting = [
-            'var __brycomp_svelthon_relay;',
-            `function __brycomp_svelthon_load(...args) { return (__brycomp_svelthon_relay ?? ${local}).apply(this, args); }`,
-            `__brycomp_svelthon_relay = ${exported === undefined ? relayed : `${exported} ? ${relayed} : undefined`};`,
-            'if (__brycomp_svelthon_relay === undefined) __brycomp_svelthon_load = undefined;'
-        ];
-    } else {
-        // One of `var`, none until its line, and of `let` or `const`,
-        // unreadable until then: relayed by a binding of the same kind, from
-        // its line, and set again at the module's end as above. Relayed by a
-        // function, it was one before its line, which a module checking it
-        // called, and the call threw.
-        out.appendLeft(binding.after, `\n${binding.kind === 'var' ? 'var' : 'let'} __brycomp_svelthon_load = __brycomp_svelthon_liveLoad(() => ${local});`);
-        exporting = [`__brycomp_svelthon_load = ${relayed};`];
-    }
-
-    out.append(
-        [
-            '',
-            ...appended,
-            `import { liveLoad as __brycomp_svelthon_liveLoad } from ${JSON.stringify(transportFile())};`,
-            `import { building as __brycomp_svelthon_building } from '$app/env';`,
-            ...exporting,
-            `export { __brycomp_svelthon_load as load };`
-        ].join('\n')
-    );
-    return rewritten(out, id);
-}
 
 // A module the plugin rewrote, with its map: rewritten as a text alone, a
 // stack named lines of what Node ran, which the file has not.
@@ -2245,11 +2032,6 @@ export function svelthon(options = {}) {
     // this plugin's project.
     const filed = (id) => generated.get(/\?body=/.test(id) ? id : key(id));
 
-    // Whether a module is Python's: a `.py` file, or the body of one, served
-    // under an id of its own that names the file it was compiled from.
-    const pythonImporter = (importer) =>
-        splitQuery(importer)[0].endsWith('.py') || (importer.startsWith('\0') && generated.get(key(importer.slice(1)))?.file !== undefined);
-
     // Whether a change of a file leaves it as it was compiled from
     // (`compiledAsBefore`), asked once per change, its `timestamp`, which Vite
     // hands every environment alike (`hotUpdate`).
@@ -2284,15 +2066,6 @@ export function svelthon(options = {}) {
     // `cart_impl.py` is a store. Taken for its target, the module was compiled
     // as `settings_dev`, and `import config` found no module of its name.
     let preserveSymlinks = false;
-
-    // What a `.remote.py`'s `$app/server` reaches this plugin as: SvelteKit's
-    // alias makes a path of `$app` before `resolveId` is asked
-    // (`configResolved`).
-    let kitServer = KIT_SERVER;
-
-    // Whether SvelteKit's plugins build the application (`configResolved`):
-    // without them a module named as a route is one like any other.
-    let kit = false;
 
     let building = false;
     let throughSvelthon;
@@ -2601,10 +2374,6 @@ export function svelthon(options = {}) {
             // application's own files refused.
             config.server?.fs?.allow?.push(...served());
 
-            const app = [config.resolve?.alias ?? []].flat().find((one) => one.find === '$app')?.replacement;
-
-            if (typeof app === 'string') kitServer = `${app}/server`;
-
             // SvelteKit hands Vite's scan its route modules by a pattern of its
             // own, `+*.{svelte,js,ts}`, whatever `moduleExtensions` names: what a
             // `+page.py` brought was found at its first visit. Its pattern, for
@@ -2616,8 +2385,6 @@ export function svelthon(options = {}) {
             }
 
             const names = config.plugins.map((one) => one.name);
-
-            kit = names.some((name) => name.startsWith('vite-plugin-sveltekit'));
 
             if (names.indexOf('vite-plugin-sveltekit-guard') > names.indexOf('svelthon:modules')) {
                 throw new Error(
@@ -2676,19 +2443,6 @@ export function svelthon(options = {}) {
                 return this.resolve(specifier, importer, { skipSelf: true }).then((real) => (real ? wrapper + real.id : real));
             }
 
-            // A Python module's `$app/server`, by its name or by the path
-            // SvelteKit's alias makes of it before this hook is asked
-            // (`kitServer`): asked by the name alone, the remote functions
-            // stayed SvelteKit's own, and a page the server rendered read the
-            // raw answer where the browser read it rebuilt. Told by its text,
-            // and not by resolving `$app/server` here, which the alias handed
-            // back to this hook without end. Any Python module's, a
-            // `.remote.py`'s or the body of one a remote module imports: a
-            // factory there made the remote functions SvelteKit's own.
-            if ((specifier === KIT_SERVER || specifier === kitServer) && importer !== undefined && pythonImporter(importer)) {
-                return this.resolve(specifier, importer, { skipSelf: true }).then((real) => (real ? REMOTE_SERVER + real.id : real));
-            }
-
             // A component's import of itself is the module that imports it, as
             // it was asked for (`announced`).
             if (specifier === SELF && importer !== undefined) return importer;
@@ -2708,8 +2462,6 @@ export function svelthon(options = {}) {
             if (id.startsWith('.') || id.startsWith('/')) return pyFile(id, importer) + (isRemote(id) ? '' : query);
         },
         load(id) {
-            if (id.startsWith(REMOTE_SERVER)) return remoteServer(id.slice(REMOTE_SERVER.length));
-            if (id.endsWith(STARS)) return starredModule(id);
             // The browser asks for the server's by its id on a dev server,
             // `/@id/__x00__svelthon-transport-server?…`: refused, its key
             // with it.
@@ -2772,12 +2524,11 @@ export function svelthon(options = {}) {
         },
 
         // The client's manifest SvelteKit generates, its hooks' `transport`
-        // given Python's first (`withPythonTransport`); and a JavaScript server
-        // module's `load` (`withServerLoad`), SvelteKit's alone: relayed in a
-        // plain Svelte application, it imported SvelteKit's `$app/env`, and the
-        // build failed.
+        // given Python's first (`withPythonTransport`). A route of JavaScript's
+        // is left as it is: SvelteKit hands its page the data its `load()`
+        // returns, and the transport writes it for the browser.
         transform(code, id) {
-            return withPythonTransport(code, id) ?? (kit ? withServerLoad(code, id) : undefined);
+            return withPythonTransport(code, id);
         },
 
         // A component's generated code lives in its own module, which Vite has

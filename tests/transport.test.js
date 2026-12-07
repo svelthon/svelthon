@@ -4,9 +4,13 @@
 // sharing and the cycles, an instance of the class it was (`transport.js`).
 import { test, expect, vi } from 'vitest';
 import * as devalue from 'devalue';
-import { transport, codecLoaded, serverLoad, liveLoad, applicationTransport, rebuilt } from '../src/lib/transport.js';
+import { transport, codecLoaded, applicationTransport, rebuilt } from '../src/lib/transport.js';
 import { pickled, unpickled } from 'bryntime';
-import { __brycomp_pybridge, pyBind, routeLoad, routeServerLoad, routeActions, routeData, remoteHelper } from '../src/lib/bridge.js';
+import { __brycomp_pybridge, pyBind, routeLoad, routeServerLoad, routeActions, routeData } from '../src/lib/bridge.js';
+
+// A `load()` of a JavaScript server module as SvelteKit calls it: awaited, its
+// data handed to the page as it returned it, and written by the transport.
+const serverLoad = (load) => async (event) => load(event);
 import {
     values,
     shared_complex,
@@ -326,8 +330,8 @@ test.for([
 // An object with a key that is a `Symbol`, which devalue refuses, `Cannot
 // stringify POJOs with symbolic keys`, is refused where its Python values cross
 // together too: the group made of it dropped the key and the page showed
-// without it. Refused as the data of a request and as the `load()` returns for
-// the page; one devalue takes, its symbol not enumerable, crosses.
+// without it. Refused as the data of a request and as the page's script;
+// one devalue takes, its symbol not enumerable, crosses.
 test('a JavaScript object with a symbol key around Python values is refused as devalue refuses it', async () => {
     const caption = Symbol('caption');
     const returned = () => ({ payload: { [caption]: 'shown', one, two } });
@@ -335,7 +339,7 @@ test('a JavaScript object with a symbol key around Python values is refused as d
     const refused = /Cannot stringify POJOs with symbolic keys/;
 
     expect(() => viaJson(returned())).toThrow(refused);
-    await expect(serverLoad(returned)({})).rejects.toThrow(refused);
+    expect(() => viaScript({ type: 'data', data: returned(), uses: {} })).toThrow(refused);
 
     const data = viaJson(hidden);
 
@@ -372,26 +376,24 @@ test('a group read before the codec is there is copies, each read by Python as i
     expect(shown($B.$getitem($B.$getitem(routeData(nested), 'deep'), 'value'))).toBe('Point:Point(3)');
 });
 
-// The data of a server's `load()` for a page it renders, which crosses, its page
-// reads there too as the browser reads it, the value pickle carries, and the
-// browser rebuilds it from the very structure the server rebuilt it from: a
-// reduction that hands over another value at each pass reads the same. A
-// universal `load()`'s, which never crosses, is read as it was returned, and so
-// is the data of a data request, where no page renders. What pickle refuses is
-// refused at the `load()`, in its words. Data no copy of could differ from is
-// the value itself, a store the module keeps among them, its structure made
-// at each `load()`.
-test('a server’s load() hands its page the value pickle carries, a universal one what it returned', async () => {
+// The data of a server's `load()` its page reads on the server as the `load()`
+// returned it, as SvelteKit hands a page its data, and the browser reads what
+// pickle rebuilds of it: a reduction that loses a change shows it on the
+// server and not in the browser, and one that hands over another value at each
+// pass is rebuilt once. A universal `load()`'s alike. What pickle refuses is
+// refused as SvelteKit writes the data, in its words. Data the module keeps, a
+// store, is the page's data itself, its structure made as it crosses.
+test('a server’s load() hands its page the data it returned, which the browser reads as pickle rebuilds it', async () => {
     const seen = (data) => String($B.$getattr(pyBind(data.reduced), 'seen'));
     const server = await routeServerLoad(lossy, 'lossy — transport')({});
     const counted = (data) => String($B.$getattr(pyBind(data.bumped), 'n'));
     const once = await routeServerLoad(bumped, 'bumped — transport')({});
+    const refused = await routeServerLoad(unpicklable, 'unpicklable — transport')({});
 
-    expect([seen(server), seen(await routeLoad(lossy, 'lossy — transport')({}))]).toEqual(['kept', 'changed']);
-    expect(seen(await routeServerLoad(lossy, 'lossy — transport')({ isDataRequest: true }))).toBe('changed');
+    expect([seen(server), seen(await routeLoad(lossy, 'lossy — transport')({}))]).toEqual(['changed', 'changed']);
     expect(seen(viaScript({ type: 'data', data: server, uses: {} }).data)).toBe('kept');
-    expect([counted(once), counted(viaScript({ type: 'data', data: once, uses: {} }).data)]).toEqual(['2', '2']);
-    await expect(routeServerLoad(unpicklable, 'unpicklable — transport')({})).rejects.toThrow(/Can't pickle/);
+    expect([counted(once), counted(viaScript({ type: 'data', data: once, uses: {} }).data)]).toEqual(['1', '2']);
+    expect(() => viaScript({ type: 'data', data: refused, uses: {} })).toThrow(/Can't pickle/);
 
     const rows = $B.$getitem(pyBind(STORE), 'rows');
     const store = await routeServerLoad(stored, 'stored — transport')({});
@@ -424,36 +426,19 @@ test('a refusal the transport throws has its place in the data, which SvelteKit 
     expect([caught?.path, String(caught?.message)]).toEqual(['', expect.stringMatching(/Can't pickle/)]);
 });
 
-// A `load()` of a JavaScript server module returning Python values: its page
-// reads on the server what the browser reads, one value or a group of them,
-// what they share still shared; the data of a data request as it was.
-test('a JavaScript server load() hands its page the Python values it returns as the browser reads them', async () => {
+// A `load()` of a JavaScript server module returning Python values, which
+// SvelteKit hands its page as it returned them: the page on the server reads
+// the values themselves, and the browser what pickle rebuilds of them, one
+// value or a group, what they share still shared.
+test('a JavaScript server load() hands its page the Python values it returns, and the browser their copies', async () => {
     const seen = (one) => String($B.$getattr(pyBind(one), 'seen'));
-    const returned = () => ({ reduced: remote_lossy().reduced, label: 'js' });
-    const grouped = async () => ({ one, two, reduced: remote_lossy().reduced });
-    const single = await serverLoad(returned)({});
-    const group = await serverLoad(grouped)({});
+    const browser = (data) => viaScript({ type: 'data', data, uses: {} }).data;
+    const single = await serverLoad(() => ({ reduced: remote_lossy().reduced, label: 'js' }))({});
+    const group = await serverLoad(async () => ({ one, two, reduced: remote_lossy().reduced }))({});
+    const crossed = browser(group);
 
-    expect([seen(single.reduced), single.label, seen((await serverLoad(returned)({ isDataRequest: true })).reduced)]).toEqual(['kept', 'js', 'changed']);
-    expect([seen(group.reduced), group.one.list === group.two.list]).toEqual(['kept', true]);
-    expect(seen(viaScript({ type: 'data', data: group, uses: {} }).data.reduced)).toBe('kept');
-    expect(seen(viaJson({ data: single }).data.reduced)).toBe('kept');
-
-    // Handed by a getter, at the top or deeper: the walk preparing the page
-    // calls none, as the walk ahead of devalue, and the page on the server
-    // reads the value the server holds, where the browser reads its copy.
-    const behind = await serverLoad(() => ({
-        get reduced() {
-            return remote_lossy().reduced;
-        },
-        nested: {
-            get reduced() {
-                return remote_lossy().reduced;
-            }
-        }
-    }))({});
-
-    expect([seen(behind.reduced), seen(behind.nested.reduced)]).toEqual(['changed', 'changed']);
+    expect([seen(single.reduced), single.label, seen(viaJson({ data: single }).data.reduced)]).toEqual(['changed', 'js', 'kept']);
+    expect([seen(group.reduced), seen(crossed.reduced), crossed.one.list === crossed.two.list]).toEqual(['changed', 'kept', true]);
 
     // A Map whose iterator hands pairs that are no arrays, each read as
     // devalue reads it, `[key, value]`: flattened, the pair was taken whole,
@@ -465,30 +450,12 @@ test('a JavaScript server load() hands its page the Python values it returns as 
         for (const [key, value] of pairs()) yield Object.assign(Object.create({ *[Symbol.iterator]() { yield this[0]; yield this[1]; } }), { 0: key, 1: value });
     };
 
-    expect(seen((await serverLoad(() => ({ paired }))({})).paired.get('report'))).toBe('kept');
+    expect(seen(browser({ paired }).paired.get('report'))).toBe('kept');
 
-    // No code of the author's run before the page, which runs a getter itself
-    // as SvelteKit's merge does: run by the walk too, a getter ran twice,
-    // `ticket 2` where SvelteKit shows `ticket 1`. Among Python values, the
-    // group writes the data once, as devalue does, an iterator walked by it
-    // alone, and the page reads what it wrote.
+    // Written once, as devalue writes data: a getter among Python values read
+    // by the group alone, and a Map's iterator walked by it alone.
     let reads = 0;
     let walks = 0;
-    const counted = (extra) =>
-        serverLoad(() => ({
-            ...extra,
-            get ticket() {
-                reads += 1;
-                return reads;
-            }
-        }))({});
-    const plain = await counted({});
-    const plainSeen = [reads, plain.ticket];
-
-    reads = 0;
-
-    const mixed = await counted({ reduced: remote_lossy().reduced });
-    const mixedSeen = [mixed.ticket, mixed.ticket, reads];
     const walked = new Map([['report', remote_lossy().reduced]]);
     const entries = walked[Symbol.iterator].bind(walked);
 
@@ -496,152 +463,17 @@ test('a JavaScript server load() hands its page the Python values it returns as 
         walks += 1;
         yield* entries();
     };
-    await serverLoad(() => ({ walked }))({});
 
-    expect([...plainSeen, ...mixedSeen, walks]).toEqual([0, 1, 1, 1, 1, 1]);
-
-    // A key `__proto__` the data holds as its own, as `JSON.parse` writes one,
-    // copied as a key: assigned, it set the copy's prototype, the page read
-    // `role` off it and devalue no longer saw the key it refuses.
-    const parsed = await serverLoad(() => JSON.parse('{"__proto__": {"role": "admin"}, "ok": 1}'))({});
-
-    expect([Object.hasOwn(parsed, '__proto__'), Object.getPrototypeOf(parsed) === Object.prototype, parsed.role]).toEqual([true, true, undefined]);
-
-    // And deeper, as SvelteKit spreads the data alone and lets the page read
-    // what lies under it: a getter of a nested object, of one holding itself
-    // or at an index, and the iterator of a Set of a class of its own, run by
-    // the page alone.
-    let deep = 0;
-    let bagWalks = 0;
-    const counter = () => ({
+    const written = browser({
+        reduced: remote_lossy().reduced,
+        walked,
         get ticket() {
-            deep += 1;
-            return deep;
+            reads += 1;
+            return reads;
         }
     });
-    const nested = await serverLoad(() => ({ nested: counter() }))({});
-    const nestedSeen = [deep, nested.nested.ticket];
 
-    deep = 0;
-
-    const looped = counter();
-
-    looped.self = looped;
-
-    const cycled = await serverLoad(() => looped)({});
-    const cycledSeen = [deep, cycled.self.ticket];
-
-    deep = 0;
-
-    const indexed = Object.defineProperty([0], 0, {
-        get() {
-            deep += 1;
-            return deep;
-        },
-        enumerable: true,
-        configurable: true
-    });
-    const paged = await serverLoad(() => ({ indexed }))({});
-    const indexedSeen = [deep, paged.indexed[0]];
-
-    class CountingSet extends Set {
-        *[Symbol.iterator]() {
-            bagWalks += 1;
-            yield* Set.prototype.values.call(this);
-        }
-    }
-
-    const bagged = await serverLoad(() => ({ bag: new CountingSet([1, 2]) }))({});
-    const baggedSeen = [bagWalks, [...bagged.bag], bagWalks];
-
-    expect([...nestedSeen, ...cycledSeen, ...indexedSeen, ...baggedSeen]).toEqual([0, 1, 0, 1, 0, 1, 0, [1, 2], 1]);
-
-    // The data made again for its `load()` holds every own property of the
-    // data, as the page SvelteKit hands the data itself to reads them: one not
-    // enumerable was dropped by a copy, and a getter kept as one.
-    const record = Object.defineProperty(
-        {
-            get ticket() {
-                return 1;
-            }
-        },
-        'title',
-        { value: 'Report', enumerable: false }
-    );
-    const pagedRecord = await serverLoad(() => record)({});
-
-    expect([pagedRecord.ticket, Object.getOwnPropertyDescriptor(pagedRecord, 'ticket').get !== undefined, pagedRecord.title, Object.getOwnPropertyDescriptor(pagedRecord, 'title')?.enumerable]).toEqual([
-        1,
-        true,
-        'Report',
-        false
-    ]);
-
-    // A symbol key among them, which devalue then refuses as SvelteKit's
-    // own data: copied by name alone, it was dropped and the data crossed.
-    const marked = Symbol('marked');
-    const symbolic = await serverLoad(() => ({ [marked]: 1, ...counter() }))({});
-
-    expect(symbolic[marked]).toBe(1);
-
-    // Under the data, each container the page reads is the one the `load()`
-    // returned, whatever it holds: copied, the page found neither the entries
-    // an iterator of its own skips, nor its class's methods, nor its private
-    // fields, nor a property beside the items of an array.
-    class Catalog extends Map {
-        *[Symbol.iterator]() {
-            for (const [title, stock] of Map.prototype.entries.call(this)) if (stock > 0) yield [title, stock];
-        }
-
-        summary() {
-            return `${this.size} titles`;
-        }
-    }
-
-    class InStock extends Set {
-        *[Symbol.iterator]() {
-            for (const one of Set.prototype.values.call(this)) if (one !== 'guide') yield one;
-        }
-    }
-
-    class Sorted extends Map {
-        #order = ['guide', 'atlas'];
-
-        *[Symbol.iterator]() {
-            for (const title of this.#order) yield [title, this.get(title)];
-        }
-    }
-
-    const listed = Object.defineProperty(Object.assign(['book'], { pageTotal: 42 }), 0, { get: () => 'book', enumerable: true, configurable: true });
-    const containers = {
-        catalog: new Catalog([['guide', 0], ['atlas', 3]]),
-        selection: new InStock(['guide', 'atlas']),
-        sorted: new Sorted([['atlas', 3], ['guide', counter()]]),
-        listed
-    };
-    const collections = await serverLoad(() => containers)({});
-
-    expect([
-        Object.keys(containers).every((name) => collections[name] === containers[name]),
-        collections.catalog.summary(),
-        collections.selection.has('guide'),
-        [...collections.sorted.keys()],
-        [...collections.sorted].map(([title]) => title),
-        collections.listed.pageTotal
-    ]).toEqual([true, '2 titles', true, ['atlas', 'guide'], ['guide', 'atlas'], 42]);
-
-    // And one object the data holds straight and in such a container is one
-    // to the page: its getter run, the page read a copy of it straight, and
-    // the original in the container.
-    const current = {
-        title: 'Atlas',
-        get stock() {
-            return 5;
-        }
-    };
-    const selected = await serverLoad(() => ({ current, catalog: new Catalog([['Atlas', current]]), favorites: new InStock([current]) }))({});
-
-    expect([selected.current === current, selected.catalog.get('Atlas') === selected.current, selected.favorites.has(selected.current)]).toEqual([true, true, true]);
+    expect([written.ticket, reads, walks]).toEqual([1, 1, 1]);
 
     // A Map holding Python values crosses in the order its iterator walks it,
     // as devalue writes it: read off its own entries, it crossed in theirs.
@@ -651,26 +483,18 @@ test('a JavaScript server load() hands its page the Python values it returns as 
         }
     }
 
-    const reversed = await serverLoad(() => ({ reversed: new Reversed([['guide', remote_lossy().reduced], ['atlas', remote_lossy().reduced]]) }))({});
+    expect([...browser({ reversed: new Reversed([['guide', remote_lossy().reduced], ['atlas', remote_lossy().reduced]]) }).reversed.keys()]).toEqual(['atlas', 'guide']);
 
-    expect([...reversed.reversed.keys()]).toEqual(['atlas', 'guide']);
-
-
-    // The dict of the data itself, a Python function's: as a Python `load()`'s.
-    const whole = await serverLoad(() => remote_lossy())({});
-
-    expect([seen(whole.reduced), seen(viaScript({ type: 'data', data: whole, uses: {} }).data.reduced)]).toEqual(['kept', 'kept']);
-
-    // And a value no copy of could differ from is that value.
+    // And a value the module keeps is that value on the server.
     const rows = await serverLoad(() => ({ rows: STORE.rows }))({});
 
     expect([pyBind(rows.rows) === $B.$getitem(pyBind(STORE), 'rows'), shown(viaJson({ data: rows }).data.rows)]).toEqual([true, 'list:[Point(1), Point(2)] cycle=False']);
 });
 
 // What a JavaScript `load()` keeps and returns at each request, empty at first
-// and later holding Python values, is walked as it is at each return: its page
-// reads their copies, though the store was found once holding none.
-test('a JavaScript load() is walked at each return, whatever it held before', async () => {
+// and later holding Python values, crosses as it is at each request: its page
+// reads them, and the browser their copies, though it held none at first.
+test('a JavaScript load() is written as it is at each request, whatever it held before', async () => {
     const seen = (one) => String($B.$getattr(pyBind(one), 'seen'));
     const state = { items: [] };
     const load = serverLoad(() => state);
@@ -685,20 +509,14 @@ test('a JavaScript load() is walked at each return, whatever it held before', as
     const filled = await load({});
     const browser = viaScript({ type: 'data', data: filled, uses: {} }).data;
 
-    expect([...filled.items, ...browser.items].map(seen)).toEqual(['kept', 'kept', 'kept', 'kept']);
+    expect([...filled.items, ...browser.items].map(seen)).toEqual(['changed', 'changed', 'kept', 'kept']);
 });
 
 // Read once SvelteKit has it, which awaits what a `load()` returns: a write a
 // microtask of the `load()` made to its result was missed, the page rendered
 // first showing what it held before, and a navigation to it, which SvelteKit
 // writes later, what it held after.
-test('what a JavaScript load() returns is read once SvelteKit awaits it', async () => {
-    const returned = { label: 'pear', one, two };
-    const data = await serverLoad(() => (queueMicrotask(() => (returned.label = 'fig')), returned))({});
-
-    expect([data.label, data.two.list === data.one.list]).toEqual(['fig', true]);
-
-    // And a Python one's, a write queued before SvelteKit reads it.
+test('what a Python load() returns is read once SvelteKit awaits it', async () => {
     const store = pyBind(STORE);
 
     queueMicrotask(() => $B.$setitem(store, 'label', 'fig'));
@@ -737,42 +555,6 @@ test.for([
             [true, true, true]
         ]);
     }
-});
-
-// A module that binds its `load` again is served the one bound at each call,
-// as SvelteKit reads the module's export at each request, one it binds only
-// later too; a falsy one is skipped. As SvelteKit's analysis of the build runs
-// the module (`analysed`), one `undefined` is none, so a page asks no data at
-// each navigation (`has_server_load`), and one not bound yet, an import in a
-// cycle whose read throws, is relayed.
-test('a JavaScript server load() bound again is the one called next', async () => {
-    let bound = () => {
-        bound = () => ({ turn: 'second' });
-        return { turn: 'first' };
-    };
-    const load = liveLoad(() => bound);
-    const turns = [];
-
-    for (let at = 0; at < 3; at++) turns.push((await load({})).turn);
-    expect(turns).toEqual(['first', 'second', 'second']);
-    bound = null;
-    expect(await load({})).toBeUndefined();
-
-    let later;
-    const late = liveLoad(() => later);
-
-    expect(await late({})).toBeUndefined();
-    later = () => ({ turn: 'enabled' });
-    expect((await late({})).turn).toBe('enabled');
-
-    let ready = false;
-    const cycled = liveLoad(() => {
-        if (!ready) throw new ReferenceError("Cannot access 'load' before initialization");
-        return () => ({ turn: 'bound' });
-    }, true);
-
-    ready = true;
-    expect([liveLoad(() => undefined, true), typeof liveLoad(() => null, true), (await cycled({})).turn]).toEqual([undefined, 'function', 'bound']);
 });
 
 // A hole of a sparse array stays one, and a slot written `undefined` a slot,
@@ -1016,14 +798,15 @@ test('a copy with no engine shares what an instance’s own state shares with th
 });
 
 // An action's answer, a `fail()`'s among them, read by the page on the server
-// as the browser reads it.
-test('an action’s answer is read on the server as the browser reads it, a fail()’s too', async () => {
+// as the action returned it, as SvelteKit hands a page an action's answer, and
+// by the browser as pickle rebuilds it.
+test('an action’s answer is read on the server as it was returned, and by the browser as pickle rebuilds it, a fail()’s too', async () => {
     const relayed = routeActions(pyBind(actions), 'actions — transport');
     const seen = (form) => String($B.$getattr($B.$getitem(pyBind(form), 'reduced'), 'seen'));
     const answer = await relayed.lossy({});
     const failed = await routeActions({ refused: () => ({ status: 400, data: lossy({}) }) }, 'refused — transport').refused({});
 
-    expect([seen(answer), seen(viaScript({ form: answer }).form), seen(failed.data)]).toEqual(['kept', 'kept', 'kept']);
+    expect([seen(answer), seen(viaScript({ form: answer }).form), seen(failed.data)]).toEqual(['changed', 'kept', 'changed']);
 });
 
 // The answer a page holds after a form's POST, decoded at hydration before the
@@ -1053,45 +836,6 @@ test('an action’s answer first read in a template is rebuilt outside its react
     target.remove();
 });
 
-// A remote function of a `.remote.py`: SvelteKit takes, of what the Python
-// function answers, what the browser reads, each answer of a batched query's
-// resolver and each value a live query yields included; an answer pickle will
-// not carry stays itself, for SvelteKit to refuse.
-test('a remote function hands SvelteKit what the browser reads of each answer', async () => {
-    const declared = (fn) => fn;
-
-    declared.batch = (fn) => fn;
-    declared.live = (fn) => fn;
-
-    const query = remoteHelper(declared);
-    const seen = (answer) => String($B.$getattr($B.$getitem(pyBind(answer), 'reduced'), 'seen'));
-    const resolve = await query.batch(remote_batch)([7]);
-    const yielded = [];
-
-    for await (const one of query.live(remote_live)()) yielded.push(seen(one));
-
-    expect([seen(await query(remote_lossy)()), seen(await resolve(7, 0)), ...yielded]).toEqual(['kept', 'kept', 'kept']);
-    expect(typeof (await query(remote_hook)()).hook).toBe('function');
-
-    // In a remote request no page of the server reads the answer, written as
-    // pickle writes it; and a function of JavaScript's, a validator, is left
-    // as it is.
-    const validator = () => true;
-    const [kept, remote] = remoteHelper((validate, fn) => [validate, fn], () => true)(validator, remote_lossy);
-
-    expect([kept === validator, seen(await remote())]).toEqual([true, 'changed']);
-});
-
-// SvelteKit renders the page with an action's answer, then writes the answer
-// out: the browser reads what the action returned, an iterator the page walked
-// where it stood when it was returned.
-test('an action’s answer crosses as it was returned, whatever the page read of it first', async () => {
-    const answer = await routeActions(pyBind(actions), 'actions — transport').default({});
-    const shown = (form) => String(describe($B.$getitem(pyBind(form), 'zipped')));
-
-    expect(shown(answer)).toBe("zip:[(2, 'b'), (3, 'c')]");
-    expect(shown(viaScript({ form: answer }).form)).toBe("zip:[(2, 'b'), (3, 'c')]");
-});
 
 // An answer JavaScript edits before Python reads it, as a page's `enhance` may:
 // Python reads what JavaScript left, a value replaced in its place, a key

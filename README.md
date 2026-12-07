@@ -1458,7 +1458,7 @@ one re-runs in the browser instead, which is SvelteKit's rule, not ours.
 What a server `load()`, an action or a remote function returns reaches the page
 in the browser as **pickle** carries a value from one process to another, through
 SvelteKit's own `transport`, which Svelthon installs with no file of yours. The
-page reads in the browser what it read on the server: a tuple is a tuple, an
+page reads in the browser what pickle rebuilds: a tuple is a tuple, an
 `int` key an `int`, `1.0` a float at any depth, `data` itself a dict, a set in
 its order, one object reached twice one object, a cycle a cycle, and an
 instance of your class an instance of it, rebuilt by its `__reduce__`, its
@@ -1470,24 +1470,16 @@ layout's `1.0`, stays the Python one, and a key of integer form it writes, `"2"`
 comes first, where JavaScript puts it. A remote function's
 answer is what the function returned: `answer["text"]` of a dict.
 
-On the server too, the page reads that value rebuilt, from the very structure
-the browser rebuilds it from: what a class's `__reduce__` or `__getstate__`
-leaves out is gone on both sides, and a dict's iterator is the list iterator
-CPython rebuilds it as. So does a page whose `load()` is written in JavaScript
-and returns Python values, in JavaScript containers that cross as SvelteKit
-writes them: one your own `transport` writes is made again by its `decode`, an
-object with no prototype has none. A Python value that only a getter or an
-iterator of yours hands is not looked for there, so that no code of yours runs
-before the page: the server's page reads the value itself, the browser its
-copy. Where no copy could differ from the value,
-nothing is rebuilt, and the server's page reads the value itself, as SvelteKit
-hands a page the data of a JavaScript `load()`: dicts, lists, and instances
-whose class leaves their rebuilding to pickle's defaults. Only data holding an
-instance whose class rebuilds it with code of its own (a `__reduce__`,
-`__getstate__`, `__setstate__` or `__new__`…), an exception or an iterator is
-rebuilt. A universal `load()`, whose data never crosses, is read as it
-returned; what pickle refuses in the data of a server `load()` is refused at
-that `load()`, in pickle's words.
+On the server, the page reads the values as the `load()`, the action or the
+remote function returned them, as SvelteKit hands a page its data, and the
+browser reads what pickle rebuilds of them: what a class's `__reduce__` or
+`__getstate__` leaves out, the server's page shows and the browser's does not,
+as with a `transport` of your own that writes less than an object holds. A
+`load()` written in JavaScript is left as it is: the Python values it returns
+cross as SvelteKit writes the rest of its data, a container your own
+`transport` writes made again by its `decode`. A universal `load()`, whose
+data never crosses, is read as it returned; what pickle refuses in the data of
+a server `load()` is refused as SvelteKit writes it, in pickle's words.
 
 The class crosses **by its name**, so the browser has to know it: the module
 that defines it must be imported by the page that reads the data, and it is
@@ -1512,8 +1504,8 @@ one of the engine's.
 
 A coroutine SvelteKit streams is awaited in the browser as on the server, its
 result as it was: `1.0` a float, an instance of your class an instance of it.
-An action's answer crosses as the action returned it, whatever the page read of
-it while it rendered, an iterator it walked included; and `page.data` read from
+An action's answer crosses as it is when SvelteKit writes it, once the page
+has rendered, as SvelteKit writes one; and `page.data` read from
 Python is the same dict as `data`. What the page writes over an action's or a
 remote function's answer before Python reads it, a value replaced, a key
 deleted or added, Python reads too; once Python has read it, the dict is its
@@ -1523,7 +1515,7 @@ A page in JavaScript reads the same data through views, as a prop a Python
 parent hands it; one with no Python at all loads no engine for it, and reads
 copies of the same forms, an instance of a subclass of a builtin as the
 builtin's value, whatever its class hands over to rebuild it, and an instance
-of your class as the server's page reads it, rebuilt from what its `__reduce__`
+of your class rebuilt from what its `__reduce__`
 or `__getstate__` hands over, as its `__setstate__` or its `__setitem__` fills
 it. A function, a class, a bound method or what
 pickle names, a singleton, is there a function of the same name, which says
@@ -1890,7 +1882,7 @@ library at all.
 
 ## Status
 
-Validated by `npm test`, 2 268 tests as written (vitest reports more, one per
+Validated by `npm test`, 2 260 tests as written (vitest reports more, one per
 row of a `test.for`), none expected to fail:
 
 - end-to-end reactivity, and which write paths propagate;
@@ -1900,7 +1892,7 @@ row of a `test.for`), none expected to fail:
   Every expected value was produced by running the component's Python through
   CPython 3.12 as-is, never written by hand. Brython matches CPython on **every
   point**;
-- production build: **297 KB gzip**, Brython runtime included: what the demo
+- production build: **296 KB gzip**, Brython runtime included: what the demo
   page loads, its script, the modules it preloads and its styles, measured
   after each build by `scripts/build-size.mjs`.
 
@@ -1970,7 +1962,7 @@ runs. Keep hot loops out of a component, or reach for the C extensions
 Svelte reads a JavaScript value. Under 4 ms for 500 rows, which a page does
 not feel.
 
-Loading is the other price: 297 KB gzip, the Brython runtime included, and
+Loading is the other price: 296 KB gzip, the Brython runtime included, and
 **0.12 s to the demo's content** in production with a cold cache. Paid once per
 session, not per page, since the app never reloads.
 

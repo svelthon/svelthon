@@ -144,16 +144,12 @@ test("the key that signs is the server's code alone, never the browser's", async
     expect(plugin.load.call(SERVER, server)).not.toContain('@sveltejs/kit/internal');
 });
 
-// A `.remote.py` declares its functions with SvelteKit's own, each taking the
-// Python function through the bridge's relay; any other module imports
-// SvelteKit's `$app/server` as it is.
-test("a remote module's functions hand SvelteKit what the browser reads", async () => {
+// A `.remote.py` declares its functions with SvelteKit's own, as any module
+// does: SvelteKit hands the page each answer as the function returned it, and
+// the transport writes it for the browser.
+test("a remote module imports SvelteKit's own remote functions, as any module does", async () => {
     const plugin = svelthon();
     const asked = (importer) => plugin.resolveId.call({ environment: { name: 'ssr' }, resolve: async () => ({ id: '/kit/server.js' }) }, '$app/server', importer);
-    const code = plugin.load(await asked('/app/src/lib/greet.remote.py'));
 
-    expect(await asked('/app/src/lib/other.js')).toBeUndefined();
-    expect(code).toContain('export * from "/kit/server.js";');
-    for (const name of ['query', 'command', 'form', 'prerender']) expect(code).toContain(`export const ${name} = __brycomp_remote(__brycomp_${name}, __brycomp_inRemote);`);
-    expect(code).toContain('return __brycomp_event().isRemoteRequest === true;');
+    expect([await asked('/app/src/lib/greet.remote.py'), await asked('/app/src/lib/other.js')]).toEqual([undefined, undefined]);
 });

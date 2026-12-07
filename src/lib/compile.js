@@ -18,7 +18,6 @@ import {
     atomic,
     refuse,
     pythonName,
-    jsLocal,
     jsNameBindings,
     NS,
     runtimeAliases,
@@ -1368,7 +1367,6 @@ const RUNTIME = {
     pyExport: '__brycomp_pyExport',
     routeLoad: '__brycomp_routeLoad',
     routeServerLoad: '__brycomp_routeServerLoad',
-    jsServerLoad: '__brycomp_jsServerLoad',
     routeActions: '__brycomp_routeActions',
     routeData: '__brycomp_routeData',
     liveExport: '__brycomp_liveExport',
@@ -3324,7 +3322,7 @@ function plainPreamble(c) {
         `import { init as __brycomp_init } from ${JSON.stringify(c.body)};`,
         `import { ${runtimeAliases(HOST, [
             'bind', '__brycomp_pybridge', 'jsGlobal', 'pyCall', 'pyError', 'plainData', 'pyArg',
-            'pyData', 'pyExport', 'routeLoad', 'routeServerLoad', 'jsServerLoad', 'routeActions', 'jsCall', 'pyBind', 'NONE', 'helpers',
+            'pyData', 'pyExport', 'routeLoad', 'routeServerLoad', 'routeActions', 'jsCall', 'pyBind', 'NONE', 'helpers',
             'pythonModule', 'group', 'invoke', 'liveExport', 'readOnlyImport'
         ])} } from 'svelthon/bridge';`,
         ...c.jsImports.map((one) => jsImportLine(HOST, one)),
@@ -3448,17 +3446,10 @@ const serverOnly = (source) => {
 
 // SvelteKit reads a route module's names off it, and refuses a default export
 // there: a `.py` exports by name only (Brycomp's `moduleExports`), filled by the
-// body as it binds them (`liveExports`, `moduleLoad`). A server route's `load`
-// that `__js__` brings is JavaScript's, relayed as a JavaScript server
-// module's is (`jsServerLoad`).
-const plainExports = (c) =>
-    c.serverRoute && c.exported.includes('load') && c.jsImported.includes('load')
-        ? [
-              ...moduleExports(HOST, { ...c, exported: c.exported.filter((n) => n !== 'load') }),
-              `const __brycomp_svelthon_load = ${RUNTIME.jsServerLoad}(() => ${jsLocal(HOST, 'load')});`,
-              'export { __brycomp_svelthon_load as load };'
-          ]
-        : moduleExports(HOST, c);
+// body as it binds them (`liveExports`, `moduleLoad`). A `load` that `__js__`
+// brings is exported as the binding it is, as a JavaScript module re-exports
+// one: wrapped, one exported `undefined` was a function to SvelteKit.
+const plainExports = (c) => moduleExports(HOST, c);
 
 // The order, which is the one thing about this file that cannot be read off any
 // single section. Four constraints hold it, and `tests/sections.test.js` asserts

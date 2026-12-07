@@ -211,55 +211,6 @@ export const applicationTransport = (given) => {
 
 export const transporters = () => SHARED.application ?? [];
 
-// A JavaScript server module's `load` (`svelthon.js` wraps it): what it returns
-// its page reads on the server as the browser reads it, where it holds Python
-// values (the bridge's `crossedData`). With no engine loaded, it holds none.
-export const serverLoad = (load) => {
-    if (typeof load !== 'function') return load;
-
-    const crossed = (data, event) => codec()?.crossedData(data, event) ?? data;
-    // Read once awaited, as SvelteKit reads it: a write a microtask of the
-    // `load()` made to what it returned was missed, the page rendered first
-    // showing what it held before, and a navigation, which SvelteKit writes
-    // later, what it held after.
-    const relay = function (...args) {
-        return Promise.resolve(load.apply(this, args)).then((data) => crossed(data, args[0]));
-    };
-
-    return Object.defineProperty(relay, 'name', { value: load.name });
-};
-
-// A `load` its module may bind again, `let load = first` written over by
-// `first` itself: read where it is bound at each call, as SvelteKit reads the
-// module's export at each request, and relayed as above. A falsy one is
-// skipped, as SvelteKit skips it.
-//
-// And none where the module holds `undefined` once it has run as SvelteKit's
-// analysis of the build runs it (`analysed`, `building`), to tell a page that
-// has server data (`has_server_load`): a relay of `export const load =
-// undefined` had each navigation ask the server for data. One not bound yet,
-// an import in a cycle whose read throws, is relayed; and at a request, one
-// bound later is called, as SvelteKit reads the export at each request.
-export const liveLoad = (read, analysed = false) => {
-    try {
-        if (analysed && read() === undefined) return undefined;
-    } catch {
-        // Bound later.
-    }
-
-    const relays = new WeakMap();
-
-    return function load(...args) {
-        const found = read();
-
-        if (!found) return undefined;
-        if (typeof found !== 'function') return found.call(this, ...args);
-        if (!relays.has(found)) relays.set(found, serverLoad(found));
-
-        return relays.get(found).apply(this, args);
-    };
-};
-
 // ------------------------------------------------------------ the copies
 
 // What JavaScript reads where nothing Python can be rebuilt yet: the forms a

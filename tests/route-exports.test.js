@@ -17,6 +17,9 @@ import * as clientHooks from './fixtures/routes/hooks/hooks.client.py';
 import * as universalHooks from './fixtures/routes/hooks/hooks.py';
 import * as jsBrought from './fixtures/routes/jsbrought/+page.server.py';
 import * as jsLoaders from './fixtures/routes/jsbrought/loaders.js';
+import * as jsNone from './fixtures/routes/jsnone/+page.server.py';
+import * as jsRebound from './fixtures/routes/jsnone/+layout.server.py';
+import * as rebinding from './fixtures/routes/jsnone/rebinding.js';
 
 const phases = async (module, times) => {
     const out = [];
@@ -103,7 +106,13 @@ test('a hooks module exports the hooks SvelteKit reads off it, whatever binds th
 
 // And so is one `__js__` brings, JavaScript's own: the page answered no data,
 // a module of hooks had no `transport` (the SvelteKit check reads one). A
-// server route's `load` is relayed as a JavaScript server module's.
-test('a name SvelteKit reads that __js__ brings is exported, a server load relayed', async () => {
-    expect([(await jsBrought.load({})).phase, jsBrought.prerender, jsBrought.load === jsLoaders.load]).toEqual(['from javascript', false, false]);
+// server route's `load` is the binding itself, as a JavaScript module
+// re-exports one: one exported `undefined` is none to SvelteKit, and one its
+// module binds again is the new one. Relayed, `undefined` was a function, and
+// SvelteKit took the route for one with server data.
+test('a name SvelteKit reads that __js__ brings is exported, a server load as the binding it is', async () => {
+    expect([(await jsBrought.load({})).phase, jsBrought.prerender, jsBrought.load === jsLoaders.load]).toEqual(['from javascript', false, true]);
+    expect([jsNone.load, jsRebound.load().turn]).toEqual([undefined, 'first']);
+    rebinding.rebind();
+    expect(jsRebound.load().turn).toBe('second');
 });

@@ -1519,8 +1519,8 @@ SvelteKit, pas la nôtre.
 Ce qu'un `load()` serveur, une action ou une fonction distante rend arrive à la
 page dans le navigateur comme **pickle** porte une valeur d'un processus à un
 autre, par le `transport` de SvelteKit lui-même, que Svelthon installe sans
-fichier de votre part. La page lit dans le navigateur ce qu'elle lisait sur le
-serveur : un tuple est un tuple, une clé `int` un `int`, `1.0` un float à toute
+fichier de votre part. La page lit dans le navigateur ce que pickle
+reconstruit : un tuple est un tuple, une clé `int` un `int`, `1.0` un float à toute
 profondeur, `data` lui-même un dict, un set dans son ordre, un objet atteint
 deux fois un seul objet, un cycle un cycle, et une instance de votre classe une
 instance de cette classe, reconstruite par son `__reduce__`, son `__getstate__`
@@ -1533,26 +1533,17 @@ une clé de forme entière qu'il écrit, `"2"`, vient en tête, où JavaScript l
 réponse d'une fonction distante est ce que la fonction a rendu :
 `answer["text"]` d'un dict.
 
-Sur le serveur aussi, la page lit cette valeur reconstruite, à partir de la
-structure même dont le navigateur la reconstruit : ce que le `__reduce__` ou le
-`__getstate__` d'une classe écarte manque des deux côtés, et l'itérateur d'un
-dict est l'itérateur de liste que CPython en refait. De même pour une page dont
-le `load()` est écrit en JavaScript et rend des valeurs Python, dans des
-conteneurs JavaScript qui traversent comme SvelteKit les écrit : celui que
-votre propre `transport` écrit est refait par son `decode`, un objet sans
-prototype n'en a pas. Une valeur Python que seul un getter ou un itérateur à
-vous donne n'y est pas cherchée, pour qu'aucun code à vous ne tourne avant la
-page : la page du serveur lit la valeur elle-même, le navigateur sa copie. Là où aucune
-copie ne peut différer de la valeur, rien n'est reconstruit, et la page du
-serveur lit la valeur elle-même, comme SvelteKit passe à une page les données
-d'un `load()` JavaScript : des dicts, des listes, des instances dont la classe
-laisse leur reconstruction aux règles par défaut de pickle. Seules sont
-reconstruites les données qui tiennent une instance dont la classe se
-reconstruit par son propre code (un `__reduce__`, `__getstate__`,
-`__setstate__` ou `__new__`…), une exception ou un itérateur. Un `load()`
-universel, dont les données ne traversent jamais, se lit tel qu'il les a
-rendues ; ce que pickle refuse dans les données d'un `load()` serveur est
-refusé à ce `load()`, avec les mots de pickle.
+Sur le serveur, la page lit les valeurs telles que le `load()`, l'action ou la
+fonction distante les a rendues, comme SvelteKit passe à une page ses données,
+et le navigateur lit ce que pickle en reconstruit : ce que le `__reduce__` ou le
+`__getstate__` d'une classe écarte, la page du serveur le montre et celle du
+navigateur non, comme avec un `transport` à vous qui écrit moins qu'un objet ne
+tient. Un `load()` écrit en JavaScript est laissé tel quel : les valeurs Python
+qu'il rend traversent comme SvelteKit écrit le reste de ses données, un
+conteneur que votre propre `transport` écrit refait par son `decode`. Un
+`load()` universel, dont les données ne traversent jamais, se lit tel qu'il les
+a rendues ; ce que pickle refuse dans les données d'un `load()` serveur est
+refusé quand SvelteKit les écrit, avec les mots de pickle.
 
 La classe traverse **par son nom**, donc le navigateur doit la connaître : le
 module qui la définit doit être importé par la page qui lit les données, et on
@@ -1579,8 +1570,8 @@ moteur.
 Une coroutine que SvelteKit diffuse est attendue dans le navigateur comme sur
 le serveur, son résultat tel qu'il était : `1.0` un float, une instance de
 votre classe une instance de celle-ci. La réponse d'une action traverse telle
-que l'action l'a rendue, quoi que la page en ait lu pendant son rendu, un
-itérateur qu'elle a parcouru compris ; et `page.data` lu depuis Python est le
+qu'elle est quand SvelteKit l'écrit, une fois la page rendue, comme SvelteKit en
+écrit une ; et `page.data` lu depuis Python est le
 même dict que `data`. Ce que la page écrit sur la réponse d'une action ou d'une
 fonction distante avant que Python la lise, une valeur remplacée, une clé
 supprimée ou ajoutée, Python le lit aussi ; une fois que Python l'a lue, le
@@ -1590,8 +1581,8 @@ Une page en JavaScript lit les mêmes données par des vues, comme une prop qu'u
 parent Python lui passe ; une page sans aucun Python ne charge aucun moteur pour
 elles, et en lit des copies aux mêmes formes, une instance d'une sous-classe
 d'un builtin comme la valeur de ce builtin, quoi que sa classe rende pour la
-reconstruire, et une instance de votre classe telle que la page du serveur la
-lit, reconstruite de ce que son `__reduce__` ou son `__getstate__` en rend, et
+reconstruire, et une instance de votre classe reconstruite de ce que son
+`__reduce__` ou son `__getstate__` en rend, et
 telle que son `__setstate__` ou son `__setitem__` la remplit. Une fonction, une
 classe, une méthode liée ou ce que pickle nomme, un singleton, y
 est une fonction du même nom, qui dit à l'appel qu'il lui faut Python :
@@ -1933,7 +1924,7 @@ parsing, que seul le compilateur charge ; le README de Bryntime en donne le poid
 
 ## État
 
-Validé par `npm test`, 2 268 tests écrits (vitest en compte plus, un par
+Validé par `npm test`, 2 260 tests écrits (vitest en compte plus, un par
 rangée d'un `test.for`), aucun échec attendu :
 
 - réactivité de bout en bout, et quels chemins d'écriture propagent ;
@@ -1943,7 +1934,7 @@ rangée d'un `test.for`), aucun échec attendu :
   contrôle et frames. Chaque valeur attendue a été produite par CPython 3.12 en
   exécutant le code du composant tel quel, jamais écrite à la main. Brython
   reproduit CPython sur **chaque point** ;
-- build de production : **297 Ko gzip**, runtime Brython compris : ce que la
+- build de production : **296 Ko gzip**, runtime Brython compris : ce que la
   page de démo charge, son script, les modules qu'elle précharge et ses styles,
   mesuré après chaque build par `scripts/build-size.mjs`.
 
@@ -2045,7 +2036,7 @@ WebAssembly.
 où Svelte lit une valeur JavaScript. Moins de 4 ms pour 500 lignes, ce qu'une
 page ne ressent pas.
 
-L'autre prix est au chargement : 297 Ko gzip, runtime Brython compris, et
+L'autre prix est au chargement : 296 Ko gzip, runtime Brython compris, et
 **0,12 s jusqu'au contenu de la démo** en production, cache vide. Payé une
 fois par session, pas par page, puisque l'application ne recharge jamais.
 

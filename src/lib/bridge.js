@@ -8,7 +8,7 @@ import { createSubscriber } from 'svelte/reactivity';
 import BROWSER from 'esm-env/browser';
 import { attributeWrapper, textAttribute } from './attributes.js';
 import { CALLS } from './template-names.js';
-import { markTop, origins, codecLoaded, rebuilt, transporters, liveLoad, transport, malformed, ownIndices, holed } from './transport.js';
+import { markTop, origins, codecLoaded, rebuilt, transporters, transport, malformed, ownIndices, holed } from './transport.js';
 
 // Held here as constants of this module: a binding imported is read through the
 // module's cell at each use, which the hot paths of a crossing paid.
@@ -161,8 +161,6 @@ const {
     // pickle's.
     pickled,
     unpickled,
-    roundTrip,
-    statePrint,
     pickleNode,
     isPlainDict,
     readBack,
@@ -2962,29 +2960,6 @@ const javascriptData = (one) =>
     ownedByJavascript(one) &&
     (plainArray(one) || (plainObject(one) && !behaves(one)));
 
-// Each own property of `one` onto `copy` as `one` holds it, enumerable or not,
-// a symbol's too: a getter stays one, run at each read and never by the copy,
-// and a value is read by `get`, which a proxy of JavaScript's answers where its
-// descriptor held the target's, and handed through `valueOf`. Writable and
-// configurable, the copy's own.
-const ownedOnto = (one, copy, valueOf) => {
-    for (const key of Reflect.ownKeys(one)) {
-        const described = Reflect.getOwnPropertyDescriptor(one, key);
-
-        if (described === undefined) continue;
-        if (!('value' in described)) Object.defineProperty(copy, key, { ...described, configurable: true });
-        else if (described.enumerable) put(copy, key, valueOf(key));
-        else Object.defineProperty(copy, key, { value: valueOf(key), writable: true, enumerable: false, configurable: true });
-    }
-
-    return copy;
-};
-
-const put = (into, key, value) => {
-    if (key === '__proto__') Object.defineProperty(into, key, { value, writable: true, enumerable: true, configurable: true });
-    else into[key] = value;
-};
-
 // The proxy of a node, the same each time, and the node's marker, which a read
 // through the proxy follows and a write through it tells, as each proxy of
 // Svelte's has its signals: a page that read the node hears of it, under
@@ -3285,7 +3260,10 @@ export const pyExpression = (call, where, arity, kept = false, writes = false) =
 // the `1.0` did, and the page, saying nothing, was read the layout's float.
 const TOPS = new WeakMap();
 
-const plainTop = (data, server = false) => {
+// The page SvelteKit renders on the server reads its values as the `load()`
+// returned them, as SvelteKit hands a page its data, and the browser reads
+// what the transport rebuilds.
+const plainTop = (data) => {
     if (!VIEWED.has(data)) return data;
 
     const dict = pyBind(data);
@@ -3300,18 +3278,10 @@ const plainTop = (data, server = false) => {
     const left = items.map(([key, value]) => (pyAwaitable(value) ? value : readBack(value, spread[propertyKey(key)])));
     const crosses = left.some((value, at) => value !== items[at][1]) ? pyDict(items.map(([key], at) => [key, left[at]])) : dict;
 
-    if (!server) return topOf(crosses, spread);
-
-    // The data of a server's `load()` for a page it renders: the page reads
-    // there too what the browser reads (`crossing`), the dict itself where its
-    // copy could not differ, and what pickle refuses is refused here, in its
-    // words, as SvelteKit writes every node's data.
-    const { copy, structure } = crossing(crosses, false, true);
-
-    return topOf(copy, { ...viewOf(copy) }, structure);
+    return topOf(crosses, spread);
 };
 
-const topOf = (dict, pojo, structure) => {
+const topOf = (dict, pojo) => {
     const items = pyEntries(dict);
     const entries = items.map(([key, value]) => {
         const name = propertyKey(key);
@@ -3320,7 +3290,7 @@ const topOf = (dict, pojo, structure) => {
         // A coroutine's promise is what any reader of it holds.
         return [name, key, pyAwaitable(value) ? js : value, js];
     });
-    TOPS.set(pojo, { dict, structure, names: entries.map(([name]) => name) });
+    TOPS.set(pojo, { dict, names: entries.map(([name]) => name) });
 
     return markTop(pojo, { entries: () => entries });
 };
@@ -3481,11 +3451,10 @@ const ours = (...items) => (OURS.add(items), items);
 let serialising = null;
 let HELD = null;
 let ENCODED = null;
-let FREE_NOW = null;
 let WRITTEN = null;
 
 const endSerialisation = () => {
-    serialising = HELD = ENCODED = FREE_NOW = WRITTEN = null;
+    serialising = HELD = ENCODED = WRITTEN = null;
 };
 
 // A value the memo holds a copy of, written: a step of another `load` that ran
@@ -3501,7 +3470,6 @@ const serialisation = () => {
     serialising = new Map();
     HELD = new WeakMap();
     ENCODED = new WeakSet();
-    FREE_NOW = [];
     WRITTEN = new WeakMap();
     queueMicrotask(endSerialisation);
 };
@@ -3510,84 +3478,10 @@ const pickledFor = (value) => {
     serialisation();
 
     try {
-        return pickled(value, { memo: serialising, refused: refusedModule, crossed: FRESH_REBUILT });
+        return pickled(value, { memo: serialising, refused: refusedModule });
     } catch (error) {
         throw pyError(error, 'the data handed to the browser');
     }
-};
-
-// What a page reads of a value that crosses to it, on the server as in the
-// browser, and what crosses for it (Bryntime's `roundTrip`): the value pickle
-// carries, rebuilt here from the very structure the transport then writes for
-// it (`CROSSING`), which the browser rebuilds the same. Where pickle will not
-// carry it, a `lenient` caller keeps the value itself: a remote function's,
-// which a page that ships no JavaScript never hands over.
-//
-// A caller that keeps the structure on an object of its own, made for that
-// one crossing, the data of a `load()`, may `keep` the value itself where its
-// copy could not differ from it, as SvelteKit hands its page the data of a
-// JavaScript `load()`: that value, a store a module holds among them, is no
-// copy, and the structure of one crossing is not its own.
-const CROSSING = new WeakMap();
-
-// And each instance of a copy that a reduction or the author's code rebuilt,
-// the node it was rebuilt from (`REBUILT`), which it crosses as wherever it
-// crosses again: a remote function's answer a JavaScript `load()` returns was
-// rebuilt again from the copy, its reduction run twice. Only those: any other
-// copy is pickled as it is then, a change made to it since included.
-const REBUILT = new WeakMap();
-
-// Each structure kept beside what its copy held as it was rebuilt (`print`,
-// read off its storage by `statePrint`), and taken again only while the copy
-// holds the same: a `load()` that wrote to the answer it was handed saw its
-// write lost in the browser, which rebuilt the answer as it was. A copy changed
-// since crosses as it is then. Read without the author's code: pickled again
-// for the print, a reduction that moves a counter moved it in the answer the
-// page then read.
-const remember = (map, copy, structure) => {
-    map.set(copy, { structure, print: statePrint(copy) });
-};
-
-const remembered = (map, copy) => {
-    const kept = map.get(copy);
-
-    return kept !== undefined && sameStructure(statePrint(copy), kept.print) ? kept.structure : undefined;
-};
-
-// Alike, and shared alike: each object of one print stands for one object of
-// the other, both ways. Asked one way, two labels a `load()` took apart, or
-// one it made of two, read alike, and the browser rebuilt the sharing before
-// the write.
-const sameStructure = (one, other, forth = new Map(), back = new Map()) => {
-    if (Object.is(one, other)) return true;
-    if (!Array.isArray(one) || !Array.isArray(other) || one.length !== other.length) return false;
-    if (forth.has(one) || back.has(other)) return forth.get(one) === other && back.get(other) === one;
-    forth.set(one, other);
-    back.set(other, one);
-    return one.every((part, at) => sameStructure(part, other[at], forth, back));
-};
-
-const FRESH_REBUILT = { get: (copy) => remembered(REBUILT, copy) };
-
-const crossing = (value, lenient = false, keep = false) => {
-    if (value === null || typeof value !== 'object') return { copy: value };
-
-    const kept = remembered(CROSSING, value);
-
-    if (kept !== undefined) return { copy: value, structure: kept };
-
-    let made;
-
-    try {
-        made = roundTrip(value, { refused: refusedModule, keep, crossed: FRESH_REBUILT });
-    } catch (error) {
-        if (lenient) return undefined;
-        throw pyError(error, 'the data handed to the browser');
-    }
-    if (!made.kept && made.copy !== null && typeof made.copy === 'object') remember(CROSSING, made.copy, made.structure);
-    for (const [copy, structure] of made.rebuilt) remember(REBUILT, copy, structure);
-
-    return made;
 };
 
 // What a structure stands for, or `UNLOADED` when it names a module no code of
@@ -3653,10 +3547,9 @@ const pythonOf = (thing) => {
 // outermost container holding two crosses whole instead (`grouped`): its
 // shape, each container made again as SvelteKit's serialiser makes it
 // (`kindOf`), around one Python list of the values, pickled together. Not one
-// holding what crosses as its own whole, the data of a `load()`, a
-// JavaScript one's group among them (`crossedData`), an action's answer,
-// SvelteKit's merge: SvelteKit's envelope around a node's data, which no shape
-// tells from a `load()`'s result, holds that data.
+// holding what crosses as its own whole, the data of a `load()` or SvelteKit's
+// merge: SvelteKit's envelope around a node's data, which no shape tells from
+// a `load()`'s result, holds that data.
 const containerOf = (one) => object(one) && !VIEWED.has(one) && !OURS.has(one) && !thenable(one) && kindOf(one) !== undefined;
 
 // One the application's own transport writes (`'x'`), asked first, as
@@ -3699,16 +3592,13 @@ const written = (one) => {
     return found ?? undefined;
 };
 
-// What the walk looking for Python values reads of a container, ahead of
-// devalue as ahead of the page on the server (`crossedData`): no code of the
-// author's, each own property by its descriptor, a getter never called, and a
-// Map or a Set by their own methods, an iterator of theirs never called.
-// Called, either was called again by whatever read the value next, devalue,
-// the group or the page, `ticket 2` where SvelteKit shows `ticket 1`, and a
-// copy of what it read, handed on instead, differed from the data the author
-// returned. A Python value that only a getter or an iterator hands is not
-// looked for: alone, it crosses as itself, and the page on the server reads
-// the value the server holds where the browser reads its copy.
+// What the walk looking for Python values reads of a container ahead of
+// devalue: no code of the author's, each own property by its descriptor, a
+// getter never called, and a Map or a Set by their own methods, an iterator of
+// theirs never called. Called, either was called again by whatever wrote the
+// value, devalue or the group, `ticket 2` where SvelteKit shows `ticket 1`. A
+// Python value that only a getter or an iterator hands is not looked for, and
+// crosses as itself.
 const ownValues = (one, keys) =>
     keys.flatMap((key) => {
         const described = Object.getOwnPropertyDescriptor(one, key);
@@ -3744,7 +3634,7 @@ const partsOf = (one, kind = kindOf(one)) => {
     return ownValues(one, Object.keys(one));
 };
 
-const crossesWhole = (one) => TOPS.has(one) || ANSWERS.has(one) || CROSSED_GROUPS.has(one) || origins(one).length > 0;
+const crossesWhole = (one) => TOPS.has(one) || origins(one).length > 0;
 
 // What a container holds, two Python values at most and whether it holds what
 // crosses whole, once per serialisation (`HELD`). The containers of a cycle all
@@ -3752,27 +3642,6 @@ const crossesWhole = (one) => TOPS.has(one) || ANSWERS.has(one) || CROSSED_GROUP
 // each container asked since (`join`), and they read what it holds, whatever
 // the order the cycle was made in.
 //
-// The data of a JavaScript `load()`, walked as it returns, is not walked again
-// as SvelteKit writes it: what that walk found holding none, outside a cycle,
-// it marks (`marking`) for the writing of that data alone, kept on an object
-// made for that `load()` (`crossedData`) and taken up by the serialisation
-// that meets it (`FREE_NOW`). Marked for good, a store a `load()` returns at
-// each request, empty at first and filled later, crossed as it was first seen.
-const FREE_AFTER_LOAD = new WeakMap();
-let marking = null;
-
-const isFree = (one) => {
-    const free = FREE_AFTER_LOAD.get(one);
-
-    if (free !== undefined) {
-        FREE_AFTER_LOAD.delete(one);
-        serialisation();
-        FREE_NOW.push(free);
-    }
-
-    return FREE_NOW !== null && FREE_NOW.some((set) => set.has(one));
-};
-
 // The containers being asked, outermost first.
 const ASKING = [];
 
@@ -3790,8 +3659,6 @@ const join = (found, into) => {
 };
 
 const heldIn = (one) => {
-    if (marking === null && isFree(one)) return NOTHING_HELD;
-
     let found = HELD.get(one);
 
     if (found !== undefined) {
@@ -3829,12 +3696,9 @@ const heldIn = (one) => {
     }
 
     found.done = true;
-    if (found.into === undefined && !found.cycled && !found.whole && found.python.size === 0) marking?.add(one);
 
     return joinedInto(found);
 };
-
-const NOTHING_HELD = Object.freeze({ python: new Set(), whole: false, done: true, cycled: false });
 
 // A container's shape, each container that holds Python values a node of its
 // kind, each Python value its place in the list of the values, anything else
@@ -3902,63 +3766,6 @@ const grouped = (one) => {
     return ours('J', root, pickledFor(pyList(values)));
 };
 
-// What a JavaScript server module's `load` returns, where it holds Python
-// values, its page reads on the server as the browser reads it: the same
-// shape around their copies, or around the values themselves where no copy
-// could differ (`crossing`), crossing as one group (`CROSSED_GROUPS`), the
-// structure they were rebuilt from. Walked as it is at each return, whatever an
-// earlier walk found; and where it holds none, made again for that `load()`
-// alone, the object the marks of that walk are kept on (`FREE_AFTER_LOAD`).
-const CROSSED_GROUPS = new WeakMap();
-
-const crossedData = (data, event) => {
-    if (event?.isDataRequest === true) return data;
-    // The data itself a dict of Python's: as the data of a Python `load()`.
-    if (VIEWED.has(data)) return plainTop(data, true);
-    if (!containerOf(data) || crossesWhole(data)) return data;
-
-    serialisation();
-
-    const free = new WeakSet();
-    const outer = [HELD, marking];
-    let shape;
-
-    [HELD, marking] = [new WeakMap(), free];
-
-    try {
-        if (heldIn(data).python.size > 0) shape = shapeOf(data);
-    } finally {
-        [HELD, marking] = outer;
-    }
-
-    if (shape === undefined || shape.values.length === 0) return free.has(data) ? ownData(data, free) : data;
-
-    const { copy, structure } = crossing(pyList(shape.values), false, true);
-    const made = rebuilt(shape.root, [...copy].map((one) => pyExport(one)));
-
-    CROSSED_GROUPS.set(made, ours('J', shape.root, structure));
-    FREE_AFTER_LOAD.set(made, free);
-
-    return made;
-};
-
-// The data of one `load()` as a plain object of its own, which SvelteKit's
-// merge spreads anyway, every own property kept as the data holds it, a
-// getter one the page runs (`ownedOnto`), and each key a key, `__proto__`
-// among them, as devalue reads it: assigned, one `JSON.parse` wrote set the
-// copy's prototype, the page read its fields off it, and devalue no longer
-// saw the key it refuses.
-const ownData = (data, free) => {
-    if (Array.isArray(data) || data instanceof Map || data instanceof Set) return data;
-
-    const made = ownedOnto(data, Object.create(Object.getPrototypeOf(data)), (key) => data[key]);
-
-    free.add(made);
-    FREE_AFTER_LOAD.set(made, free);
-
-    return made;
-};
-
 // What the codec throws, SvelteKit reads where in the data it was, as it
 // reads devalue's own errors: a refusal of ours had no such place, and the
 // page's request logged that `path` was undefined, the refusal itself lost.
@@ -3976,19 +3783,13 @@ const codec = {
     // A dict met at the serialiser's own level, the data of a `load()`
     // (`TOPS`), an action's answer, a remote function's, crosses as a plain
     // object of its names (`'p'`), marked when the data of a `load()` says
-    // where its values came from (`plainTop`); a copy a door made, as the
-    // structure it was rebuilt from (`CROSSING`).
+    // where its values came from (`plainTop`).
     encode: placed((thing) => {
-        if (isFree(thing) || OURS.has(thing) || pickleNode(thing) || thenable(thing)) return undefined;
-
-        // An action's answer, pickled as it was returned (`routeActions`).
-        const answer = ANSWERS.get(thing) ?? CROSSED_GROUPS.get(thing);
-
-        if (answer !== undefined) return answer;
+        if (OURS.has(thing) || pickleNode(thing) || thenable(thing)) return undefined;
 
         const top = TOPS.get(thing);
 
-        if (top !== undefined) return ours('p', top.names, top.structure ?? pickledFor(top.dict), 1);
+        if (top !== undefined) return ours('p', top.names, pickledFor(top.dict), 1);
 
         // A merge of marked data, SvelteKit's `parent()` handed on: the dict a
         // Python page reads of it (`routeData`), whose symbols devalue refuses.
@@ -4017,7 +3818,7 @@ const codec = {
         const python = pythonOf(thing);
 
         if (python !== undefined) {
-            const structure = remembered(CROSSING, python) ?? pickledFor(python);
+            const structure = pickledFor(python);
             const made = isPlainDict(python) ? ours('p', namesOf(python), structure) : structure;
 
             return Array.isArray(made) ? made : ours('=', made);
@@ -4037,7 +3838,6 @@ const codec = {
 
         return !held.whole && held.python.size >= 2 ? grouped(thing) : undefined;
     }),
-    crossedData,
     // The Python value, and what JavaScript reads of it: a group's shape
     // JavaScript's own, around what JavaScript reads of its values.
     decodeValue(made, lenient, trusted) {
@@ -4138,51 +3938,32 @@ codecLoaded();
 // under another name, since what it answers SvelteKit is a plain object and
 // theirs a dict's view, which Svelte must not proxy.
 const ROUTE_LOADS = new WeakMap();
-const SERVER_LOADS = new WeakMap();
 
-export const routeLoad = (value, where, server = false) => {
+export const routeLoad = (value, where) => {
     const load = pyExport(value, where);
 
     if (typeof load !== 'function') return load;
 
-    const relays = server ? SERVER_LOADS : ROUTE_LOADS;
-    let relay = relays.get(load);
+    let relay = ROUTE_LOADS.get(load);
 
     if (relay === undefined) {
-        relay = identified(
-            (...args) => {
-                const data = load(...args);
-                // No page renders for a data request, which SvelteKit answers
-                // with the data alone.
-                const top = (one) => plainTop(one, server && args[0]?.isDataRequest !== true);
-
-                // Read once awaited, as a JavaScript one is (`serverLoad`).
-                return Promise.resolve(data).then(top);
-            },
-            load.name,
-            load.length
-        );
-        relays.set(load, relay);
+        // Read once awaited, as SvelteKit reads it: a write a microtask of the
+        // `load()` made to what it returned was missed.
+        relay = identified((...args) => Promise.resolve(load(...args)).then(plainTop), load.name, load.length);
+        ROUTE_LOADS.set(load, relay);
     }
 
     return relay;
 };
 
-// A server module's `load`, whose data crosses to the browser (`plainTop`).
-export const routeServerLoad = (value, where) => routeLoad(value, where, true);
+// A server module's, read as a universal one's: SvelteKit hands the page the
+// data as it is returned, and the transport writes it for the browser.
+export const routeServerLoad = routeLoad;
 
-// One of JavaScript's that `__js__` brings into a Python server module, read
-// where it is bound at each call and relayed as a JavaScript server module's
-// (`liveLoad`).
-export const jsServerLoad = liveLoad;
-
-// A route module's `actions` as SvelteKit calls them, each answer pickled as it
-// returns: SvelteKit writes a `load()`'s data before it renders the page, and
-// an action's answer after, once the page has read it, an iterator it walked
-// used up by then. The page reads, on the server too, the answer as the
-// browser reads it (`crossing`), the one a `fail()` holds as well. Each action
-// is the module's own at every call, one relay per function.
-const ANSWERS = new WeakMap();
+// A route module's `actions` as SvelteKit calls them, each answer, and the one
+// a `fail()` holds, handed to JavaScript as a view, which the page reads as
+// the action returned it, as SvelteKit hands a page an action's answer. Each
+// action is the module's own at every call, one relay per function.
 const ACTION_RELAYS = new WeakMap();
 
 const answered = (answer) => {
@@ -4191,10 +3972,8 @@ const answered = (answer) => {
 
     if (python === undefined) return answer;
 
-    const { copy, structure } = crossing(python);
-    const view = pyExport(copy);
+    const view = pyExport(python);
 
-    if (object(view)) ANSWERS.set(view, isPlainDict(copy) ? ours('p', namesOf(copy), structure) : structure);
     if (!failure) return view;
 
     answer.data = view;
@@ -4232,72 +4011,6 @@ export const routeActions = (value, where) => {
             return typeof one === 'function' ? actionRelay(one) : one;
         }
     });
-};
-
-// SvelteKit's remote functions as a `.remote.py` declares them, `query`,
-// `command`, `form` and `prerender` (`svelthon.js` hands it these as
-// `$app/server`'s): what a Python function answers, the page reads on the
-// server too as the browser reads it (`crossing`), each answer of a batched
-// query's resolver and each value a live query yields among them. In a remote
-// request no page of the server reads it, and nothing is done: the transport
-// writes it as pickle writes it. Where pickle will not carry it, the answer
-// stays itself, for SvelteKit to refuse; a function of JavaScript's, a
-// validator among them, is left as it is.
-const ANSWERING = new WeakMap();
-
-const pythonFunction = (one) => typeof one === 'function' && quietPyType(pyBind(one)) !== undefined;
-
-const answering = (fn, remote) => {
-    let relays = ANSWERING.get(fn);
-
-    if (relays === undefined) ANSWERING.set(fn, (relays = new Map()));
-
-    let relay = relays.get(remote);
-
-    if (relay === undefined) {
-        relay = identified((...args) => (remote?.() ? fn(...args) : crossedAnswer(fn(...args))), fn.name, fn.length);
-        relays.set(remote, relay);
-    }
-
-    return relay;
-};
-
-const crossedAnswer = (answer) => {
-    if (thenable(answer)) return Promise.resolve(answer).then(crossedAnswer);
-    if (typeof answer === 'function') return answering(answer);
-    if (object(answer) && typeof answer[Symbol.asyncIterator] === 'function') return crossedSteps(answer);
-
-    const python = pythonOf(answer);
-    const crossed = python === undefined ? undefined : crossing(python, true);
-
-    return crossed === undefined ? answer : pyExport(crossed.copy);
-};
-
-const crossedSteps = (source) => {
-    const steps = source[Symbol.asyncIterator]();
-    const step = (made) => Promise.resolve(made).then((one) => (one.done ? one : Promise.resolve(crossedAnswer(one.value)).then((value) => ({ done: false, value }))));
-
-    return {
-        next: (value) => step(steps.next(value)),
-        return: (value) => (steps.return ? step(steps.return(value)) : Promise.resolve({ done: true, value })),
-        throw: (error) => (steps.throw ? step(steps.throw(error)) : Promise.reject(error)),
-        [Symbol.asyncIterator]() {
-            return this;
-        }
-    };
-};
-
-// `remote` says whether the request is a remote function's own.
-export const remoteHelper = (helper, remote) => {
-    if (typeof helper !== 'function') return helper;
-
-    const relay = (...args) => helper(...args.map((one) => (pythonFunction(one) ? answering(one, remote) : one)));
-
-    for (const name of ['batch', 'live']) {
-        if (typeof helper[name] === 'function') relay[name] = remoteHelper(helper[name], remote);
-    }
-
-    return relay;
 };
 
 // What a derived Svelte recomputes raises leaves Python there, as a template

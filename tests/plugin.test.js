@@ -688,220 +688,26 @@ const withKit = () => {
     return plugin;
 };
 
-// A JavaScript server module's `load` is exported through the transport's relay
-// (`serverLoad`), whichever way the module exports it, TypeScript included; a
-// module with no `load`, or any other module, is left as it is.
-describe("a JavaScript server module's load crosses through the transport's relay", () => {
-    const plugin = withKit();
-
-    // Without SvelteKit, a module named as a route is a module like any
-    // other, left as Vite leaves it: relayed, it imported SvelteKit's
-    // `$app/env`, and the build of a plain Svelte application failed.
-    test('without SvelteKit, a module named as a server route is left as it is', () => {
-        const plain = svelthon();
-
-        plain.configResolved({ root: '/', resolve: {}, plugins: [{ name: 'vite-plugin-svelte' }, { name: 'svelthon:modules' }] });
-
-        expect(plain.transform('export function load() {\n    return {};\n}', '/app/fixtures/+page.server.js')).toBeUndefined();
-    });
-    const wrapped = (code, file = '/app/src/routes/x/+page.server.js') => plugin.transform(code, file)?.code;
-    const relayed = (code) =>
-        /__brycomp_svelthon_(?:relay|load) = (?:'load' in __brycomp_svelthon_stars \? )?__brycomp_svelthon_liveLoad\(\(\) => (.+?), __brycomp_svelthon_building\)(?: : undefined)?;\n(?:if \(__brycomp_svelthon_relay === undefined\) __brycomp_svelthon_load = undefined;\n)?export \{ __brycomp_svelthon_load as load \};$/.exec(
-            code
-        )?.[1];
-
+// A JavaScript route module is left as it is, whatever it exports and however:
+// SvelteKit hands its page the data its `load()` returns, and the transport
+// writes it for the browser. Relayed, its `load` was imitated form after form,
+// a binding that existed too soon or too late, a cycle, an import order.
+describe('a JavaScript route module is left as SvelteKit reads it', () => {
     test.for([
-        ['a function', 'export function load(event) {\n    return {};\n}', 'load', 'function load(event)'],
-        ['an async function', 'export async function load() {}', 'load', 'async function load()'],
-        ['a typed constant', 'export const load: PageServerLoad = async () => ({});', 'load', 'const load: PageServerLoad'],
-        ['a list', 'const own = () => ({});\nexport { own as load, other };', 'own', 'export { other };'],
-        ['a re-export', "export { load } from './shared.js';", '__brycomp_svelthon_route_load', "import { load as __brycomp_svelthon_route_load } from './shared.js';"],
-        ['a pattern', 'export const { load, other } = make();', 'load', 'export { other };'],
-        ['a module it re-exports all of', "export * from './shared.js';", '__brycomp_svelthon_stars.load', 'import * as __brycomp_svelthon_stars from "/app/src/routes/x/+page.server.js?svelthon-stars";'],
-        ['two modules it re-exports all of', "export * from './one.js';\nexport * from './two.js';", '__brycomp_svelthon_stars.load', 'import * as __brycomp_svelthon_stars from "/app/src/routes/x/+page.server.js?svelthon-stars";'],
-        // As the parser reads it: a comment between `export` and `*` left it
-        // to a text that searched `export *`, and the page read Python's values
-        // as the server holds them.
-        [
-            'a module it re-exports all of, a comment within',
-            "export /* the overview's data */ * from './shared.js';",
-            '__brycomp_svelthon_stars.load',
-            'import * as __brycomp_svelthon_stars from "/app/src/routes/x/+page.server.js?svelthon-stars";'
-        ],
-        // and no relay where they export none, which SvelteKit would take for
-        // a `load` it asks the server for data by at each navigation
-        ['modules it re-exports all of, if one exports load', "export * from './options.js';", '__brycomp_svelthon_stars.load', "= 'load' in __brycomp_svelthon_stars ? __brycomp_svelthon_liveLoad"]
-    ])('as %s', ([, code, local, kept]) => {
-        const out = wrapped(code, local === 'load' && kept.includes(':') ? '/app/src/routes/x/+layout.server.ts' : undefined);
-
-        expect([relayed(out), out.includes(kept), /export\s+(?:async\s+)?(?:function|const)\s+load/.test(out)]).toEqual([local, true, false]);
-    });
-
-    // A `load` where SvelteKit finds one, as its analysis of the build runs the
-    // module (`building`, `has_server_load`: `load !== undefined`), told by
-    // running both modules: the relay was a function whatever the module's
-    // `load` held, and each navigation to a page whose `load` was `undefined`
-    // asked the server for data. At a request, a relay of any `load` the
-    // module exports, read as SvelteKit reads it at each request.
-    test.for([
-        ['a function', 'export function load() {\n    return {};\n}'],
-        ['undefined', 'export const load = undefined;'],
-        ['declared alone', 'export let load;'],
-        ['null', 'export const load = null;'],
-        ['an alias of undefined', 'const none = undefined;\nexport { none as load };'],
-        ['re-exported, undefined', "export { load } from './shared.js';", 'export const load = undefined;'],
-        ['re-exported, a function', "export { load } from './shared.js';", 'export const load = () => ({});'],
-        ['of a module it re-exports all of, undefined', "export * from './shared.js';", 'export const load = undefined;'],
-        ['of a module it re-exports all of, a function', "export * from './shared.js';", 'export const load = () => ({});'],
-        ['of a module it re-exports all of, none', "export * from './shared.js';", 'export const ssr = false;']
-    ])('a load is relayed where SvelteKit finds one: %s', async ([, code, shared]) => {
-        const run = async (building) => {
-            const dir = mkdtempSync(join(tmpdir(), 'svelthon-load-'));
-            const route = join(dir, '+page.server.js');
-            const at = (name) => pathToFileURL(join(dir, name)).href;
-
-            try {
-                const own = withKit();
-                const out = own
-                    .transform(code, route)
-                    .code.replace(JSON.stringify(route + '?svelthon-stars'), JSON.stringify('./stars.js'))
-                    .replace("'$app/env'", "'./env.js'");
-
-                writeFileSync(join(dir, 'env.js'), `export const building = ${building};\n`);
-                writeFileSync(join(dir, 'native.js'), code);
-                writeFileSync(join(dir, 'relayed.js'), out);
-                if (shared !== undefined) writeFileSync(join(dir, 'shared.js'), shared);
-                if (out.includes('./stars.js')) writeFileSync(join(dir, 'stars.js'), own.load(route + '?svelthon-stars'));
-
-                const [native, relayed] = [await import(at('native.js')), await import(at('relayed.js'))];
-
-                return [relayed.load !== undefined, building ? native.load !== undefined : 'load' in native];
-            } finally {
-                rmSync(dir, { recursive: true, force: true });
-            }
-        };
-        const [analysed, requested] = [await run(true), await run(false)];
-
-        expect([analysed[0], requested[0]]).toEqual([analysed[1], requested[1]]);
-    });
-
-    // A `load` is to a module in a cycle with the route, which reads it as it
-    // starts, what the route's own `load` is, however the route exports it:
-    // declared, a function from the module's start; bound by `var`, none
-    // until its line; by `let` or `const`, unreadable until then; named by a
-    // list, as the binding it names; re-exported, as the other module binds
-    // it. Relayed by a function declared whatever the form, one bound by
-    // `var` or `const` was a function before its line, which a module
-    // checking it called, and the call threw. And a re-exported one is
-    // imported where it stood, in the order the route imports its modules:
-    // imported first, it ran before a module imported ahead of it that sets
-    // what it reads as it starts.
-    test('a load is to a module in a cycle with its route what the route has, however exported, and imported where it stood', async () => {
-        const forms = [
-            "export function load() {\n    return { title: 'Atlas' };\n}",
-            "export async function load() {\n    return { title: 'Atlas' };\n}",
-            "export var load = () => ({ title: 'Atlas' });",
-            "export let load = () => ({ title: 'Atlas' });",
-            "export const load = () => ({ title: 'Atlas' });",
-            "export const { load } = { load: () => ({ title: 'Atlas' }) };",
-            "function collect() {\n    return { title: 'Atlas' };\n}\nexport { collect as load };",
-            "var collect = () => ({ title: 'Atlas' });\nexport { collect as load };",
-            "const collect = () => ({ title: 'Atlas' });\nexport { collect as load };",
-            "export { load } from './shared.js';"
-        ];
-        const ran = async (code, files, relaying = true) => {
-            const dir = mkdtempSync(join(tmpdir(), 'svelthon-cycle-'));
-
-            try {
-                for (const [name, text] of Object.entries({ 'env.js': 'export const building = false;\n', ...files })) writeFileSync(join(dir, name), text);
-                writeFileSync(join(dir, 'relayed.js'), relaying ? withKit().transform(code, join(dir, '+page.server.js')).code.replace("'$app/env'", "'./env.js'") : code);
-
-                const relayed = await import(pathToFileURL(join(dir, 'relayed.js')).href);
-
-                return [relayed.seen, typeof relayed.load, await relayed.load({})];
-            } finally {
-                rmSync(dir, { recursive: true, force: true });
-            }
-        };
-        const files = {
-            'shared.js': "export function load() {\n    return { title: 'Atlas' };\n}\n",
-            'catalog.js':
-                "import { load } from './relayed.js';\nlet seen;\ntry {\n    seen = typeof load === 'function' ? load().title : 'pending';\n} catch (error) {\n    seen = error.name;\n}\nexport { seen };\n"
-        };
-        const native = [];
-        const relayed = [];
-
-        for (const exporting of forms) {
-            const code = `${exporting}\nimport { seen } from './catalog.js';\nexport { seen };\n`;
-
-            native.push(await ran(code, files, false));
-            relayed.push(await ran(code, files));
-        }
-
-        const ordered = await ran("import { seen } from './initialize.js';\nexport { load } from './provider.js';\nexport { seen };\n", {
-            'section.js': "export const section = { title: 'Empty catalogue' };\n",
-            'initialize.js': "import { section } from './section.js';\nsection.title = 'Atlas';\nexport const seen = 'initialized';\n",
-            'provider.js': "import { section } from './section.js';\nconst first = section.title;\nexport function load() {\n    return { title: first };\n}\n"
-        });
-
-        expect([native[2][0], relayed, ordered]).toEqual(['pending', native, ['initialized', 'function', { title: 'Atlas' }]]);
-    });
-
-    // The modules it re-exports all of, re-exported by a module of their own,
-    // which the module system resolves as it would the route itself: a `load`
-    // two of them export differently is left out, two bindings of the same
-    // function among them.
-    test('the modules it re-exports all of are those of a module of its own', () => {
-        wrapped("export * from './one.js';\nexport * from './two.js';");
-
-        expect(plugin.load('/app/src/routes/x/+page.server.js?svelthon-stars')).toBe("export * from './one.js';\nexport * from './two.js';");
-        expect(wrapped("export * from './one.js';", '/app/src/routes/x/+page.server.js?svelthon-stars')).toBeUndefined();
-    });
-
-    // A type re-exported under the name is no load: taken for one, its value
-    // was imported, which the module has not, and the build stopped.
-    test.for([
-        ["export { type Payload as load } from '../relay';"],
-        ["export type { Payload as load } from '../relay';"]
-    ])('a type re-exported as load is left as it is: %s', ([code]) => {
-        expect(wrapped(code, '/app/src/routes/x/+page.server.ts')).toBeUndefined();
-    });
-
-    // A `load` in a comment or in a string is none: an old version kept in a
-    // comment made the export twice, and the build failed.
-    test('read as code is, a load in a comment or a string left alone', () => {
-        const code = [
-            '/*',
-            "export function load() { return { version: 'old' }; }",
-            '*/',
-            "const shown = `export function load() {}`;",
-            "export function load() { return { version: 'new' }; }"
-        ].join('\n');
-        const out = wrapped(code);
-
-        expect(out.match(/export \{ __brycomp_svelthon_load as load \}/g)).toHaveLength(1);
-        expect(out).toContain("export function load() { return { version: 'old' }; }");
-        expect(out).toContain('`export function load() {}`');
-        expect(out).toContain("\nfunction load() { return { version: 'new' }; }");
-    });
-
-    test('and nothing else', () => {
-        expect(wrapped('export const actions = {};')).toBeUndefined();
-        expect(wrapped('export function load() {}', '/app/src/routes/x/+page.js')).toBeUndefined();
+        ['a function', 'export function load(event) {\n    return {};\n}', '/app/src/routes/x/+page.server.js'],
+        ['a typed constant', 'export const load: PageServerLoad = async () => ({});', '/app/src/routes/x/+layout.server.ts'],
+        ['a list', 'const own = () => ({});\nexport { own as load, other };', '/app/src/routes/x/+page.server.js'],
+        ['a re-export', "export { load } from './shared.js';", '/app/src/routes/x/+page.server.js'],
+        ['a module it re-exports all of', "export * from './shared.js';", '/app/src/routes/x/+page.server.js'],
+        ['a universal load', 'export function load() {}', '/app/src/routes/x/+page.js']
+    ])('as %s', ([, code, file]) => {
+        expect(withKit().transform(code, file)).toBeUndefined();
     });
 });
 
 // A module the plugin rewrites keeps its positions: rewritten as a text alone,
-// an export list on four lines moved a throw of line 9 to line 5 of what Node
-// ran, and the stack named a line the file has not.
+// a stack named lines of what Node ran, which the file has not.
 test.for([
-    [
-        'a route exporting its load in a list',
-        '/app/src/routes/x/+page.server.js',
-        ['export {', '    task as load,', '    flag as prerender,', '};', '', 'const flag = false;', '', 'async function task() {', "    throw new Error('no report');", '}'],
-        'throw'
-    ],
-    ['a route exporting its load function', '/app/src/routes/x/+page.server.js', ['export async function load() {', "    throw new Error('no report');", '}'], 'throw'],
     [
         'the client manifest SvelteKit generates',
         '/app/.svelte-kit/generated/client/app.js',
