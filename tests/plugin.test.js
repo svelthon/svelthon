@@ -632,12 +632,18 @@ describe('the plugin loads a .py itself', () => {
     // was a rule of its own, and each rule a case it missed.
     test('a star import in a route or a hooks module is refused, saying to import the names', () => {
         const dir = mkdtempSync(join(tmpdir(), 'svelthon-star-'));
-        const refusal = (module, name) => {
+        // A hooks module the configuration of SvelteKit names, as SvelteKit
+        // finds one.
+        const hooked = svelthon();
+
+        hooked.configResolved({ root: dir, resolve: {}, plugins: [kitSetup({ server: join(dir, 'src', 'hooks.server') })] });
+
+        const refusal = (module, name, loader = plugin) => {
             const file = join(dir, 'src', module);
 
             writeFileSync(file, 'from handlers import *\n');
             try {
-                plugin.load.call(context, `${file}?python`);
+                loader.load.call(context, `${file}?python`);
             } catch (error) {
                 return error.message.includes(
                     '`from handlers import *` in a route or a hooks module: SvelteKit reads the names it exports before it runs, and a ' +
@@ -651,7 +657,7 @@ describe('the plugin loads a .py itself', () => {
             mkdirSync(join(dir, 'src'));
             writeFileSync(join(dir, 'src', 'handlers.py'), '__all__ = ("GET",)\n\n\ndef GET(event):\n    return None\n');
 
-            expect([refusal('+server.py', 'GET'), refusal('+page.server.py', 'load'), refusal('hooks.server.py', 'handle')]).toEqual([true, true, true]);
+            expect([refusal('+server.py', 'GET'), refusal('+page.server.py', 'load'), refusal('hooks.server.py', 'handle', hooked)]).toEqual([true, true, true]);
         } finally {
             rmSync(dir, { recursive: true, force: true });
         }
@@ -677,6 +683,134 @@ describe('the plugin loads a .py itself', () => {
         }
     });
 
+});
+
+// SvelteKit's setup plugin as Svelthon reads its configuration, `.py` among the
+// extensions it finds a module by, as the README asks.
+const kitSetup = (hooks) => ({ name: 'vite-plugin-sveltekit-setup', api: { options: { files: { hooks }, moduleExtensions: ['.js', '.ts', '.py'] } } });
+
+// A module of hooks SvelteKit's configuration names exports each hook its kind
+// has, whatever binds it: `handle = sequence(a, b)` was no export, and the
+// development server answered without the hook. And without SvelteKit a
+// module is no hooks module, whatever its name: `hooks.py` beside a
+// component, taken for SvelteKit's by its name, had its star import refused.
+test('a hooks module exports the hooks SvelteKit reads off it, and without SvelteKit none is one', () => {
+    const at = (name) => resolve('tests/fixtures/routes/hooks', name);
+    const context = { addWatchFile() {} };
+    const hooks = { server: at('hooks.server'), client: at('hooks.client'), universal: at('hooks') };
+    const exports = (names, file) => names.filter((name) => new RegExp(`\\bas ${name}\\b|export (const|let|function) ${name}\\b`).test(file));
+    const compiled = (plugins, file) => {
+        const plugin = svelthon();
+
+        plugin.configResolved({ root: process.cwd(), resolve: {}, plugins });
+        plugin.load.call(context, at(file));
+        return plugin.load.call(context, `${at(file)}?python`);
+    };
+    const names = ['handle', 'handleFetch', 'handleError', 'init', 'reroute', 'transport'];
+
+    expect([
+        exports(names, compiled([kitSetup(hooks)], 'hooks.server.py')),
+        exports(names, compiled([kitSetup(hooks)], 'hooks.client.py')),
+        exports(names, compiled([kitSetup(hooks)], 'hooks.py')),
+        exports(names, compiled([], 'hooks.py'))
+    ]).toEqual([['handle', 'handleFetch', 'handleError', 'init'], ['handleError', 'init'], ['reroute', 'transport'], []]);
+});
+
+// A module SvelteKit's configuration names for its hooks (`files.hooks`) exports
+// what SvelteKit reads off it, as one of the default name does: known by its
+// name alone, its `handle = _catalogue` was no export, and SvelteKit served
+// every page without it.
+test('a hooks module the configuration names exports what SvelteKit reads off it', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'svelthon-hooks-'));
+    const plugin = svelthon();
+    const context = { addWatchFile() {} };
+    const hooks = { server: 'src/catalogue-hook', client: 'src/hooks.client', universal: 'src/hooks' };
+    let code;
+
+    try {
+        mkdirSync(join(dir, 'src'));
+        writeFileSync(join(dir, 'src', 'catalogue-hook.py'), 'async def _catalogue(input):\n    return await input["resolve"](input["event"])\n\n\nhandle = _catalogue\n');
+        plugin.configResolved({ root: dir, resolve: {}, plugins: [kitSetup(hooks)] });
+        plugin.load.call(context, join(dir, 'src', 'catalogue-hook.py'));
+        code = plugin.load.call(context, join(dir, 'src', 'catalogue-hook.py') + '?python');
+    } finally {
+        rmSync(dir, { recursive: true, force: true });
+    }
+
+    expect(/\bas handle\b|export (const|let|function) handle\b/.test(code)).toBe(true);
+});
+
+// SvelteKit finds a hooks module as it finds any entry (`resolve_entry`): the
+// `index.py` of a directory by the hook's name is one, and a root reached
+// through a link holds the module its target holds. A module named for two
+// hooks is read for both. Taken by the path with `.py` alone, or for its first
+// hook alone, a hook bound by an assignment there was no export.
+describe('a hooks module SvelteKit finds as it finds an entry exports what SvelteKit reads off it', () => {
+    test.each([
+        ['the index of a configured directory', { server: 'src/server_hooks' }, 'src/server_hooks/index.py', 'handle', false],
+        ['the index of the default directory', { server: 'src/hooks.server' }, 'src/hooks.server/index.py', 'handle', false],
+        ['a module of a root reached through a link', { server: 'src/catalogue-hook' }, 'src/catalogue-hook.py', 'handle', true],
+        ['a module named for two hooks', { client: 'src/shared', universal: 'src/shared' }, 'src/shared.py', 'reroute', false]
+    ])('%s', (_, hooks, module, name, linked) => {
+        const dir = realpathSync(mkdtempSync(join(tmpdir(), 'svelthon-hooks-')));
+        const app = join(dir, 'app');
+        const plugin = svelthon();
+        const context = { addWatchFile() {} };
+        let code;
+
+        try {
+            mkdirSync(join(app, module, '..'), { recursive: true });
+            writeFileSync(join(app, module), `def _h(event, resolve):\n    return resolve(event)\n\n\n${name} = _h\n`);
+            if (linked) symlinkSync(app, join(dir, 'link'), 'dir');
+            plugin.configResolved({ root: join(dir, linked ? 'link' : 'app'), resolve: {}, plugins: [kitSetup(hooks)] });
+            plugin.load.call(context, join(app, module));
+            code = plugin.load.call(context, join(app, module) + '?python');
+        } finally {
+            rmSync(dir, { recursive: true, force: true });
+        }
+
+        expect(new RegExp(`\\bas ${name}\\b|export (const|let|function) ${name}\\b`).test(code)).toBe(true);
+    });
+});
+
+// SvelteKit takes one module for a hook, the first its entry resolves to
+// (`resolve_entry`): a module beside it is no hook, and is read by what it is,
+// a route by a route's names, whatever link leads to it. Taken for every
+// candidate on the disk, a helper beside the JavaScript hook exported a
+// `handle` of its own, and a page a link of the candidate's name led to was
+// read as the hook alone and lost its `load`.
+describe('a module beside the one SvelteKit takes for a hook is read by what it is', () => {
+    const helper = 'def title():\n    return "Atlas"\n\n\nhandle = 1\n';
+    const page = 'def _load(event):\n    return {"title": "Atlas"}\n\n\nload = _load\nhandle = _load\n';
+    const hook = 'export const handle = ({ event, resolve }) => resolve(event);\n';
+
+    test.each([
+        ['a helper beside a hook directory', { 'src/lib/catalogue/index.js': hook, 'src/lib/catalogue.py': helper }, 'src/lib/catalogue.py', ['title'], ['handle']],
+        ['a helper beside a hook file', { 'src/lib/catalogue.js': hook, 'src/lib/catalogue.py': helper }, 'src/lib/catalogue.py', ['title'], ['handle']],
+        ['a page a link beside a hook directory leads to', { 'src/lib/catalogue/index.js': hook, 'src/routes/+page.py': page, 'src/lib/catalogue.py': '../routes/+page.py' }, 'src/routes/+page.py', ['load'], ['handle']],
+        ['a page SvelteKit takes for a hook through a link', { 'src/routes/+page.py': page, 'src/lib/catalogue.py': '../routes/+page.py' }, 'src/routes/+page.py', ['load', 'handle'], []]
+    ])('%s', (_, files, module, exported, unexported) => {
+        const app = realpathSync(mkdtempSync(join(tmpdir(), 'svelthon-hooks-')));
+        const plugin = svelthon();
+        const context = { addWatchFile() {} };
+        const exports = (name) => new RegExp(`\\bas ${name}\\b|export (const|let|function) ${name}\\b`).test(code);
+        let code;
+
+        try {
+            for (const [path, text] of Object.entries(files)) {
+                mkdirSync(join(app, path, '..'), { recursive: true });
+                if (text.startsWith('../')) symlinkSync(text, join(app, path));
+                else writeFileSync(join(app, path), text);
+            }
+            plugin.configResolved({ root: app, resolve: {}, plugins: [kitSetup({ server: 'src/lib/catalogue' })] });
+            plugin.load.call(context, join(app, module));
+            code = plugin.load.call(context, join(app, module) + '?python');
+        } finally {
+            rmSync(app, { recursive: true, force: true });
+        }
+
+        expect([exported.filter(exports), unexported.filter(exports)]).toEqual([exported, []]);
+    });
 });
 
 // The plugin as SvelteKit's application resolves it, after SvelteKit's own.

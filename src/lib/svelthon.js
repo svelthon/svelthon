@@ -1,8 +1,8 @@
 import { TraceMap, traceSegment } from '@jridgewell/trace-mapping';
 import MagicString from 'magic-string';
 import { createHash, randomBytes } from 'node:crypto';
-import { relative, resolve, dirname, basename } from 'node:path';
-import { readFileSync, existsSync, statSync, realpathSync } from 'node:fs';
+import { relative, resolve, dirname, basename, join } from 'node:path';
+import { readFileSync, readdirSync, existsSync, statSync, realpathSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import * as nodeModule from 'node:module';
 
@@ -1631,19 +1631,22 @@ const storeConfig = (root, path) => JSON.stringify([root, path ?? null]);
 // import of that module are made of: one file shared by two projects is
 // `../shared/x.py` from one and `../../shared/x.py` from the other, and each
 // project imports the module of its own path.
-function compilePython(file, path, root) {
+//
+// And the names SvelteKit reads off it (`read`), which its configuration may
+// give.
+function compilePython(file, path, root, read = routeNames(file)) {
     const source = readFileSync(file, 'utf8');
     const shown = relative(root, file);
     const config = storeConfig(root, path);
     const cached = compiledStores.get(`${config}\n${file}`);
-    if (cached && cached.source === source && cached.found === foundAs(cached.result.imports, dirname(file), path)) {
+    if (cached && cached.source === source && cached.read === read.join(',') && cached.found === foundAs(cached.result.imports, dirname(file), path)) {
         REFUSED_IMPORTS.delete(file);
         return cached.result;
     }
 
     const mode = isReactive(file)
         ? { store: true }
-        : { plain: true, eager: isRemote(file), read: routeNames(file), serverRoute: /[/\\]\+(?:page|layout)\.server\.py$/.test(file) };
+        : { plain: true, eager: isRemote(file), read, serverRoute: /[/\\]\+(?:page|layout)\.server\.py$/.test(file) };
     const missing = [];
     const result = refusedFor(file, missing, () =>
         compile(source, nameFor(file, root), shown, {
@@ -1653,7 +1656,7 @@ function compilePython(file, path, root) {
         })
     );
 
-    compiledStores.set(`${config}\n${file}`, { file, config, source, result, found: foundAs(result.imports, dirname(file), path) });
+    compiledStores.set(`${config}\n${file}`, { file, config, source, result, read: read.join(','), found: foundAs(result.imports, dirname(file), path) });
     return result;
 }
 
@@ -1908,17 +1911,60 @@ const pythonScanEsbuild = (found) => ({
 // A hook bound by a call, `handle = sequence(first, second)`, was no export:
 // the development server answered without it, in silence.
 const LAYOUT_NAMES = ['load', 'prerender', 'csr', 'ssr', 'trailingSlash', 'config'];
+const HOOK_NAMES = {
+    server: ['handle', 'handleFetch', 'handleError', 'init'],
+    client: ['handleError', 'init'],
+    universal: ['reroute', 'transport']
+};
 const ROUTE_NAMES = [
     [/[/\\]\+layout(?:\.server)?\.py$/, LAYOUT_NAMES],
     [/[/\\]\+page\.py$/, [...LAYOUT_NAMES, 'entries']],
     [/[/\\]\+page\.server\.py$/, [...LAYOUT_NAMES, 'actions', 'entries']],
-    [/[/\\]\+server\.py$/, ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS', 'HEAD', 'QUERY', 'fallback', 'prerender', 'trailingSlash', 'config', 'entries']],
-    [/[/\\]hooks\.server\.py$/, ['handle', 'handleFetch', 'handleError', 'init']],
-    [/[/\\]hooks\.client\.py$/, ['handleError', 'init']],
-    [/[/\\]hooks\.py$/, ['reroute', 'transport']]
+    [/[/\\]\+server\.py$/, ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS', 'HEAD', 'QUERY', 'fallback', 'prerender', 'trailingSlash', 'config', 'entries']]
 ];
 
+// A hooks module is the one SvelteKit's configuration names (`configuredHooks`),
+// and none without SvelteKit, whatever its name: taken by its name, `hooks.py`
+// beside a component of an application with no SvelteKit had its star import
+// refused, and the page failed.
 const routeNames = (file) => ROUTE_NAMES.find(([kind]) => kind.test(file))?.[1] ?? [];
+
+// The entries SvelteKit's configuration names for its hooks (`files.hooks`),
+// each with the names SvelteKit reads off the module it takes there and the
+// extensions it finds one by (`moduleExtensions`); null without SvelteKit.
+const configuredHooks = (config) => {
+    const options = config?.plugins?.find((plugin) => plugin.name === 'vite-plugin-sveltekit-setup')?.api?.options;
+    if (options === undefined) return null;
+
+    const hooks = options.files?.hooks ?? {};
+    const extensions = options.moduleExtensions ?? ['.js', '.ts'];
+
+    return Object.entries(HOOK_NAMES)
+        .filter(([kind]) => typeof hooks[kind] === 'string')
+        .map(([kind, names]) => [resolve(config.root, hooks[kind]), names, extensions]);
+};
+
+// The file SvelteKit takes for an entry, as it resolves one (`resolve_entry`,
+// copied): the path when it is a file, the `index` of a directory there, or
+// the first file of its directory named by it, alone or with an extension.
+const resolveEntry = (entry, extensions) => {
+    if (existsSync(entry)) {
+        if (statSync(entry).isFile()) return entry;
+
+        const index = join(entry, 'index');
+        if (extensions.some((extension) => existsSync(index + extension))) return resolveEntry(index, extensions);
+    }
+
+    const dir = dirname(entry);
+    if (!existsSync(dir)) return null;
+
+    const base = basename(entry);
+    const found = readdirSync(dir).find(
+        (file) => (file === base || extensions.some((extension) => file === base + extension)) && statSync(join(dir, file)).isFile()
+    );
+
+    return found === undefined ? null : join(dir, found);
+};
 
 // What `compile()` asks through `resolves`: `'file'` when the name stands for
 // one, `'package'` when its first segment is a directory where a file would
@@ -2070,6 +2116,8 @@ export function svelthon(options = {}) {
     let building = false;
     let throughSvelthon;
     let viteConfig;
+    // The hooks SvelteKit's configuration names (`configuredHooks`).
+    let hooks = null;
     // The dev server's watcher (`configureServer`).
     let watcher;
     // Its environments started and not ended (`READING`).
@@ -2102,6 +2150,27 @@ export function svelthon(options = {}) {
         return direct;
     };
 
+    // What SvelteKit reads off `file`: as a route, and as each hook whose entry
+    // SvelteKit takes it for (`resolveEntry`), one file whichever link leads
+    // to it. Taken by the path with `.py` alone, a hooks directory's
+    // `index.py` and a module of a root reached through a link were no hooks
+    // module, and by its first hook alone, a module named for two exported
+    // the names of one. Taken for every candidate on the disk, a module beside
+    // the one SvelteKit took exported a `handle` of its own, and a route a
+    // link of that name led to lost its `load`.
+    const readNames = (file) => {
+        if (hooks === null) return routeNames(file);
+
+        const real = realpathSync(file);
+        const hooked = hooks.filter(([path, , extensions]) => {
+            const entry = resolveEntry(path, extensions);
+
+            return entry !== null && realpathSync(entry) === real;
+        });
+
+        return [...new Set([...routeNames(file), ...hooked.flatMap(([, names]) => names)])];
+    };
+
     // A `.py` compiled: its script, and its body filed under its name, with the
     // file, the text and the prelude it was compiled to. A `.py` may import
     // another one, a route module reaching for its data layer: same prelude a
@@ -2109,7 +2178,7 @@ export function svelthon(options = {}) {
     const compileModule = (file) => {
         const content = readFileSync(file, 'utf8');
         const name = nameFor(file, root);
-        const { script, module, map, imports } = compilePython(file, searchPath, root);
+        const { script, module, map, imports } = compilePython(file, searchPath, root, readNames(file));
         const prelude = pythonImports(imports, dirname(file), searchPath);
 
         generated.set(key(virtualId(name)), { ...withPrelude(module, map, prelude), file, content, imports, prelude });
@@ -2361,6 +2430,7 @@ export function svelthon(options = {}) {
             routes = config.root;
             building = config.command === 'build';
             viteConfig = config;
+            hooks = configuredHooks(config);
 
             // The project of this plugin's `.py` files (`filed`).
             root = config.root;

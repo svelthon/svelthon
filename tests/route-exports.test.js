@@ -12,9 +12,6 @@ import * as made from './fixtures/routes/made/+page.server.py';
 import * as imported from './fixtures/routes/imported/+page.server.py';
 import * as lambdaLayout from './fixtures/routes/lambda/+layout.py';
 import * as endpoint from './fixtures/routes/endpoint/+server.py';
-import * as serverHooks from './fixtures/routes/hooks/hooks.server.py';
-import * as clientHooks from './fixtures/routes/hooks/hooks.client.py';
-import * as universalHooks from './fixtures/routes/hooks/hooks.py';
 import * as jsBrought from './fixtures/routes/jsbrought/+page.server.py';
 import * as jsLoaders from './fixtures/routes/jsbrought/loaders.js';
 import * as jsNone from './fixtures/routes/jsnone/+page.server.py';
@@ -87,21 +84,6 @@ test.for([
 test('and its options, and an endpoint its handlers', () => {
     expect(made.ssr).toBe(false);
     expect(endpoint.GET({})).toBe('got');
-});
-
-// So does a module of hooks, each kind its own: `handle = sequence(a, b)` was
-// no export, and the development server answered without the hook.
-test('a hooks module exports the hooks SvelteKit reads off it, whatever binds them', () => {
-    expect([
-        serverHooks.handle({}),
-        serverHooks.handleFetch({}),
-        serverHooks.handleError({}),
-        serverHooks.init(),
-        clientHooks.handleError({}),
-        clientHooks.init(),
-        universalHooks.reroute({}),
-        typeof universalHooks.transport
-    ]).toEqual(['handle', 'handleFetch', 'handleError', 'init', 'handleError', 'init', 'reroute', 'object']);
 });
 
 // And so is one `__js__` brings, JavaScript's own: the page answered no data,
