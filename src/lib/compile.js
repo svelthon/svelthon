@@ -361,163 +361,21 @@ function writtenProps(table, body, props, annotatedAt) {
     return written;
 }
 
-// What the star imports of a module bring, `from handlers import *`: the names
-// each module it reads publishes (`starNames`), or null once one of them is
-// not known.
-function broughtByStars(body, starNames) {
-    const brought = new Set();
+// The star imports of a module, at its level and in its blocks.
+function starImports(body) {
+    const found = [];
     const walk = (statements) => {
         for (const node of statements ?? []) {
-            if (node instanceof $B.ast.ImportFrom && node.names.some((one) => one.name === '*')) {
-                const names = starNames?.(node.module ?? '', node.level ?? 0) ?? null;
-
-                if (names === null) return false;
-                for (const one of names) brought.add(one);
-            }
-
-            for (const field of ['body', 'orelse', 'finalbody']) {
-                if (!(node instanceof $B.ast.FunctionDef || node instanceof $B.ast.AsyncFunctionDef || node instanceof $B.ast.ClassDef) && walk(node[field]) === false) {
-                    return false;
-                }
-            }
-
-            for (const one of [...(node.handlers ?? []), ...(node.cases ?? [])]) if (walk(one.body) === false) return false;
+            if (node instanceof $B.ast.ImportFrom && node.names.some((one) => one.name === '*')) found.push(node);
+            if (node instanceof $B.ast.FunctionDef || node instanceof $B.ast.AsyncFunctionDef || node instanceof $B.ast.ClassDef) continue;
+            for (const field of ['body', 'orelse', 'finalbody']) walk(node[field]);
+            for (const one of [...(node.handlers ?? []), ...(node.cases ?? [])]) walk(one.body);
         }
-
-        return true;
     };
 
-    return walk(body) ? brought : null;
-}
+    walk(body);
 
-// What `from m import *` takes of a module, by its text, as Python takes it:
-// the `__all__` it holds once it has run, as the module's compile reads it
-// (Brycomp's `declaredExports`), which runs the statements of its own level
-// written with literals; or else every name its own level binds, a name
-// deleted no longer, and what its own star imports bring (`starNames`), that
-// does not begin with `_`, the branch a literal condition takes read as
-// CPython runs it. Null when that is not told without running it: an
-// `__all__` that compile refuses or does not take for a list, a name deleted
-// in any other block, the names `__js__` binds, a star import not known, or
-// text that does not parse.
-function publishedNames(text, starNames = () => null) {
-    let tree;
-
-    try {
-        tree = $B._PyPegen.run_parser(new $B.Parser(text, '<star>', 'file'));
-    } catch {
-        return null;
-    }
-
-    const ast = $B.ast;
-    const found = (node, wanted, inner = true) => {
-        if (Array.isArray(node)) return node.some((one) => found(one, wanted, inner));
-        if (node === null || typeof node !== 'object' || !Array.isArray(node.constructor?._fields)) return false;
-        if (wanted(node)) return true;
-        if (!inner && (node instanceof ast.FunctionDef || node instanceof ast.AsyncFunctionDef || node instanceof ast.ClassDef || node instanceof ast.Lambda)) {
-            return false;
-        }
-        return node.constructor._fields.some((field) => found(node[field], wanted, inner));
-    };
-
-    // An annotation alone, `POST: object`, binds nothing, as CPython runs it,
-    // in a block of the module's level too: taken for a binding, a method the
-    // module has not was exported, and `__all__: list[str]` taken for an
-    // `__all__`. Left out of every statement read here.
-    const bare = (body) =>
-        body.filter((node) => {
-            if (node instanceof ast.AnnAssign && node.value == null) return false;
-            if (node instanceof ast.FunctionDef || node instanceof ast.AsyncFunctionDef || node instanceof ast.ClassDef) return true;
-            for (const field of ['body', 'orelse', 'finalbody']) if (Array.isArray(node[field])) node[field] = bare(node[field]);
-            for (const one of [...(node.handlers ?? []), ...(node.cases ?? [])]) one.body = bare(one.body);
-
-            return true;
-        });
-
-    tree.body = bare(tree.body);
-
-    const names = new Set();
-    let known = true;
-    // Whether the module holds an `__all__` once it has run is told, where an
-    // exception named so, which its handler's end unbinds, leaves it open.
-    let allKnown = true;
-    // The names a `del` unbinds, among others, `del POST, (PUT, [PATCH])`.
-    const deleted = (target) =>
-        target instanceof ast.Name ? [target.id] : target instanceof ast.Tuple || target instanceof ast.List ? target.elts.flatMap(deleted) : [];
-    // `if False:` binds and deletes nothing: taken for a block not known, a
-    // deletion in it published every method.
-    const taken = (body) =>
-        body.flatMap((node) => (node instanceof ast.If && node.test instanceof ast.Constant ? taken($B.$bool(node.test.value) ? node.body : node.orelse) : [node]));
-    // What binds `__all__` at the module's level, by any form: `surface`
-    // leaves it out of the names it binds, a directive.
-    const bindsAll = (one) =>
-        (one instanceof ast.Name && one.id === '__all__' && one.ctx instanceof ast.Store) ||
-        (one instanceof ast.alias && (one.asname ?? one.name.split('.')[0]) === '__all__') ||
-        ([ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.MatchAs, ast.MatchStar].some((kind) => one instanceof kind) && one.name === '__all__') ||
-        (one instanceof ast.MatchMapping && one.rest === '__all__');
-
-    // The branches taken, the compile's reading too (`declaredExports`):
-    // handed the whole tree, it refused a deletion a branch never taken holds.
-    tree.body = taken(tree.body);
-
-    for (const node of tree.body) {
-        if (node instanceof ast.ImportFrom && node.names.some((one) => one.name === '*')) {
-            const brought = starNames(node.module ?? '', node.level ?? 0);
-
-            if (brought === null) known = false;
-            else for (const one of brought) names.add(one);
-        } else if (node instanceof ast.Delete) {
-            for (const one of node.targets.flatMap(deleted)) names.delete(one);
-        } else {
-            // A name `except … as` binds, which Python unbinds as its handler
-            // ends, taken off the handler before `surface` reads it as one:
-            // bound by nothing else, none after it; bound before or by the
-            // statement too, maybe so no longer, not told without running it.
-            const aliases = [];
-
-            found(
-                node,
-                (one) => {
-                    if (one instanceof ast.ExceptHandler && one.name) aliases.push(one.name);
-                    if (one instanceof ast.ExceptHandler) one.name = null;
-                    return false;
-                },
-                false
-            );
-
-            const { bound, starred } = surface([node]);
-
-            if (starred || found(node, (one) => one instanceof ast.Delete && one.targets.flatMap(deleted).length > 0, false)) known = false;
-            if (aliases.some((one) => names.has(one) || bound.includes(one))) known = false;
-            if (aliases.includes('__all__')) allKnown = false;
-            for (const one of bound) names.add(one);
-            if (found(node, bindsAll, false)) names.add('__all__');
-        }
-    }
-
-    // One it holds once it has run, as CPython asks it, whatever else is not
-    // known, a function's `global __all__` maybe binding one: one only read,
-    // or deleted, is none. Any mention was taken for one, and a 405 allowed
-    // eight methods. And none told where an exception named `__all__` may have
-    // unbound it: read off the one before, a 405 refused a method the module
-    // publishes.
-    if (!allKnown) return null;
-    if (names.has('__all__') || found(tree.body, (one) => one instanceof ast.Global && one.names.includes('__all__'))) {
-        try {
-            const declaration = declaredExports(HOST, tree, symbolTable(tree, '<star>'), '<star>', 0, text);
-
-            return declaration === null ? null : new Set(declaration.names);
-        } catch {
-            return null;
-        }
-    }
-    if (!known) return null;
-
-    // Read off the tree, its own level's: `surface` leaves `__js__` out of the
-    // names it binds, and the names it binds out with it.
-    if (found(tree.body, (one) => one instanceof ast.Name && one.id === '__js__' && !(one.ctx instanceof ast.Load), false)) return null;
-
-    return new Set([...names].filter((one) => !one.startsWith('_')));
+    return found;
 }
 
 // What the module reads as globals and nothing gives it: no statement binds it,
@@ -997,7 +855,7 @@ const COMPOUND_NODES = ['If', 'For', 'AsyncFor', 'While', 'With', 'AsyncWith', '
 // read of it. Where the name is resolved is Python's answer, its symbol table,
 // asked of the text with each walrus reading its name instead. Between
 // parentheses, and in a `.py`, the walrus is Python's. The same lines.
-function takeWalruses(src, where, lineOffset, allowed, theirs, starNames) {
+function takeWalruses(src, where, lineOffset, allowed, theirs) {
     if (!allowed || !src.includes(':=')) return src;
 
     const found = statementWalruses(src, where);
@@ -1088,10 +946,9 @@ function takeWalruses(src, where, lineOffset, allowed, theirs, starNames) {
     const imported = new Set([...theirs].map(pythonName));
     const edits = [];
     const declared = new Set();
-    // What the star imports bring, read off the modules they import as a
-    // route's are (`broughtByStars`); any name, null, when one of them cannot
-    // be read, as Python knows it only once the import has run.
-    const brought = broughtByStars(table.ast.body, starNames);
+    // A star import may bring any name, which Python knows only once the import
+    // has run: a component's runs it as Python does, reading no other file.
+    const starred = starImports(table.ast.body).length > 0;
 
     found.forEach((one, index) => {
         const { name, start, sign } = one;
@@ -1161,7 +1018,7 @@ function takeWalruses(src, where, lineOffset, allowed, theirs, starNames) {
 
         // A JavaScript import is refused as the markup's write of one is
         // (`refuseImportWrites`).
-        if (brought !== null && !brought.has(python) && !bound.has(python) && !imported.has(python)) {
+        if (!starred && !bound.has(python) && !imported.has(python)) {
             fail(`nothing in the script binds \`${name}\`, which \`${name} :=\` would write; bind it at the top level of the script, \`${name} = …\``);
         }
 
@@ -1639,8 +1496,8 @@ const HOST = {
         read: (name, cell) => `(${rev(name)}, ${stateRead(name, cell)})`,
         write: (cell, value) => `${cell} = ${value}`
     },
-    rewrite: (text, { source, lineOffset, component, bound, jsNames = [], starNames = null }) =>
-        takeWalruses(takeArrows(text, source, lineOffset, component, bound, jsNames), source, lineOffset, component, bound, starNames),
+    rewrite: (text, { source, lineOffset, component, bound, jsNames = [] }) =>
+        takeWalruses(takeArrows(text, source, lineOffset, component, bound, jsNames), source, lineOffset, component, bound),
     // Each declaration's marker read as its own statement's (`runeMarkerWords`).
     translate: (text, tree, names) => translateMarkers(text, tree, names),
     // A name of the `<script module>`, read off the getters the markup pass
@@ -3672,11 +3529,6 @@ function compile(
         // whoever can read the file system. Without it the imports are not
         // checked.
         resolves = null,
-        // The names `from m import *` brings, by the module and the level of
-        // the import, asked by whoever can read the module (`publishedNames`),
-        // or null when it cannot be told. Without it, a star import may bring
-        // any name the framework reads.
-        starNames = null,
         // The module the script takes its body from (`init`), the name's
         // unless the caller tells the body apart.
         body = virtualId(name)
@@ -3704,10 +3556,8 @@ function compile(
     //
     // In Svelthon's markup, and only there, the dot finds a key as well as an
     // attribute: the template's functions are written so before Brycomp joins
-    // them (`templateDots`), with the bridge's `readAttr` and `writeAttr`. The
-    // rewrite handed what the star imports bring (`starNames`).
-    const host = { ...HOST, rewrite: (text, context) => HOST.rewrite(text, { ...context, starNames }) };
-    const compiled = compileCommon(host, src, {
+    // them (`templateDots`), with the bridge's `readAttr` and `writeAttr`.
+    const compiled = compileCommon(HOST, src, {
         name,
         source,
         component,
@@ -3866,24 +3716,39 @@ function compile(
     //
     // And what the framework reads off it by name (`read`), whatever binds it:
     // `load = make_loader("…")`, `from loaders import load` or `ssr = False`
-    // was a page answered with no data, and no word said. A star import may
-    // bind any of them, as JavaScript's `export *` hands them on; and so may
-    // `__js__`, a `transport` of JavaScript's in a module of hooks.
+    // was a page answered with no data, and no word said; and so may `__js__`,
+    // a `transport` of JavaScript's in a module of hooks.
     const declaration = declaredExports(HOST, root._ast, table, source, lineOffset, src);
     const listed = declaration === null ? null : declaration.names;
     const binds = moduleBinds(table);
-    // Of what a star import may bind, what it does bring when the modules it
-    // reads are known (`broughtByStars`): every name the framework reads was
-    // exported, and SvelteKit, which counts a route's methods by the names its
-    // module holds, answered a 405 allowing seven methods where the module had
-    // one.
-    const brought = starred ? broughtByStars(root._ast.body, starNames) : new Set();
+
+    // A star import in a route or a hooks module is refused, saying what to
+    // write: SvelteKit reads the names such a module exports before it runs,
+    // and a star import binds its names only once it has run, as PEP 8 warns
+    // ("wildcard imports should be avoided"). Read off the module's `__all__`
+    // instead, each form Python allows was a rule of its own, and each rule a
+    // case it missed.
+    const star = read.length > 0 ? starImports(root._ast.body)[0] : undefined;
+
+    if (star !== undefined) {
+        const module = `${'.'.repeat(star.level ?? 0)}${star.module ?? ''}`;
+        const line = star.lineno + lineOffset;
+
+        throw refuse(
+            `svelthon — \`from ${module} import *\` in a route or a hooks module: SvelteKit reads the names it exports before ` +
+                `it runs, and a star import binds its names only once it has run. Import the names, ` +
+                `\`from ${module} import ${read[0]}\` (${source}:${line})`,
+            source,
+            line
+        );
+    }
+
     const exported =
         listed ??
         [
             ...new Set([
                 ...funcs.map((f) => f.name),
-                ...read.filter((n) => (brought === null ? starred : brought.has(n)) || binds.has(n) || jsImported.includes(n))
+                ...read.filter((n) => binds.has(n) || jsImported.includes(n))
             ])
         ];
 
@@ -4135,6 +4000,5 @@ export {
     PY_NAME,
     componentImports,
     importedFile,
-    importedNames,
-    publishedNames
+    importedNames
 };

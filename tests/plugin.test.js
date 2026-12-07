@@ -625,34 +625,40 @@ describe('the plugin loads a .py itself', () => {
         }
     });
 
-    // A server route that takes its methods from a module by a star import
-    // exports those the module publishes, which SvelteKit counts: exported
-    // whole, all seven held nothing, and a 405 allowed every method. And
-    // again once the module publishes another.
-    test('a server route exports the methods its star import brings, and only those', () => {
+    // A star import in a route or a hooks module is refused, saying what to
+    // write, whatever the module it reads holds: SvelteKit reads the names such
+    // a module exports before it runs, which a star import binds only once it
+    // has run. Read off the module's `__all__` instead, each form Python allows
+    // was a rule of its own, and each rule a case it missed.
+    test('a star import in a route or a hooks module is refused, saying to import the names', () => {
         const dir = mkdtempSync(join(tmpdir(), 'svelthon-star-'));
-        const route = join(dir, 'api', '+server.py');
-        const handlers = join(dir, 'api', 'handlers.py');
-        const exported = (code) => ['GET', 'POST', 'PUT'].filter((name) => new RegExp(`\\bas ${name}\\b|export (const|let|function) ${name}\\b`).test(code));
+        const refusal = (module, name) => {
+            const file = join(dir, 'src', module);
+
+            writeFileSync(file, 'from handlers import *\n');
+            try {
+                plugin.load.call(context, `${file}?python`);
+            } catch (error) {
+                return error.message.includes(
+                    '`from handlers import *` in a route or a hooks module: SvelteKit reads the names it exports before it runs, and a ' +
+                        `star import binds its names only once it has run. Import the names, \`from handlers import ${name}\` (`
+                );
+            }
+            return false;
+        };
 
         try {
-            mkdirSync(join(dir, 'api'));
-            writeFileSync(handlers, 'def GET(event):\n    return None\n');
-            writeFileSync(route, 'from handlers import *\n');
-            plugin.load.call(context, route);
+            mkdirSync(join(dir, 'src'));
+            writeFileSync(join(dir, 'src', 'handlers.py'), '__all__ = ("GET",)\n\n\ndef GET(event):\n    return None\n');
 
-            const first = exported(plugin.load.call(context, `${route}?python`));
-
-            writeFileSync(handlers, 'def GET(event):\n    return None\n\n\ndef POST(event):\n    return None\n');
-
-            expect([first, exported(plugin.load.call(context, `${route}?python`))]).toEqual([['GET'], ['GET', 'POST']]);
+            expect([refusal('+server.py', 'GET'), refusal('+page.server.py', 'load'), refusal('hooks.server.py', 'handle')]).toEqual([true, true, true]);
         } finally {
             rmSync(dir, { recursive: true, force: true });
         }
     });
 
-    // Every method SvelteKit answers, `QUERY` among them: bound by a `def`, an
-    // import or a star import, it was not exported, and SvelteKit answered 405.
+    // Every method SvelteKit answers, `QUERY` among them: bound by a `def` or an
+    // import, it was not exported, and SvelteKit answered 405.
     test('a server route exports QUERY, as it exports every method SvelteKit answers', () => {
         const dir = mkdtempSync(join(tmpdir(), 'svelthon-query-'));
         const route = join(dir, 'api', '+server.py');
@@ -663,96 +669,14 @@ describe('the plugin loads a .py itself', () => {
 
         try {
             mkdirSync(join(dir, 'api'));
-            writeFileSync(join(dir, 'api', 'handlers.py'), 'def QUERY(event):\n    return None\n');
+            writeFileSync(join(dir, 'api', 'handlers.py'), '__all__ = ["QUERY"]\n\n\ndef QUERY(event):\n    return None\n');
 
-            expect(['def QUERY(event):\n    return None\n', 'from handlers import QUERY\n', 'from handlers import *\n'].map(exports)).toEqual([true, true, true]);
+            expect(['def QUERY(event):\n    return None\n', 'from handlers import QUERY\n'].map(exports)).toEqual([true, true]);
         } finally {
             rmSync(dir, { recursive: true, force: true });
         }
     });
 
-    // What the star brings as CPython runs the module: an `__all__` added to
-    // after its assignment was read as that assignment, and the method added
-    // was no longer exported, a 405; one the module's compile refuses exports
-    // all seven, as before. Read as that compile reads it: one computed from
-    // literals, which it runs, was not known, and a 405 allowed eight methods.
-    const methods = 'def GET(event):\n    return None\n\n\ndef POST(event):\n    return None\n\n\ndef PUT(event):\n    return None\n';
-    test.for([
-        ['an __all__ added to with +=', `${methods}__all__ = ["GET"]\n__all__ += ["POST"]\n`, null, ['GET', 'POST']],
-        ['an __all__ added to with append', `${methods}__all__ = ["GET"]\n__all__.append("POST")\n`, null, ['GET', 'POST']],
-        ['an __all__ annotated', `${methods}__all__: list = ["GET"]\n`, null, ['GET']],
-        ['an __all__ split from a string', `${methods}__all__ = "GET".split()\n`, null, ['GET']],
-        ['an __all__ of two lists added', `${methods}__all__ = ["GET"] + ["PUT"]\n`, null, ['GET', 'PUT']],
-        ['an __all__ sorted', `${methods}__all__ = sorted(("PUT", "GET"))\n`, null, ['GET', 'PUT']],
-        ['a method deleted', `${methods}del POST\n`, null, ['GET', 'PUT']],
-        // Deleted among others, a tuple or a list: only a name standing alone
-        // was taken out, and the 405 allowed the method deleted.
-        ['methods deleted as a tuple', `${methods}temporary = 1\ndel (POST, temporary)\n`, null, ['GET', 'PUT']],
-        ['methods deleted as a list', `${methods}del [POST, (PUT,)]\n`, null, ['GET']],
-        // The branch a literal condition takes, as CPython runs it, the other
-        // binding and deleting nothing: a deletion in a block was taken for
-        // one not known, and a 405 allowed eight methods.
-        ['methods deleted in a branch taken', `${methods}if True:\n    del (POST,)\n`, null, ['GET', 'PUT']],
-        ['methods deleted in a branch not taken', `${methods}if 0:\n    del (POST,)\nelse:\n    del PUT\n`, null, ['GET', 'POST']],
-        ['a method defined in a branch not taken', `${methods}if None:\n    def PATCH(event):\n        return None\n`, null, ['GET', 'POST', 'PUT']],
-        ['methods deleted in a block of a condition not known', `${methods}if __name__:\n    del (POST,)\n`, null, ['GET', 'POST', 'PUT', 'PATCH']],
-        ['a star import of its own', 'from base import *\n', 'def GET(event):\n    return None\n\n\ndef PUT(event):\n    return None\n', ['GET', 'PUT']],
-        ['an __all__ computed', `${methods}__all__ = [name for name in ["GET"]]\n`, null, ['GET', 'POST', 'PUT', 'PATCH']],
-        // An `__all__` the module does not hold once it has run, as CPython
-        // asks it: one only read, in a branch not taken or by a function, or
-        // one deleted. Any mention was taken for one, and a 405 allowed eight
-        // methods. And one held is the star's, whatever else is not known.
-        ['an __all__ read in a branch not taken', `${methods}if False:\n    print(__all__)\n`, null, ['GET', 'POST', 'PUT']],
-        ['an __all__ read by a function', `${methods}def published():\n    return __all__\n`, null, ['GET', 'POST', 'PUT']],
-        ['an __all__ assigned in a branch not taken', `${methods}if False:\n    __all__ = ["GET"]\n`, null, ['GET', 'POST', 'PUT']],
-        ['an __all__ deleted', `${methods}__all__ = ["GET"]\ndel __all__\n`, null, ['GET', 'POST', 'PUT']],
-        // Read as the branch taken, the compile's reading too: handed the
-        // whole tree, it refused the deletion a branch never taken holds.
-        ['an __all__ deleted in a branch not taken', `${methods}__all__ = ["GET"]\nif False:\n    del __all__\n`, null, ['GET']],
-        // And one written in a branch taken, which the compile's reading ran
-        // where it stands: looked for at the module's own level alone, it was
-        // not found, and a 405 allowed eight methods.
-        ['an __all__ assigned in a branch taken', `if True:\n    __all__ = ["GET"]\n${methods}`, null, ['GET']],
-        ['an __all__ assigned in an else taken', `if False:\n    pass\nelse:\n    __all__ = ["GET"]\n${methods}`, null, ['GET']],
-        ['an __all__ added to in a branch taken', `${methods}__all__ = ["GET"]\nif True:\n    __all__.append("POST")\n`, null, ['GET', 'POST']],
-        ['an __all__ beside a star import not known', `from nowhere import *\n${methods}__all__ = ["GET"]\n`, null, ['GET']],
-        // An annotation alone binds nothing, as CPython runs it, in a block
-        // too: taken for a binding, a method the module has not was exported,
-        // and an `__all__` annotated alone allowed eight methods.
-        ['a method annotated alone', 'def GET(event):\n    return None\n\n\nPOST: object\n', null, ['GET']],
-        ['a method annotated alone in a block', 'def GET(event):\n    return None\n\n\nif __name__:\n    PATCH: object\n', null, ['GET']],
-        ['an __all__ annotated alone', `${methods}__all__: list[str]\n`, null, ['GET', 'POST', 'PUT']],
-        // A name `except … as` binds, which Python unbinds as its handler
-        // ends: bound by nothing else, none after it; bound before, maybe so
-        // no longer, not told without running it. Taken for a binding, a
-        // method the module has not was exported.
-        ['an exception named as a method', 'def GET(event):\n    return None\n\n\ntry:\n    int("x")\nexcept ValueError as POST:\n    pass\n', null, ['GET']],
-        ['a method named again by an exception', `${methods}try:\n    int("x")\nexcept ValueError as POST:\n    pass\n`, null, ['GET', 'POST', 'PUT', 'PATCH']],
-        ['a method bound after an exception named so', 'def GET(event):\n    return None\n\n\ntry:\n    int("x")\nexcept ValueError as POST:\n    pass\nPOST = GET\n', null, ['GET', 'POST']],
-        // `__all__` an exception is named, which the handler's end unbinds:
-        // held or not after it, not told without running it. Read off the
-        // `__all__` before it, a 405 refused a method the module publishes.
-        ['an __all__ named by an exception', `${methods}__all__ = ["GET"]\ntry:\n    raise ValueError()\nexcept ValueError as __all__:\n    pass\n`, null, ['GET', 'POST', 'PUT', 'PATCH']],
-        // The names `__js__` binds, which its own level's statements do not
-        // show: the method it brought was not exported, a 405.
-        ['the names __js__ binds', '__js__ = {"./methods.js": ["POST"]}\n\ndef GET(event):\n    return None\n', null, ['GET', 'POST', 'PUT', 'PATCH']]
-    ])('a server route exports what its star import brings of %s', ([, text, base, expected]) => {
-        const dir = mkdtempSync(join(tmpdir(), 'svelthon-star-'));
-        const route = join(dir, 'api', '+server.py');
-        const exported = (code) =>
-            ['GET', 'POST', 'PUT', 'PATCH'].filter((name) => new RegExp(`\\bas ${name}\\b|export (const|let|function) ${name}\\b`).test(code));
-
-        try {
-            mkdirSync(join(dir, 'api'));
-            writeFileSync(join(dir, 'api', 'handlers.py'), text);
-            if (base !== null) writeFileSync(join(dir, 'api', 'base.py'), base);
-            writeFileSync(route, 'from handlers import *\n');
-
-            expect(exported(plugin.load.call(context, `${route}?python`))).toEqual(expected);
-        } finally {
-            rmSync(dir, { recursive: true, force: true });
-        }
-    });
 });
 
 // The plugin as SvelteKit's application resolves it, after SvelteKit's own.
@@ -1440,180 +1364,18 @@ describe('hot update invalidates the generated module too', () => {
                 })
         );
 
-        // And a component whose walrus writes a name its star import reads off
-        // a module (`starNames`), refused while the module does not publish it
-        // and compiled once it does: the module edited, the watcher changed
-        // neither, and the error stayed until the page was reloaded, as a
-        // module of Python whose star reads it is changed (`restarred`).
-        test.for([
-            ['refused', '__all__ = []\n', '__all__ = ["count"]\n'],
-            ['compiled', '__all__ = ["count"]\n', '__all__ = []\n']
-        ])('and the watcher changes a component %s for what its star import brings, once the module is edited', ([state, before, after]) =>
+        // A component's star import brings what the module binds when it runs,
+        // as Python's does, and the component's compile reads no other file: a
+        // walrus may write a name it may bring, whatever the module's
+        // `__all__`, and an edit of that module asks the component nothing.
+        test('a component writes by a walrus what its star import may bring, read off no other file', () =>
             inRoom(async ({ at }) => {
-                const handlers = {};
-                const changed = [];
-                const server = {
-                    watcher: {
-                        on: (event, handler) => (handlers[event] = handler),
-                        emit: (event, file) => changed.push([event, file])
-                    }
-                };
-                const plugin = svelthon();
-                const shared = Symbol.for('svelthon.path');
-                const kept = globalThis[shared];
                 const source = '<script lang="py">\nfrom provided import *\n\n\ndef set():\n    count := 7\n</script>\n<button onclick={set}>{count}</button>\n';
-                const compiled = () => preprocess(source, [python()], { filename: at('Uses.svelte') });
 
                 writeFileSync(at('Uses.svelte'), source);
-                writeFileSync(at('provided.py'), `count = 0\n${before}`);
-                if (state === 'refused') await expect(compiled()).rejects.toThrow(/nothing in the script binds `count`/);
-                else await compiled();
-                globalThis[shared] = kept;
-                plugin.configureServer(server);
+                writeFileSync(at('provided.py'), 'count = 0\n__all__ = []\n');
 
-                writeFileSync(at('other.py'), 'value = 3\n');
-                handlers.change(at('other.py'));
-                expect(changed).toEqual([]);
-
-                writeFileSync(at('provided.py'), `count = 0\n${after}`);
-                handlers.change(at('provided.py'));
-                expect(changed).toEqual([['change', at('Uses.svelte')]]);
-
-                const modules = [{ id: at('Uses.svelte') }];
-
-                plugin.hotUpdate.call({ environment: graph() }, { file: at('Uses.svelte'), modules });
-                expect(modules[0].isSelfAccepting).toBe(state === 'refused' ? false : undefined);
-            })
-        );
-
-        // And a route whose star import reads a module edited: the route served
-        // the new body of GET, and answered 405 to the POST its starred
-        // module's `__all__` had just gained, until the route was edited.
-        test('and the watcher changes a module whose star import reads the module edited', () =>
-            inRoom(async ({ at }) => {
-                const handlers = {};
-                const changed = [];
-                const server = {
-                    watcher: {
-                        on: (event, handler) => (handlers[event] = handler),
-                        emit: (event, file) => changed.push([event, file])
-                    }
-                };
-                const plugin = svelthon();
-
-                mkdirSync(at('api'));
-                writeFileSync(at('api/handlers.py'), 'def GET(event):\n    return None\n\n\ndef POST(event):\n    return None\n\n__all__ = ["GET"]\n');
-                writeFileSync(at('api/+server.py'), 'from handlers import *\n');
-                plugin.load.call({ addWatchFile() {} }, `${at('api/+server.py')}?python`);
-                plugin.configureServer(server);
-
-                handlers.change(at('api/handlers.py'));
-                expect(changed).toEqual([]);
-
-                writeFileSync(at('api/handlers.py'), 'def GET(event):\n    return None\n\n\ndef POST(event):\n    return None\n\n__all__ = ["GET", "POST"]\n');
-                handlers.change(at('api/handlers.py'));
-
-                expect(changed).toContainEqual(['change', at('api/+server.py')]);
-            }));
-
-        // One route two servers of the process compile, each with its path and
-        // the module its star import reads there: the module of the first
-        // edited changes the route on the first, the second having compiled it
-        // since.
-        test('and a route two servers compile, each with its own path, is changed by the module of either', () =>
-            inRoom(async ({ at }) => {
-                const handlers = {};
-                const changed = [];
-                const server = {
-                    watcher: {
-                        on: (event, handler) => (handlers[event] = handler),
-                        emit: (event, file) => changed.push([event, file])
-                    }
-                };
-                const handlersOf = (methods) => `def GET(event):\n    return None\n\n\ndef POST(event):\n    return None\n\n__all__ = ${JSON.stringify(methods)}\n`;
-                const route = at('api/+server.py');
-
-                for (const name of ['api', 'alpha', 'beta']) mkdirSync(at(name));
-                writeFileSync(at('alpha/handlers.py'), handlersOf(['GET']));
-                writeFileSync(at('beta/handlers.py'), handlersOf(['GET']));
-                writeFileSync(route, 'from handlers import *\n');
-
-                const [alpha, beta] = [svelthon({ path: [at('alpha')] }), svelthon({ path: [at('beta')] })];
-
-                for (const plugin of [alpha, beta]) plugin.load.call({ addWatchFile() {} }, `${route}?python`);
-                alpha.configureServer(server);
-
-                writeFileSync(at('alpha/handlers.py'), handlersOf(['GET', 'POST']));
-                handlers.change(at('alpha/handlers.py'));
-
-                expect(changed).toEqual([['change', route]]);
-            }));
-
-        // Two modules each star importing the other, saved together, with a
-        // watcher that hands each change back at once as Vite's does: each
-        // changed the other while both were stale, until the stack overflowed.
-        test('and two modules star importing each other, saved together, are each changed once', () =>
-            inRoom(async ({ at }) => {
-                const handlers = {};
-                const changed = [];
-                const server = {
-                    watcher: {
-                        on: (event, handler) => (handlers[event] = handler),
-                        emit: (event, file) => {
-                            changed.push([event, file]);
-                            handlers[event](file);
-                        }
-                    }
-                };
-                const plugin = svelthon();
-                const module = (name, other, label) => writeFileSync(at(`${name}.py`), `${name}_label = "${label}"\n__all__ = ["${name}_label"]\nfrom ${other} import *\n`);
-
-                module('alpha', 'beta', 'alpha-old');
-                module('beta', 'alpha', 'beta-old');
-                for (const name of ['alpha', 'beta']) plugin.load.call({ addWatchFile() {} }, `${at(`${name}.py`)}?python`);
-                plugin.configureServer(server);
-
-                module('alpha', 'beta', 'alpha-new');
-                module('beta', 'alpha', 'beta-new');
-                handlers.change(at('alpha.py'));
-
-                expect(changed).toEqual([['change', at('beta.py')]]);
-            }));
-
-        // And a route whose starred module's own star is found as a file
-        // created nearer, a `sub.py` beside it where its `sub` was the
-        // path's: no file's text changed, and the route kept, compiled again
-        // or not, the methods of the one before.
-        test('and a route whose star import is found as a file created nearer is changed, and exports what that file publishes', () =>
-            inRoom(async ({ at }) => {
-                const handlers = {};
-                const changed = [];
-                const server = {
-                    watcher: {
-                        on: (event, handler) => (handlers[event] = handler),
-                        emit: (event, file) => changed.push([event, file]),
-                        add() {}
-                    }
-                };
-                const plugin = svelthon({ path: [at('lib')] });
-                const route = at('api/+server.py');
-                const exported = () =>
-                    ['GET', 'POST'].filter((name) =>
-                        new RegExp(`\\bas ${name}\\b|export (const|let|function) ${name}\\b`).test(plugin.load.call({ addWatchFile() {} }, `${route}?python`))
-                    );
-
-                for (const name of ['api', 'lib']) mkdirSync(at(name));
-                writeFileSync(at('lib/sub.py'), 'def GET(event):\n    return None\n');
-                writeFileSync(at('api/relay.py'), 'from sub import *\n');
-                writeFileSync(route, 'from relay import *\n');
-
-                const before = exported();
-
-                plugin.configureServer(server);
-                writeFileSync(at('api/sub.py'), 'def POST(event):\n    return None\n');
-                handlers.add(at('api/sub.py'));
-
-                expect([before, changed, exported()]).toEqual([['GET'], [['change', route]], ['POST']]);
+                await expect(preprocess(source, [python()], { filename: at('Uses.svelte') })).resolves.toBeDefined();
             }));
 
         test('and is updated when the child changed language, or its own source', () =>

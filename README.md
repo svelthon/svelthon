@@ -927,35 +927,18 @@ is imported from Python as `import panier`.
 runes, no signals, no cost for reactivity it does not use, and a component that
 imports it, `import helper`, follows nothing it keeps, as a component follows
 nothing of a JavaScript module: a cache its functions fill while the page
-renders is its own. Its functions are its exports, and in a module of
-SvelteKit's routes or hooks so are the names SvelteKit reads off it, `load`,
-`actions`, the page options, an endpoint's `GET` and a hook, whatever binds
-them: `load = make_loader("pep")`, `from loaders import load`, `from loaders
-import *`, `ssr = False`, `handle = sequence(first, second)`, a `transport`
-that `__js__` brings. `__all__` says otherwise when you want it to:
+renders is its own. Its functions are its exports, which JavaScript imports by
+name, `import { chercher } from '$lib/peps.py'`; to export anything else, a
+constant or a class, or fewer functions, list the names in its `__all__`.
 
-```python
-# peps.py
-__all__ = ["chercher", "trouver"]
-
-def chercher(requete=""):
-    return [p for p in CATALOGUE if requete in p["titre"]]
-
-...
-```
-
-`__all__` is Python's own way of saying what a module exports, and it is the
-closest thing the language has to TypeScript's `export` keyword. JavaScript
-imports those names directly:
-
-```js
-import { chercher } from '$lib/peps.py';
-```
-
-It names anything the module binds, not only what it assigns: a class, a
-constant, a function, a name brought in by an import. And a name it invents is
-refused at compile time, since a module exports what it defines, or once the
-module has run when a `from m import *` could have brought it.
+In a module of SvelteKit's routes or hooks, the names SvelteKit reads off it
+are exports too, `load`, `actions`, the page options, an endpoint's `GET` and a
+hook, whatever binds them: `load = make_loader("pep")`, `from loaders import
+load`, `ssr = False`, `handle = sequence(first, second)`, a `transport` that
+`__js__` brings. SvelteKit reads those names before the module runs, so a star
+import, which binds its names only once it has run, is refused there, saying
+to import the names, as PEP 8 advises anyway; a component's runs as Python
+runs it.
 
 An exported name is live, as a JavaScript `export let` is: rebound by the
 module, it reads as its new value, a function made a number as that number, and
@@ -1907,7 +1890,7 @@ library at all.
 
 ## Status
 
-Validated by `npm test`, 2 271 tests as written (vitest reports more, one per
+Validated by `npm test`, 2 268 tests as written (vitest reports more, one per
 row of a `test.for`), none expected to fail:
 
 - end-to-end reactivity, and which write paths propagate;

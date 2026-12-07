@@ -38,7 +38,6 @@ import {
     componentImports,
     importedFile,
     importedNames,
-    publishedNames,
     scannedScript
 } from './compile.js';
 
@@ -896,18 +895,13 @@ const COMPILED_FROM = (globalThis[Symbol.for('svelthon.compiledFrom')] ??= new M
 // global registry, as `COMPILED_FROM` is.
 const REFUSED_IMPORTS = (globalThis[Symbol.for('svelthon.refusedImports')] ??= new Map());
 
-// The modules each component's star imports read (`starNames`), compiled or
-// refused for what they bring: one edited asks the component again
-// (`restarred`), as it asks a module of Python whose star reads it.
-const COMPONENT_STARS = (globalThis[Symbol.for('svelthon.componentStars')] ??= new Map());
-
-const refusedFor = (file, missing, compiling, stars = []) => {
+const refusedFor = (file, missing, compiling) => {
     REFUSED_IMPORTS.delete(file);
 
     try {
         return compiling();
     } catch (error) {
-        if (file !== undefined && (missing.length > 0 || stars.length > 0)) REFUSED_IMPORTS.set(file, missing);
+        if (file !== undefined && missing.length > 0) REFUSED_IMPORTS.set(file, missing);
         throw error;
     }
 };
@@ -1184,37 +1178,20 @@ export function python(options = {}) {
             const name = nameFor(filename, root);
             const body = bodyId(root, by, name, content, about);
             const missing = [];
-            const stars = [];
-            let compiled;
-
-            try {
-                compiled = refusedFor(
-                    filename,
-                    missing,
-                    () =>
-                        compile(content, name, shownPath(filename, root), {
-                            // The block alone when no markup pass came first; the
-                            // whole file the markup pass was handed when one did
-                            // (`about`).
-                            sourceContent: content,
-                            ...about,
-                            resolves: (mod) => {
-                                asked.push(mod);
-                                return kindNoted(moduleKind(mod, directory, searchPath), mod, missing);
-                            },
-                            // What its star imports bring, as a route's are read:
-                            // the names a walrus of its script may write.
-                            starNames: (mod, level) => publishedBy(mod, level, directory, searchPath, stars),
-                            body
-                        }),
-                    stars
-                );
-            } finally {
-                if (filename !== undefined && stars.length > 0) COMPONENT_STARS.set(filename, stars);
-                else COMPONENT_STARS.delete(filename);
-            }
-
-            const { script, module, map, imports } = compiled;
+            const { script, module, map, imports } = refusedFor(filename, missing, () =>
+                compile(content, name, shownPath(filename, root), {
+                    // The block alone when no markup pass came first; the
+                    // whole file the markup pass was handed when one did
+                    // (`about`).
+                    sourceContent: content,
+                    ...about,
+                    resolves: (mod) => {
+                        asked.push(mod);
+                        return kindNoted(moduleKind(mod, directory, searchPath), mod, missing);
+                    },
+                    body
+                })
+            );
 
             if (record !== undefined) {
                 const names = [...new Set([...asked, ...imports])];
@@ -1654,20 +1631,12 @@ const storeConfig = (root, path) => JSON.stringify([root, path ?? null]);
 // import of that module are made of: one file shared by two projects is
 // `../shared/x.py` from one and `../../shared/x.py` from the other, and each
 // project imports the module of its own path.
-//
-// And the modules its star imports read, by their text: what one publishes is
-// what the other exports to the framework (`starNames`).
 function compilePython(file, path, root) {
     const source = readFileSync(file, 'utf8');
     const shown = relative(root, file);
     const config = storeConfig(root, path);
     const cached = compiledStores.get(`${config}\n${file}`);
-    if (
-        cached &&
-        cached.source === source &&
-        cached.found === foundAs(cached.result.imports, dirname(file), path) &&
-        !cached.stars.some((star) => starMoved(star, path))
-    ) {
+    if (cached && cached.source === source && cached.found === foundAs(cached.result.imports, dirname(file), path)) {
         REFUSED_IMPORTS.delete(file);
         return cached.result;
     }
@@ -1675,18 +1644,16 @@ function compilePython(file, path, root) {
     const mode = isReactive(file)
         ? { store: true }
         : { plain: true, eager: isRemote(file), read: routeNames(file), serverRoute: /[/\\]\+(?:page|layout)\.server\.py$/.test(file) };
-    const stars = [];
     const missing = [];
     const result = refusedFor(file, missing, () =>
         compile(source, nameFor(file, root), shown, {
             ...mode,
             sourceContent: source,
-            resolves: (mod) => kindNoted(moduleKind(mod, dirname(file), path), mod, missing),
-            starNames: (mod, level) => publishedBy(mod, level, dirname(file), path, stars)
+            resolves: (mod) => kindNoted(moduleKind(mod, dirname(file), path), mod, missing)
         })
     );
 
-    compiledStores.set(`${config}\n${file}`, { file, config, source, result, found: foundAs(result.imports, dirname(file), path), stars });
+    compiledStores.set(`${config}\n${file}`, { file, config, source, result, found: foundAs(result.imports, dirname(file), path) });
     return result;
 }
 
@@ -2180,48 +2147,6 @@ function moduleKind(mod, fromDirectory, path) {
     return directory ? 'package' : undefined;
 }
 
-// A file's text, or null for one gone.
-const readOr = (file) => {
-    try {
-        return readFileSync(file, 'utf8');
-    } catch {
-        return null;
-    }
-};
-
-// What the star import of `mod` from the folder `from` publishes, its own star
-// imports read from its folder in turn; nothing known of a file missing, or of
-// one a cycle reads again. Each file read kept for the cache (`stars`), with
-// where it was looked for, a file missing too: one of that name created
-// nearer, `sub.py` beside the module whose `sub` was the path's, is read
-// instead, and the cache kept the exports of the one before (`starMoved`).
-function publishedBy(mod, level, from, path, stars, seen = new Set()) {
-    const found = starredFile(mod, level, from, path);
-
-    if (found !== undefined && seen.has(found)) return null;
-
-    const text = found === undefined ? null : readOr(found);
-
-    stars.push([found, text, mod, level, from]);
-    if (text === null) return null;
-
-    return publishedNames(text, (inner, innerLevel) => publishedBy(inner, innerLevel, dirname(found), path, stars, new Set([...seen, found])));
-}
-
-// Whether a star a compile read is now found elsewhere, or found as other text.
-const starMoved = ([found, text, mod, level, from], path) => starredFile(mod, level, from, path) !== found || (found !== undefined && readOr(found) !== text);
-
-// The file a star import reads, `from handlers import *` as an absolute one is
-// found, `from .handlers import *` beside the module, or nothing.
-function starredFile(mod, level, fromDirectory, path) {
-    if (level === 0) return moduleFile(mod, fromDirectory, path);
-
-    const base = resolve(fromDirectory, ...Array(level - 1).fill('..'));
-    const named = resolve(base, ...mod.split('.').filter(Boolean));
-
-    return [`${named}.py`, resolve(named, '__init__.py')].find(isFile);
-}
-
 // A file, or a link to one: a directory named like a module is passed by, as
 // CPython passes it by.
 const isFile = (candidate) => statSync(candidate, { throwIfNoEntry: false })?.isFile() === true;
@@ -2539,34 +2464,37 @@ export function svelthon(options = {}) {
             WATCHED_CHILDREN.add(server.watcher);
             watcher = server.watcher;
 
+            // The modules it changed, each once.
             const moved = (file) => {
                 const name = /^(.+?)(?:\.svelte)?\.py$/.exec(basename(file))?.[1];
+                const changed = new Set();
+                const change = (one) => {
+                    if (!changed.has(one)) changed.add(one), server.watcher.emit('change', one);
+                };
 
-                if (name === undefined) return;
+                if (name === undefined) return changed;
 
                 for (const [source, before] of COMPILED_FROM) {
-                    if (before.imports?.names.includes(name) && existsSync(source) && !compiledAsBefore(source)) {
-                        server.watcher.emit('change', source);
-                    }
+                    if (before.imports?.names.includes(name) && existsSync(source) && !compiledAsBefore(source)) change(source);
                 }
 
                 for (const { file: module, result, found } of ownStores()) {
                     const { imports } = result;
 
-                    if (imports.includes(name) && existsSync(module) && found !== foundAs(imports, dirname(module), searchPath)) {
-                        server.watcher.emit('change', module);
-                    }
+                    if (imports.includes(name) && existsSync(module) && found !== foundAs(imports, dirname(module), searchPath)) change(module);
                 }
 
                 for (const [importer, missing] of REFUSED_IMPORTS) {
-                    if (missing.includes(name) && existsSync(importer)) server.watcher.emit('change', importer);
+                    if (missing.includes(name) && existsSync(importer)) change(importer);
                 }
+
+                return changed;
             };
 
             // The watcher hands what this emits back to it at once: a component
-            // importing itself, two importing each other, two modules each
-            // star importing the other, would be changed without end. One whose
-            // change is being handed reaches its listeners already.
+            // importing itself, or two importing each other, would be changed
+            // without end. One whose change is being handed reaches its
+            // listeners already.
             const handing = new Set();
 
             const relanguaged = (file) => {
@@ -2587,36 +2515,12 @@ export function svelthon(options = {}) {
                 }
             };
 
-            // And a module whose star imports read the one changed, which
-            // publishes what that one exports to the framework (`starNames`):
-            // the route served the new body of `GET`, and answered 405 to the
-            // `POST` its starred module's `__all__` had just gained, until the
-            // route itself was edited. Or one a star of it is now found as, a
-            // file created nearer or one gone (`starMoved`). And so a component
-            // whose walrus writes what its star imports bring
-            // (`COMPONENT_STARS`).
-            const restarred = (touches) => {
-                const starring = [...ownStores().map((one) => [one.file, one.stars]), ...COMPONENT_STARS];
-
-                for (const [module, stars] of starring) {
-                    if (!handing.has(module) && existsSync(module) && stars.some((star) => touches(star) && starMoved(star, searchPath))) {
-                        server.watcher.emit('change', module);
-                    }
-                }
-            };
-            // A star found as the file now, or as it before it went.
-            const appeared = (file) => {
-                moved(file);
-                restarred(([found, , mod, level, from]) => found === file || starredFile(mod, level, from, searchPath) === file);
-            };
-
-            server.watcher.on('add', appeared);
-            server.watcher.on('unlink', appeared);
+            server.watcher.on('add', moved);
+            server.watcher.on('unlink', moved);
             server.watcher.on('change', (file) => {
                 handing.add(file);
                 try {
                     relanguaged(file);
-                    restarred(([found]) => found === file);
                 } finally {
                     handing.delete(file);
                 }

@@ -10,7 +10,6 @@ import * as branched from './fixtures/routes/branched/+page.server.py';
 import * as same from './fixtures/routes/same/+page.server.py';
 import * as made from './fixtures/routes/made/+page.server.py';
 import * as imported from './fixtures/routes/imported/+page.server.py';
-import * as starredRoute from './fixtures/routes/starred/+page.server.py';
 import * as lambdaLayout from './fixtures/routes/lambda/+layout.py';
 import * as endpoint from './fixtures/routes/endpoint/+server.py';
 import * as serverHooks from './fixtures/routes/hooks/hooks.server.py';
@@ -77,7 +76,6 @@ test("a route's load bound again to the same function is the same object", async
 test.for([
     ['a call', made, 'made'],
     ['an import', imported, 'imported'],
-    ['a star import', starredRoute, 'starred'],
     ['a lambda', lambdaLayout, 'lambda']
 ])('a route module exports its load whatever binds it: %s', async ([, module, phase]) => {
     expect((await module.load({})).phase).toBe(phase);
@@ -85,7 +83,6 @@ test.for([
 
 test('and its options, and an endpoint its handlers', () => {
     expect(made.ssr).toBe(false);
-    expect(starredRoute.ssr).toBe(false);
     expect(endpoint.GET({})).toBe('got');
 });
 

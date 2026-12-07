@@ -5,15 +5,10 @@
 // parentheses, and in a `.py`, the walrus is Python's.
 import { test, expect } from 'vitest';
 import { flushSync } from 'svelte';
-import { preprocess } from 'svelte/compiler';
-import { resolve } from 'node:path';
 import { mount } from './mounted.js';
 import { compile } from '../src/lib/compile.js';
-import { python } from '../src/lib/svelthon.js';
 import WalrusForms from './fixtures/WalrusForms.svelte';
 import WalrusStar from './fixtures/WalrusStar.svelte';
-
-const STAR_TYPO = '<script lang="py">\nfrom walrus_star import *\n\n\ndef add():\n    coutn := 4\n</script>\n\n<button onclick={add}>{count}</button>\n';
 
 const click = (target, selector) => {
     target.querySelector(selector).click();
@@ -60,14 +55,8 @@ test('a walrus standing alone writes the name a read finds, in each form', async
 
     expect(seen).toEqual(['0', 'yes', '2', '[2, 4]', '10', "['noted']", '2', 'AAA', 'module', '(1, 2)|tuple', 'sent', '4', '4']);
 
-    // A name a star import binds, read off the module it imports as a route's
-    // star import is (`publishedBy`): the walrus was refused as writing a name
-    // nothing binds, `global` or not; and once taken for any name a star might
-    // bring, a typo, `coutn`, wrote the namespace a name no read finds.
-    await expect(preprocess(STAR_TYPO, python(), { filename: resolve('tests/fixtures/StarTypo.svelte') })).rejects.toThrow(
-        /nothing in the script binds `coutn`/
-    );
-
+    // A name a star import binds, which Python knows once the import has run:
+    // the walrus was refused as writing a name nothing binds, `global` or not.
     const starred = document.body.appendChild(document.createElement('div'));
     const count = () => starred.querySelector('p[data-k="count"]').textContent;
 

@@ -971,36 +971,19 @@ Rien ici n'est de notre invention. Un `.ts` ne devient réactif que nommé
 Pas de rune, pas de signal, aucun coût pour une réactivité dont il ne fait rien,
 et un composant qui l'importe, `import helper`, ne suit rien de ce qu'il garde,
 comme un composant ne suit rien d'un module JavaScript : un cache que ses
-fonctions remplissent pendant le rendu est le sien.
-Ses fonctions sont ses exports, et dans un module des routes ou des hooks de
-SvelteKit aussi les noms que SvelteKit y lit, `load`, `actions`, les options de
-page, le `GET` d'un endpoint et un hook, quoi qui les lie : `load =
-make_loader("pep")`, `from loaders import load`, `from loaders import *`, `ssr =
-False`, `handle = sequence(first, second)`, un `transport` qu'amène `__js__`.
-`__all__` dit autre chose quand on le souhaite :
+fonctions remplissent pendant le rendu est le sien. Ses fonctions sont ses
+exports, que JavaScript importe par leur nom, `import { chercher } from
+'$lib/peps.py'` ; pour exporter autre chose, une constante ou une classe, ou
+moins de fonctions, on liste les noms dans son `__all__`.
 
-```python
-# peps.py
-__all__ = ["chercher", "trouver"]
-
-def chercher(requete=""):
-    return [p for p in CATALOGUE if requete in p["titre"]]
-
-...
-```
-
-`__all__` est la façon dont Python dit lui-même ce qu'un module exporte, et c'est
-ce qu'il a de plus proche du mot-clé `export` de TypeScript. JavaScript importe
-ces noms directement :
-
-```js
-import { chercher } from '$lib/peps.py';
-```
-
-Il nomme tout ce que le module lie, et pas seulement ce qu'il affecte : une
-classe, une constante, une fonction, un nom amené par un import. Et un nom qu'il
-invente est refusé à la compilation, puisqu'un module exporte ce qu'il définit,
-ou une fois le module exécuté quand un `from m import *` aurait pu l'amener.
+Dans un module des routes ou des hooks de SvelteKit, les noms que SvelteKit y
+lit sont aussi des exports, `load`, `actions`, les options de page, le `GET`
+d'un endpoint et un hook, quoi qui les lie : `load = make_loader("pep")`, `from
+loaders import load`, `ssr = False`, `handle = sequence(first, second)`, un
+`transport` qu'amène `__js__`. SvelteKit lit ces noms avant que le module
+s'exécute : un import étoilé, qui ne lie ses noms qu'une fois exécuté, y est
+donc refusé, avec le conseil d'importer les noms, comme PEP 8 le recommande de
+toute façon ; celui d'un composant s'exécute comme Python l'exécute.
 
 Un nom exporté est vivant, comme un `export let` de JavaScript : relié par le
 module, il se lit à sa nouvelle valeur, une fonction devenue nombre comme ce
@@ -1950,7 +1933,7 @@ parsing, que seul le compilateur charge ; le README de Bryntime en donne le poid
 
 ## État
 
-Validé par `npm test`, 2 271 tests écrits (vitest en compte plus, un par
+Validé par `npm test`, 2 268 tests écrits (vitest en compte plus, un par
 rangée d'un `test.for`), aucun échec attendu :
 
 - réactivité de bout en bout, et quels chemins d'écriture propagent ;

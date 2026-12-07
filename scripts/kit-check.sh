@@ -180,8 +180,6 @@ route /load '42 from [0, 1, 4, 9]'
 route /universal '42 at the universal route'
 # A `load` bound by a call, which the page took for none.
 route /bound 'load bound by a call'
-# A layout and a page whose `load` comes by a star import.
-route /starred 'starred layout and starred page'
 # A JavaScript page re-exporting two modules that each have a `load`, two
 # bindings of one function, which JavaScript leaves out: it was run.
 route /ambiguous 'load: absent'
@@ -265,7 +263,6 @@ if kill -0 "$DEV" 2>/dev/null; then
     route /load '42 from [0, 1, 4, 9]'
     route /universal '42 at the universal route'
     route /bound 'load bound by a call'
-    route /starred 'starred layout and starred page'
     # Vite's server copies the first module's names (its `exportAll`), as it
     # does with no plugin: the route runs the first one's `load`.
     route /ambiguous 'load: shared'
