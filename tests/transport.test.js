@@ -845,6 +845,45 @@ test('an action’s answer that is not Python’s is handed as it was returned',
     expect([table.default === save, table.default().title]).toEqual([true, 'Atlas']);
 });
 
+// A key under a symbol in a route's data, a Python `load()`'s or a JavaScript
+// one's, is a key of the dict its Python page reads: tested as an index, the
+// Python one threw, a 500, and listed by `Object.keys`, the JavaScript one was
+// lost.
+test('a key under a symbol in a route’s data is a key of the dict its page reads', async () => {
+    const key = Symbol('selection');
+    const dict = $B.builtins.dict.$factory();
+
+    $B.$setitem(dict, 'title', 'Atlas');
+    $B.$setitem(dict, key, 'Selection of the day');
+
+    const node = await routeLoad(() => __brycomp_pybridge.bound(dict), 'symbol — transport')({});
+    const read = (data) => $B.$getitem(routeData(data), key);
+
+    expect([read({ ...node }), read({ title: 'Atlas', [key]: 'Selection of the day' })]).toEqual(['Selection of the day', 'Selection of the day']);
+
+    // And where its node's dict holds it, as `{**layout, **page}` keeps it,
+    // a page's value over its layout's in the layout's place: placed where
+    // JavaScript lists a symbol, last, one written first came after the names.
+    const made = (...entries) => {
+        const one = $B.builtins.dict.$factory();
+
+        for (const [name, value] of entries) $B.$setitem(one, name, value);
+
+        return routeLoad(() => __brycomp_pybridge.bound(one), 'ordered — transport')({});
+    };
+    const order = (data) => [...$B.make_js_iterator(routeData(data))];
+    const first = await made([key, 'Selection'], ['title', 'Atlas'], ['guide', 'Guide']);
+    const middle = await made(['title', 'Atlas'], [key, 'Selection'], ['guide', 'Guide']);
+    const merged = { ...first, ...(await made([key, 'Revised'])) };
+
+    expect([order({ ...first }), order({ ...middle }), order(merged), read(merged)]).toEqual([
+        [key, 'title', 'guide'],
+        ['title', key, 'guide'],
+        [key, 'title', 'guide'],
+        'Revised'
+    ]);
+});
+
 // The answer a page holds after a form's POST, decoded at hydration before the
 // codec is there and first read by Python in the page's template: rebuilt in
 // that reaction, a `__setstate__` filling its instance through `self.__dict__`

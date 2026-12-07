@@ -36,6 +36,15 @@ export const markTop = (pojo, origin) => {
     return pojo;
 };
 
+// The keys a merged `data` holds for its page, its own enumerable ones, a
+// symbol's among them, as SvelteKit's spread copies them, and not the marks of
+// where its values came from: read by `Object.keys`, a key under a symbol was
+// lost to a Python page.
+export const dataKeys = (data) =>
+    Reflect.ownKeys(data).filter(
+        (key) => Object.prototype.propertyIsEnumerable.call(data, key) && !(typeof key === 'symbol' && ORIGINS.has(Object.getOwnPropertyDescriptor(data, key).value))
+    );
+
 // The origins a merged `data` holds, its nodes' in the order SvelteKit merged
 // them; none, and nothing looked at, before any data was marked.
 export const origins = (data) =>

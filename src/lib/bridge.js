@@ -8,7 +8,7 @@ import { createSubscriber } from 'svelte/reactivity';
 import BROWSER from 'esm-env/browser';
 import { attributeWrapper, textAttribute } from './attributes.js';
 import { CALLS } from './template-names.js';
-import { markTop, origins, codecLoaded, rebuilt, transporters, transport, malformed, ownIndices, holed } from './transport.js';
+import { markTop, origins, dataKeys, codecLoaded, rebuilt, transporters, transport, malformed, ownIndices, holed } from './transport.js';
 
 // Held here as constants of this module: a binding imported is read through the
 // module's cell at each use, which the hot paths of a crossing paid.
@@ -2954,8 +2954,14 @@ const topOf = (dict, pojo) => {
 const ROUTE_DATA = new WeakMap();
 
 // A name JavaScript puts before the others in an object, whatever its order of
-// writing: an array index.
-const indexLike = (name) => /^(?:0|[1-9]\d*)$/.test(name) && Number(name) < 2 ** 32 - 1;
+// writing: an array index, which a symbol never is.
+const indexLike = (name) => typeof name === 'string' && /^(?:0|[1-9]\d*)$/.test(name) && Number(name) < 2 ** 32 - 1;
+
+// And a key JavaScript keeps out of its order of writing, an index first or a
+// symbol last, which the merged object cannot place: placed by where its
+// node's Python dict holds it. Placed by JavaScript's listing, a symbol a
+// `load()` wrote first came last.
+const outOfOrder = (name) => typeof name === 'symbol' || indexLike(name);
 
 export const routeData = (data) => {
     if (data === null || typeof data !== 'object' || VIEWED.has(data)) return pyBind(data);
@@ -2999,13 +3005,15 @@ export const routeData = (data) => {
 
     // Where each key goes: the place of its name in the merged object, which
     // SvelteKit's merge gave the first node writing it, of JavaScript's too.
-    // A Python key of integer form, which JavaScript puts first, where its
-    // node wrote it, before the next name it wrote first, else after the
-    // names written before it; one a node in JavaScript wrote, first. Placed
-    // after its Python page's, a layout in JavaScript gave its names last.
+    // A Python key of integer form, which JavaScript puts first, or a symbol,
+    // which it puts last (`outOfOrder`), where its node wrote it, before the
+    // next name it wrote first, else after the names written before it; one a
+    // node in JavaScript wrote where JavaScript lists it, an index first and a
+    // symbol last. Placed after its Python page's, a layout in JavaScript gave
+    // its names last.
     const place = new Map(
-        Object.keys(data)
-            .filter((name) => !indexLike(name))
+        dataKeys(data)
+            .filter((name) => !outOfOrder(name))
             .map((name, at) => [name, at])
     );
     //
@@ -3016,7 +3024,7 @@ export const routeData = (data) => {
     const names = new Map();
 
     kept.forEach(({ name, node }, at) => {
-        if (!indexLike(name)) (names.get(node) ?? names.set(node, []).get(node)).push(at);
+        if (!outOfOrder(name)) (names.get(node) ?? names.set(node, []).get(node)).push(at);
     });
 
     //
@@ -3028,7 +3036,7 @@ export const routeData = (data) => {
     // JavaScript wrote names goes past them too.
     const firsts = new Map();
 
-    for (const { name, node } of kept) if (!indexLike(name) && !firsts.has(name)) firsts.set(name, node);
+    for (const { name, node } of kept) if (!outOfOrder(name) && !firsts.has(name)) firsts.set(name, node);
 
     const later = new Array(origins(data).length + 1).fill(Infinity);
 
@@ -3039,7 +3047,7 @@ export const routeData = (data) => {
     const cursors = new Map();
     let before = -1;
     const placed = kept.map(({ name, key, value, node }, at) => {
-        if (!indexLike(name)) {
+        if (!outOfOrder(name)) {
             before = Math.max(before, place.get(name));
             return [place.get(name), key, value];
         }
@@ -3054,11 +3062,13 @@ export const routeData = (data) => {
 
         return [next === undefined ? past(node) : place.get(next.name) - 0.5, key, value];
     });
-    // And what a node in JavaScript wrote, a string key.
-    const javascript = Object.keys(data)
+    // And what a node in JavaScript wrote, a string key or a symbol.
+    const javascript = dataKeys(data)
         .filter((name) => !(named.has(name) && Object.is(data[name], named.get(name))))
         .map((name) => [name, pyBind(data[name])]);
-    const written = javascript.filter(([name]) => !named.has(name)).map(([name, value]) => [indexLike(name) ? -1 : place.get(name), name, value]);
+    const written = javascript
+        .filter(([name]) => !named.has(name))
+        .map(([name, value]) => [indexLike(name) ? -1 : typeof name === 'symbol' ? place.size : place.get(name), name, value]);
 
     // Each key written at its place first, then every write in its order, the
     // last value of a key its own: `True` and `1` one key, placed apart.
