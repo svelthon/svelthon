@@ -2739,7 +2739,11 @@ const made = (node) => {
 
     const inside = new Map();
     const arrays = [];
-    const reached = [];
+    // What this read makes of each node, the store's once the read is whole:
+    // kept as it went, an interrupted read left what it had made so far, which
+    // the next found, a list short of an item, one never filled, or one never
+    // handed to the page.
+    const making = new Map();
     const outer = walking;
     let python;
 
@@ -2749,12 +2753,12 @@ const made = (node) => {
         python = pyData(
             handedProxy(node),
             {
-                get: (one) => MADE.get(NODE_OF.get(one)) ?? inside.get(one),
+                get: (one) => MADE.get(NODE_OF.get(one)) ?? making.get(NODE_OF.get(one)) ?? inside.get(one),
                 set: (one, it) => {
                     const own = NODE_OF.get(one);
 
                     if (own === undefined) inside.set(one, it);
-                    else MADE.set(own, it), reached.push(own);
+                    else making.set(own, it);
                     if (Array.isArray(one)) arrays.push([one, it]);
                 },
                 leave: (one) => inside.delete(one)
@@ -2774,7 +2778,9 @@ const made = (node) => {
         if (own !== undefined) core.BESIDE.set(list, besideOf(own));
     }
 
-    for (const one of reached) {
+    for (const [one, it] of making) MADE.set(one, it);
+
+    for (const one of making.keys()) {
         if (MARKS.has(one)) inherit(one, MADE.get(one), undefined, true);
 
         const proxy = PROXY_OF.get(one);

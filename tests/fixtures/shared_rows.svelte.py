@@ -54,5 +54,9 @@ def insert_seven(nested):
     held(nested).insert(1, 7)
 
 
+def joined(nested):
+    return ", ".join(held(nested))
+
+
 def meta_size():
     return len(meta)

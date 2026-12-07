@@ -593,3 +593,55 @@ test.for(PLACES)('a setter of %s writes what the store holds, never the row it w
 
     expect([shown().quantity, shown()[0].units, line.units]).toEqual([7, 7, 2]);
 });
+
+// A Python read interrupted leaves nothing made, and the next one makes the
+// whole: kept, what the walk had made so far was what the next read found, a
+// list short of its last item, or one never filled; and interrupted past the
+// walk, the list the next read found was never handed to the page, which read
+// on what JavaScript had handed and no Python write.
+test.for(PLACES)('a Python read of %s interrupted leaves the next one whole', ([, nested]) => {
+    let ready = false;
+    const sent = Object.defineProperty(['Atlas'], 1, {
+        get() {
+            if (!ready) throw new Error('not ready yet');
+            return 'Guide';
+        },
+        enumerable: true,
+        configurable: true
+    });
+    const seen = [];
+
+    store.rows = nested ? [sent] : sent;
+
+    try {
+        seen.push(store.joined(nested));
+    } catch {
+        seen.push('interrupted');
+    }
+
+    ready = true;
+    seen.push(store.joined(nested));
+
+    let listing = false;
+    const listed = new Proxy(['Atlas', 'Guide'], {
+        ownKeys(target) {
+            if (!listing) throw new Error('not listed yet');
+            return Reflect.ownKeys(target);
+        }
+    });
+
+    store.rows = [listed];
+
+    try {
+        seen.push(store.joined(true));
+    } catch {
+        seen.push('interrupted');
+    }
+
+    listing = true;
+    seen.push(store.joined(true));
+    store.insert_seven(true);
+    seen.push([...store.rows[0]]);
+
+    expect(seen).toEqual(['interrupted', 'Atlas, Guide', 'interrupted', 'Atlas, Guide', ['Atlas', 7, 'Guide']]);
+});
