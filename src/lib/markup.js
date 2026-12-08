@@ -4218,9 +4218,14 @@ function walk(markup, collect, onPython, seed, record, where, indexed) {
         // does: the attribute makes it a JavaScript scalar for the DOM, and a
         // NaN, or an instance of a subclass of float, int or str, is then
         // another value.
+        // A `value` written bare is `true`, as Svelte reads it: taken for none,
+        // its click wrote the browser's `""`.
+        const bare = found === null && tag !== null && tagNames(markup, tag.start).has('value');
         const value =
             found === null
-                ? 'undefined'
+                ? bare
+                    ? 'true'
+                    : 'undefined'
                 : found.braced
                   ? call(markup.slice(found.start, found.end), '', undefined, 'python')
                   : quotedValue(markup.slice(found.start, found.end), found.quote, 'python');
