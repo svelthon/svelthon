@@ -4233,9 +4233,13 @@ function walk(markup, collect, onPython, seed, record, where, indexed) {
         // choice the control stood for.
         const chosen = fielded ? `get chosen() { return ${value}; }` : `chosen: ${served}`;
 
+        // And whether a spread may write the value, which then has none where
+        // it leaves the node none (`group`).
+        const spread = tag !== null && tagSpreads(markup, tag.start);
+
         return (
             `use:${GROUP_ACTION}={{ current: ${read}, write: (${BOUND_VALUE}) => ${write}, ${chosen}, fielded: ${fielded}, ` +
-            `binding: ${JSON.stringify(targetKey(expr))}, scope: ${NAMESPACE}, where: [${where.join(', ')}] }}${checked}`
+            `binding: ${JSON.stringify(targetKey(expr))}, scope: ${NAMESPACE}, where: [${where.join(', ')}], spread: ${spread} }}${checked}`
         );
     };
 

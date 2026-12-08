@@ -4178,7 +4178,7 @@ const attributesOf = (node) => {
 };
 
 export function group(node, given) {
-    const { current, write, fielded, binding, scope, where = [] } = given;
+    const { current, write, fielded, binding, scope, where = [], spread = false } = given;
     const boxes = node.type === 'checkbox';
     const token = groupToken(scope, binding);
 
@@ -4230,7 +4230,10 @@ export function group(node, given) {
         if ('__value' in node) return applied(node.__value);
         if (cache !== undefined && 'value' in cache) keep(cache.value);
         if (field !== null) return applied(field.value);
-        if (picked !== undefined) return pyBind(picked);
+        // The text the tag declares, unless a spread took the value away, as
+        // Svelte's merge does with a `None`: read back, `{**{"value": None}}`
+        // after `value="Atlas"` still chose `"Atlas"`.
+        if (picked !== undefined && !(spread && !node.hasAttribute('value'))) return pyBind(picked);
 
         return node.hasAttribute('value') ? node.value : NONE;
     };

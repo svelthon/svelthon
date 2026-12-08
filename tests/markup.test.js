@@ -1112,7 +1112,7 @@ describe('the attribute pass', () => {
         // The binding is named as Python reads it, its tree, which the bare
         // spelling gives as `group` — its own name.
         const action =
-            /use:__brycomp_group=\{\{ current: __brycomp_expr_py_\d+\(\), write: \(__brycomp_value\) => __brycomp_expr_set_\d+\(__brycomp_pyBind\(__brycomp_value\)\), chosen: undefined, fielded: false, binding: "Name\(\\"(choix|group)\\",Load\(\)\)", scope: __brycomp_py, where: \[\] \}\}/;
+            /use:__brycomp_group=\{\{ current: __brycomp_expr_py_\d+\(\), write: \(__brycomp_value\) => __brycomp_expr_set_\d+\(__brycomp_pyBind\(__brycomp_value\)\), chosen: undefined, fielded: false, binding: "Name\(\\"(choix|group)\\",Load\(\)\)", scope: __brycomp_py, where: \[\], spread: false \}\}/;
 
         expect(rewrite('<input bind:group={choix}>').out).toMatch(action);
         expect(rewrite('<input bind:group>').out).toMatch(action);
@@ -1193,7 +1193,7 @@ describe('the attribute pass', () => {
         const served = /checked=\{__brycomp_pybridge\.groupChecked\(\(\) => __brycomp_expr_py_\d+\(\), \(\) => __brycomp_expr_py_\d+\(\), (?:true|false)\)\}/;
         // The field's value a getter, which only Svelte's read of the action's
         // value evaluates.
-        const action = /use:__brycomp_group=\{\{ .+, get chosen\(\) \{ return __brycomp_expr_py_\d+\(\); \}, fielded: true, binding: "(?:[^"\\]|\\.)*", scope: __brycomp_py, where: \[\] \}\}/;
+        const action = /use:__brycomp_group=\{\{ .+, get chosen\(\) \{ return __brycomp_expr_py_\d+\(\); \}, fielded: true, binding: "(?:[^"\\]|\\.)*", scope: __brycomp_py, where: \[\], spread: false \}\}/;
 
         for (const tag of [
             '<input bind:group={choix} value={n}>',
