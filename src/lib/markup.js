@@ -5077,7 +5077,10 @@ function walk(markup, collect, onPython, seed, record, where, indexed) {
                         // through the same wrapper a handler does, which trims
                         // the call to the declared arity, converts the element,
                         // and hands the teardown back.
+                        const from = out.length;
+
                         out += `{@attach ${ATTACH_WRAPPER}(${call(attached.rest, '')})}`;
+                        if (tag !== null) (tag.attachments ??= []).push([from, out.length]);
                     } else if (SHORTHAND_ATTRIBUTE.test(trimmed)) {
                         // {name}, Svelte's shorthand for name={name}. Expanding
                         // it is what routes the read through the namespace, and
@@ -5175,6 +5178,22 @@ function walk(markup, collect, onPython, seed, record, where, indexed) {
                         }
                         out += `={${boundPair(short[1], name)}}`;
                     }
+                }
+            }
+
+            // A group's binding, with no action of the author's on its element,
+            // runs once the template is made, before any effect (`after_update`,
+            // Svelte's `BindDirective`), the element's attachments among them:
+            // the action it becomes runs where it is written, so they are moved
+            // past it, to the tag's end. Run before it, one ticking the control
+            // saw it unticked again. Once the tag's last shorthand is read, a
+            // `bind:group>` among them.
+            if (ended && tag?.grouped && tag.attachments && ![...tagNames(markup, tag.start)].some((one) => one.startsWith('use:'))) {
+                const end = markup[index - 1] === '/' && out.endsWith('/') ? out.length - 1 : out.length;
+
+                for (const [from, to] of tag.attachments) {
+                    edits.push({ at: from, to });
+                    edits.push({ at: end, text: ` ${out.slice(from, to)}` });
                 }
             }
 

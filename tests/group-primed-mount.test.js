@@ -5,8 +5,11 @@
 // and the first click unticked it, a box `bind:checked` also binds among them.
 // And a control stands for the choice its tag declares, whatever an action
 // writes in its `value`: read off the node, a declared `"Atlas"` was unticked
-// in a model holding it, and its click wrote `"Guide"`. The witness is the
-// same component in Svelte.
+// in a model holding it, and its click wrote `"Guide"`. And an attachment
+// ticking it runs after the group's binding when the element holds no action,
+// as Svelte binds it once the template is made: run before, wherever it was
+// written, the box it ticked was unticked again. The witness is the same
+// component in Svelte.
 import { test, expect } from 'vitest';
 import { mount, flushSync } from './mounted.js';
 import GroupPrimed from './fixtures/GroupPrimed.svelte';
@@ -14,7 +17,8 @@ import GroupPrimedNative from './fixtures/GroupPrimedNative.svelte';
 
 const KEYS = [
     'before', 'after', 'plain', 'written', 'both_before', 'both_after',
-    'relabeled', 'relabeled_braced', 'relabeled_chosen', 'relabeled_braced_chosen'
+    'relabeled', 'relabeled_braced', 'relabeled_chosen', 'relabeled_braced_chosen',
+    'attached_before', 'attached_after', 'attached_both', 'attached_used', 'attached_radio', 'attached_short'
 ];
 
 const run = (Component) => {

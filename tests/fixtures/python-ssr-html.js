@@ -30,9 +30,9 @@ export const GroupHydrateDefaults =
 export const GroupHydrateHidden =
     "<!--[--><input data-k=\"atlas\" type=\"checkbox\" value=\"Atlas\" checked=\"\"/> <p data-k=\"model\">Atlas,Guide</p><!--]-->";
 
-// Empty groups whose controls an action ticks as it installs.
+// Empty groups whose controls an action or an attachment ticks as it installs.
 export const GroupHydratePrimed =
-    "<!--[--><input data-k=\"early\" type=\"checkbox\" value=\"Atlas\"/> <input data-k=\"late\" type=\"checkbox\" value=\"Atlas\"/> <input data-k=\"valued_early\" type=\"checkbox\" value=\"Atlas\"/> <input data-k=\"both_early\" type=\"checkbox\" value=\"Atlas\"/> <input data-k=\"radio_early\" type=\"radio\" name=\"radio_early\" value=\"Atlas\"/> <input data-k=\"radio_late\" type=\"radio\" name=\"radio_late\" value=\"Atlas\"/> <p data-k=\"model\">|||||</p><!--]-->";
+    "<!--[--><input data-k=\"early\" type=\"checkbox\" value=\"Atlas\"/> <input data-k=\"late\" type=\"checkbox\" value=\"Atlas\"/> <input data-k=\"valued_early\" type=\"checkbox\" value=\"Atlas\"/> <input data-k=\"both_early\" type=\"checkbox\" value=\"Atlas\"/> <input data-k=\"radio_early\" type=\"radio\" name=\"radio_early\" value=\"Atlas\"/> <input data-k=\"radio_late\" type=\"radio\" name=\"radio_late\" value=\"Atlas\"/> <input data-k=\"attached\" type=\"checkbox\" value=\"Atlas\"/> <input data-k=\"attached_radio\" type=\"radio\" name=\"attached_radio\" value=\"Atlas\"/> <p data-k=\"model\">|||||||</p><!--]-->";
 
 // Two groups whose values the markup evaluates, `a` picked in each; Svelte's
 // witness renders the same page.
