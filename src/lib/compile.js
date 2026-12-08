@@ -1440,8 +1440,6 @@ const ADAPTERS = {
     [CALLS.spreadCustom]: `(value) => __brycomp_pybridge.spreadElement(value, ${CALLS.event}, false, true)`,
     // And one no spread follows, the names written after it (`later`).
     [CALLS.spreadBefore]: `(later, grouped) => (value) => __brycomp_pybridge.spreadElement(value, ${CALLS.event}, grouped, false, later)`,
-    // And in MathML, whose attributes are text.
-    [CALLS.spreadMath]: `(later) => (value) => __brycomp_pybridge.spreadElement(value, ${CALLS.event}, false, false, later, true)`,
     [CALLS.spread]: '__brycomp_pybridge.spread',
     [CALLS.spreadPython]: '__brycomp_pybridge.spreadPython',
     // And on a `<svelte:element>`, the entries, which its name then reads.

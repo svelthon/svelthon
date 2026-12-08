@@ -1118,6 +1118,15 @@ describe('the attribute pass', () => {
         expect(rewrite('<input bind:group>').out).toMatch(action);
     });
 
+    // `<mfenced>`, which MathML Core left out and no browser draws, the one
+    // element whose attribute of the boolean table, `open`, is text: refused,
+    // saying what to write, where a delimiter was written `"true"`. The element
+    // alone, as Svelte tells one: a component of that name is the author's.
+    test('an mfenced is refused as obsolete, saying to write its delimiters as mo', () => {
+        expect(() => rewrite('<math><mfenced open={left}><mi>x</mi></mfenced></math>')).toThrow(/`<mfenced>` is obsolete.*`<mo>`/);
+        expect(() => rewrite('<Mfenced label={label} />')).not.toThrow();
+    });
+
     // Once on an element, as Svelte allows it (`attribute_duplicate`): where the
     // tag writes `checked` itself, no second `checked` stood in the way, and a
     // control in two groups was taken from each by the other.

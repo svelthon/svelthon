@@ -38,6 +38,7 @@ test('the boolean properties Svelte sets are read for truth', () => {
     expect(properties.filter((name) => !VALUE_PROPERTIES.includes(name) && attributeWrapper(name) !== '__brycomp_truthy')).toEqual([]);
 });
 
+
 test.for([[false], [true]])('the server writes them as Svelte does, on: %s', ([on]) => {
     expect(render(BooleanNames, { props: { on } }).body).toBe(render(BooleanNamesNative, { props: { on } }).body);
 });

@@ -1223,60 +1223,6 @@ const TRUTH_WRAPPERS = new Set([CALLS.truthy, CALLS.hidden]);
 // The names an attribute of the table is spelled by.
 const TRUTH_NAMES = [...BOOLEAN_ATTRIBUTES, ...BOOLEAN_PROPERTIES, 'hidden'];
 
-// The namespace the HTML parser puts an element in, from the element it is
-// written in, which is what Svelte's runtime asks of it, the setters the
-// element has: HTML's, SVG's or MathML's. The specification's tree
-// construction, its rules for foreign content
-// (https://html.spec.whatwg.org/#parsing-main-inforeign): an `<svg>` or a
-// `<math>` begins its namespace; in it, an element is in that namespace, save
-// under an HTML integration point, an `annotation-xml` whose `encoding` is
-// HTML or an SVG `foreignObject`, `desc` or `title`, under a text integration
-// point, `mtext` and its kind, but for `mglyph` and `malignmark`, and an
-// element whose start breaks out of foreign content, a `<div>` or a `<p>`:
-// each of these is HTML's again. Read element by element as the markup is
-// walked (`chain.spaceOf`), where a fence's `open` in a formula is text and
-// a `<button>`'s `disabled` in its `mtext` is a truth.
-const MATH_TEXT = new Set(['mi', 'mo', 'mn', 'ms', 'mtext']);
-const XMLNS = new Map([
-    ['http://www.w3.org/1999/xhtml', 'html'],
-    ['http://www.w3.org/2000/svg', 'svg'],
-    ['http://www.w3.org/1998/Math/MathML', 'mathml']
-]);
-const SVG_HTML = new Set(['foreignobject', 'desc', 'title']);
-const BREAKOUT = new Set([
-    'b', 'big', 'blockquote', 'body', 'br', 'center', 'code', 'dd', 'div', 'dl', 'dt', 'em', 'embed', 'h1', 'h2', 'h3', 'h4', 'h5',
-    'h6', 'head', 'hr', 'i', 'img', 'li', 'listing', 'menu', 'meta', 'nobr', 'ol', 'p', 'pre', 'ruby', 's', 'small', 'span', 'strong',
-    'strike', 'sub', 'sup', 'table', 'tt', 'u', 'ul', 'var'
-]);
-
-// `parent` the element it is written in, `{ space, point }`, `point` how it
-// hands on: `'html'` an HTML integration point, `'text'` a text one, `'svg'`
-// an `annotation-xml` an `<svg>` may begin in; `attributes` its static names
-// and values, by name, lowercased.
-const elementSpace = (name, parent, attributes) => {
-    const lower = name.toLowerCase();
-    const own = lower === 'svg' ? 'svg' : lower === 'math' ? 'mathml' : 'html';
-
-    if (parent === undefined || parent.space === 'html' || parent.point === 'html') return own;
-    if (parent.point === 'text' && lower !== 'mglyph' && lower !== 'malignmark') return own;
-    if (parent.point === 'svg' && lower === 'svg') return 'svg';
-    if (BREAKOUT.has(lower) || (lower === 'font' && ['color', 'face', 'size'].some((one) => attributes.has(one)))) return 'html';
-
-    return parent.space;
-};
-
-// How an element of that namespace hands on to what is written in it.
-const spacePoint = (name, space, attributes) => {
-    const lower = name.toLowerCase();
-
-    if (space === 'svg') return SVG_HTML.has(lower) ? 'html' : undefined;
-    if (space !== 'mathml') return undefined;
-    if (MATH_TEXT.has(lower)) return 'text';
-    if (lower !== 'annotation-xml') return undefined;
-
-    return /^(?:text\/html|application\/xhtml\+xml)$/i.test(attributes.get('encoding') ?? '') ? 'html' : 'svg';
-};
-
 const wrapperFor = (name, tag, custom = false) => {
     const wrapper = onElement(tag) ? attributeWrapper(name) : null;
 
@@ -1432,10 +1378,12 @@ function unquotedEnd(markup, at) {
 }
 
 function tagValue(markup, from, name = 'value') {
+    const named = (found) => found === name;
+
     for (let at = from; at < markup.length && markup[at] !== '>'; ) {
         const char = markup[at];
 
-        if (char === '=' && (markup.slice(from, at + 1).match(ATTRIBUTE_NAME) || [])[1] === name) {
+        if (char === '=' && named((markup.slice(from, at + 1).match(ATTRIBUTE_NAME) || [])[1])) {
             const start = at + 1 + markup.slice(at + 1).match(/^\s*/)[0].length;
 
             if (!['"', "'", '{'].includes(markup[start])) return { start, end: unquotedEnd(markup, start), braced: false, quote: '' };
@@ -1449,12 +1397,12 @@ function tagValue(markup, from, name = 'value') {
         const end = valueEnd(markup, at);
 
         if (end === -1) return null;
-        if ((markup.slice(from, at).match(ATTRIBUTE_NAME) || [])[1] === name) {
+        if (named((markup.slice(from, at).match(ATTRIBUTE_NAME) || [])[1])) {
             return { start: at + 1, end, braced: char === '{', quote: char === '{' ? '' : char };
         }
 
         // The shorthand, `{value}`, which is `value={value}`.
-        if (char === '{' && attributeStarts(markup, at) && markup.slice(at + 1, end).trim() === name) {
+        if (char === '{' && attributeStarts(markup, at) && named(markup.slice(at + 1, end).trim())) {
             return { start: at + 1, end, braced: true, quote: '' };
         }
 
@@ -1501,7 +1449,9 @@ function valueEnd(markup, at) {
 // element.
 const SPREAD_WORD = '{**}';
 
-function tagWords(markup, from) {
+// `spreads`, when given, takes each spread's text, `**attrs`, in the order of
+// its `SPREAD_WORD`.
+function tagWords(markup, from, spreads = undefined) {
     let words = '';
 
     for (let at = from; at < markup.length && markup[at] !== '>'; ) {
@@ -1529,6 +1479,7 @@ function tagWords(markup, from) {
 
         const inner = char === '{' && attributeStarts(markup, at) ? markup.slice(at + 1, end).trim() : '';
 
+        if (!SHORTHAND_ATTRIBUTE.test(inner) && SPREAD(inner)) spreads?.push(inner);
         words += SHORTHAND_ATTRIBUTE.test(inner) ? ` ${inner} ` : SPREAD(inner) ? ` ${SPREAD_WORD} ` : ' ';
         at = end + 1;
     }
@@ -2896,10 +2847,7 @@ function scopeChain(seed, indexed, refuseCompilerName) {
     // element closes where Svelte closes it: at the tag that closes it, which
     // closes too the elements whose closing tag was left out inside it, and at
     // a tag HTML closes it for (`CLOSED_BY`), a `<p>` at the `<div>` after it.
-    // And the namespace of each element's (`elementSpace`), none for a block
-    // or a component, which hand on the one around them.
     const owners = [null];
-    const spaces = [undefined];
 
     // The scopes of components' default slots hidden from what a named slot
     // of theirs renders, a function of its own: `{tag => "em"}` written in the
@@ -2920,7 +2868,6 @@ function scopeChain(seed, indexed, refuseCompilerName) {
         opened += 1;
         ids.push(opened);
         owners.push(null);
-        spaces.push(undefined);
         scopes.push(scopeOf(seed.get(opened) || [], [...refuseCompilerName(names), ...generated]));
         keyed.push(undefined);
     };
@@ -2950,7 +2897,6 @@ function scopeChain(seed, indexed, refuseCompilerName) {
             hidden.delete(unhides.get(left));
             unhides.delete(left);
             owners.pop();
-            spaces.pop();
             keyed.pop();
         }
     };
@@ -3209,22 +3155,9 @@ function scopeChain(seed, indexed, refuseCompilerName) {
         // And those of every scope left open at the markup's end.
         memosLeft: () => taken(0),
 
-        // The element that opened the innermost scope, and its namespace.
-        own: (name, space) => {
+        // The element that opened the innermost scope.
+        own: (name) => {
             owners[owners.length - 1] = name;
-            spaces[spaces.length - 1] = space;
-        },
-
-        // The namespace a tag opened in the innermost scope is in, from the
-        // element around it (`elementSpace`), and how it hands on.
-        spaceOf: (name, attributes) => {
-            let at = spaces.length - 1;
-
-            while (at > 0 && spaces[at] === undefined) at--;
-
-            const space = elementSpace(name, spaces[at], attributes);
-
-            return { space, point: spacePoint(name, space, attributes) };
         },
 
         // Whether a Svelte component holds it, whose slots Svelte fills, and
@@ -4121,36 +4054,6 @@ function walk(markup, collect, onPython, seed, record, where, indexed) {
         return read;
     };
 
-    // The namespace of a tag (`elementSpace`), from its static attributes: an
-    // `encoding`'s value, the names a `<font>` breaks out of foreign content by.
-    const spaceOf = (one) => {
-        const attributes = new Map([...tagNames(markup, one.start)].map((name) => [name, '']));
-        const encoding = tagValue(markup, one.start, 'encoding');
-
-        if (encoding !== null && !encoding.braced) attributes.set('encoding', markup.slice(encoding.start, encoding.end));
-
-        // A `<svelte:element>`'s, as Svelte reads it, whatever name it
-        // renders: the namespace its `xmlns` names, as text or as a string
-        // between braces, and else the one around it.
-        if (one.name === 'svelte:element') {
-            const xmlns = XMLNS.get(literalOf(tagValue(markup, one.start, 'xmlns')));
-
-            return { space: xmlns ?? chain.spaceOf(one.name, attributes).space, point: undefined };
-        }
-
-        return chain.spaceOf(one.name, attributes);
-    };
-
-    // The text a static attribute's value holds, written as text or as a
-    // string literal between braces, `xmlns={"…"}`; undefined for any other.
-    const literalOf = (value) => {
-        if (value === null) return undefined;
-
-        const text = markup.slice(value.start, value.end);
-
-        return value.braced ? /^\s*(['"])([^'"]*)\1\s*$/.exec(text)?.[2] : text;
-    };
-
     // Whether a tag holds what asks whether it is a custom element: an
     // attribute of the boolean table, by name or as a shorthand, a spread,
     // which may give one, or an attribute of text a Python value is written
@@ -4657,13 +4560,8 @@ function walk(markup, collect, onPython, seed, record, where, indexed) {
         if (name.startsWith('--') && (isComponent(tag) || heldChild() !== null)) return `{${unmemoized(inner, call(inner, CALLS.bound))}}`;
 
         // `class`, which Svelte hands to `clsx`, and the boolean attributes,
-        // which the DOM reads for truth: both read Python's truth instead. Not
-        // in MathML, whose attributes are text, a fence's `open="["` among them
-        // (`mathText`): it was handed `True`.
-        const math = onElement(tag) && spaceOf(tag).space === 'mathml';
-        const named = wrapperFor(name, tag, custom(tag));
-        const wrapper = math && TRUTH_WRAPPERS.has(named) ? null : named;
-        const mathText = math && TRUTH_WRAPPERS.has(named);
+        // which the DOM reads for truth: both read Python's truth instead.
+        const wrapper = wrapperFor(name, tag, custom(tag));
 
         // On a `<svelte:element>` whose name is known as it renders, the value
         // goes as it is to a custom element and as its truth to any other,
@@ -4716,7 +4614,7 @@ function walk(markup, collect, onPython, seed, record, where, indexed) {
         // A text that raises raises as it is read, but where a spread written
         // after it may override it (`__brycomp_heldAttr`), where the element's
         // last spread raises it if none does (`slotted`).
-        if (kind === '' && onElement(tag) && !custom(tag) && (textAttribute(name) || mathText)) {
+        if (kind === '' && onElement(tag) && !custom(tag) && textAttribute(name)) {
             const words = tagWords(markup, tag.start);
             const held = words.lastIndexOf(SPREAD_WORD) > words.indexOf(name.toLowerCase());
             const wrapper = held ? CALLS.heldAttr : CALLS.attr;
@@ -4993,12 +4891,9 @@ function walk(markup, collect, onPython, seed, record, where, indexed) {
                         const grouped = onElement(tag) && tagNames(markup, tag.start).has('bind:group');
                         const after = tagWords(markup, end + 1);
                         const later = after.includes(SPREAD_WORD) ? null : JSON.stringify(after);
-                        const math = onElement(tag) && spaceOf(tag).space === 'mathml';
                         const spreadWrapper = !onElement(tag)
                             ? CALLS.spread
-                            : math
-                              ? `${CALLS.spreadMath}(${later ?? 'True'})`
-                              : !grouped && custom(tag)
+                            : !grouped && custom(tag)
                               ? CALLS.spreadCustom
                               : later !== null
                                 ? `${CALLS.spreadBefore}(${later}, ${grouped ? 'True' : 'False'})`
@@ -5054,7 +4949,7 @@ function walk(markup, collect, onPython, seed, record, where, indexed) {
                                 : toPythonChild()
                                   ? `{...${unmemoized(spreadExpression, call(spreadExpression, CALLS.spreadPython, undefined, 'python'), false, 'spread')}}`
                                   : tag?.element !== undefined
-                                    ? `{...${(kept !== null && later !== null ? keptRead : readThrough)(spreadExpression, call(spreadExpression, CALLS.spreadEntries, undefined, 'python'), (entries) => keep(`__brycomp_pybridge.elementSpread(${tag.element}, ${entries}, ${CALLS.event}, ${grouped}, ${later ?? 'true'}, ${math})`))}}`
+                                    ? `{...${(kept !== null && later !== null ? keptRead : readThrough)(spreadExpression, call(spreadExpression, CALLS.spreadEntries, undefined, 'python'), (entries) => keep(`__brycomp_pybridge.elementSpread(${tag.element}, ${entries}, ${CALLS.event}, ${grouped}, ${later ?? 'true'})`))}}`
                                     : kept !== null
                                       ? `{...${(later !== null ? keptRead : readThrough)(spreadExpression, call(spreadExpression, spreadWrapper), keep)}}`
                                       : onElement(tag) || isComponent(tag)
@@ -5120,13 +5015,8 @@ function walk(markup, collect, onPython, seed, record, where, indexed) {
 
                 if (tag && tag.closing) closeElement(tag.name);
                 else if (tag && (isComponent(tag) || !VOID.has(tag.name.toLowerCase())) && !selfClosing) {
-                    // A component's, a `<svelte:…>`'s, renders where it does:
-                    // what is written in it keeps the namespace around it.
-                    // A `<svelte:element>` has its own (`spaceOf`).
-                    const space = isComponent(tag) || (tag.name.startsWith('svelte:') && tag.name !== 'svelte:element') ? undefined : spaceOf(tag);
-
                     push([]);
-                    chain.own(tag.name, space);
+                    chain.own(tag.name);
                     if (tag.ending !== undefined) captures.set(chain.id(), tag);
                     if (tag.named !== undefined) chain.unhidesAt(tag.named);
                 } else if (tag?.named !== undefined) chain.unhide(tag.named);
@@ -5242,6 +5132,20 @@ function walk(markup, collect, onPython, seed, record, where, indexed) {
             // Inside a textarea the one tag is its closing tag, which Svelte
             // reads in any case: `</TEXTAREA>` closes it, and so leaves the text.
             tag = named ? { closing: named[1] === '/', name: inTextarea ? 'textarea' : named[2], start: index, outAt: out.length } : null;
+
+            // `<mfenced>`, which MathML Core left out and no browser draws, the
+            // one element whose attribute of the boolean table, `open`, is text.
+            // An element only, as Svelte tells one: a component `<Mfenced>` was
+            // refused.
+            if (tag && !tag.closing && !isComponent(tag) && tag.name.toLowerCase() === 'mfenced') {
+                region = { start: index, end: index + 1 + tag.name.length };
+                throw refuse(
+                    new SyntaxError(
+                        `svelthon — \`<mfenced>\` is obsolete${said()}: MathML Core left it out and browsers do not draw it. ` +
+                            `Write its delimiters as \`<mo>\` elements, \`<mrow><mo>[</mo>…<mo>]</mo></mrow>\`.`
+                    )
+                );
+            }
 
             if (tag && !tag.closing && chain.closes(tag.name)) pop();
 
