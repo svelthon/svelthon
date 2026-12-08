@@ -1416,6 +1416,14 @@ export const __brycomp_pybridge = {
         return boxes ? groupHolds(current, mine) : sameChoice(current, mine);
     },
 
+    // A `bind:group` control's own state as its element's first action, before
+    // any of the author's runs: whether the reader changed it before the script
+    // ran, which a hydration finds and Svelte's group keeps (`group`). A mount
+    // makes it at its default.
+    groupFirst(node) {
+        READER_CHANGED.set(node, node.checked !== node.defaultChecked);
+    },
+
     // What a context holds, written by Python. Either end may be JavaScript's,
     // so a callable is published as at every other door (`pyHandler`) and a
     // JavaScript reader can call it; a scalar is made JavaScript's, `None` its
@@ -4163,6 +4171,10 @@ function groupToken(scope, binding) {
 // export, found by its description on the first node that carries it.
 let ATTRIBUTES;
 
+// Whether the reader changed each group's control before the script ran
+// (`groupFirst`).
+const READER_CHANGED = new WeakMap();
+
 const attributesOf = (node) => {
     ATTRIBUTES ??= Object.getOwnPropertySymbols(node).find((one) => one.description === 'attributes');
 
@@ -4371,21 +4383,27 @@ export function group(node, given) {
     // page hydrated after a click looks like: it is no longer at its default.
     // The control wins, and the model is rebuilt from the group once its inputs
     // are all registered and in order, as Svelte's own `bind_group` does;
-    // showing the model first would erase the click. A fresh mount makes the two
-    // agree, so it shows the model as before. A radio's model is the group's
-    // checked input, or none, as Svelte finds it: a radio of another binding
-    // picked unchecks this one, and the model kept the choice the page no
-    // longer showed.
+    // showing the model first would erase the click. A radio's model is the
+    // group's checked input, or none, as Svelte finds it: a radio of another
+    // binding picked unchecks this one, and the model kept the choice the page
+    // no longer showed.
+    //
+    // The reader's change alone, as Svelte's group keeps it, read by the
+    // element's first action (`groupFirst`): asked of the control when the
+    // group installs, an action ticking it before, at a mount or as the page
+    // hydrated, was taken for the reader's click and filled the model. Asked
+    // of a mark of hydration, a form-reset handler, Svelte left none beside a
+    // `defaultChecked`, and the click was erased; and read off the document
+    // as the template was made, a control in a shadow root was not in it, and
+    // one the reader changed and changed back was kept as changed.
     //
     // A `checked` the markup writes as an expression is Svelte's, not the
     // reader's: Svelte sets the property and leaves the default to the template,
     // at a fresh mount as at hydration, where it has just overwritten any click.
-    // Svelte's own group asks whether it is hydrating; what it wrote, in the
-    // cache `value` reads, answers the same question here. The `checked` this
-    // pass adds for the server is `undefined` in a browser, which Svelte never
-    // writes.
+    // What it wrote is in the cache `value` reads. The `checked` this pass adds
+    // for the server is `undefined` in a browser, which Svelte never writes.
     const written = attributesOf(node);
-    const reader = node.defaultChecked !== node.checked && written?.checked === undefined;
+    const reader = READER_CHANGED.get(node) === true && written?.checked === undefined;
 
     // Unless hydration writes `null` there, taking the attribute away once the
     // page is in place (`remove_input_defaults`): that `undefined` was then a

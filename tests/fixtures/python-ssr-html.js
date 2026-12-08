@@ -22,6 +22,18 @@ export const ScalarProps =
 export const GroupHydrate =
     "<!--[--><input data-k=\"box\" type=\"checkbox\" value=\"yes\"/> <input data-k=\"radio\" type=\"radio\" value=\"yes\"/> <p data-k=\"model\">|</p><!--]-->";
 
+// Empty groups whose boxes hold a default of their own, written or spread.
+export const GroupHydrateDefaults =
+    "<!--[--><input data-k=\"plain\" type=\"checkbox\" value=\"Atlas\"/> <input data-k=\"valued\" type=\"checkbox\" value=\"Atlas\"/> <input data-k=\"unchecked\" type=\"checkbox\" value=\"Atlas\"/> <input data-k=\"valued_spread\" type=\"checkbox\" value=\"Atlas\"/> <input data-k=\"unchecked_spread\" type=\"checkbox\" value=\"Atlas\"/> <input data-k=\"titled\" type=\"checkbox\" value=\"Atlas\" title=\"catalogue\"/> <p data-k=\"model\">|||||</p><!--]-->";
+
+// A group holding a choice no box shows, beside the box of the other.
+export const GroupHydrateHidden =
+    "<!--[--><input data-k=\"atlas\" type=\"checkbox\" value=\"Atlas\" checked=\"\"/> <p data-k=\"model\">Atlas,Guide</p><!--]-->";
+
+// Empty groups whose controls an action ticks as it installs.
+export const GroupHydratePrimed =
+    "<!--[--><input data-k=\"early\" type=\"checkbox\" value=\"Atlas\"/> <input data-k=\"late\" type=\"checkbox\" value=\"Atlas\"/> <input data-k=\"valued_early\" type=\"checkbox\" value=\"Atlas\"/> <input data-k=\"both_early\" type=\"checkbox\" value=\"Atlas\"/> <input data-k=\"radio_early\" type=\"radio\" name=\"radio_early\" value=\"Atlas\"/> <input data-k=\"radio_late\" type=\"radio\" name=\"radio_late\" value=\"Atlas\"/> <p data-k=\"model\">|||||</p><!--]-->";
+
 // Two groups whose values the markup evaluates, `a` picked in each; Svelte's
 // witness renders the same page.
 export const GroupHydrateValues =

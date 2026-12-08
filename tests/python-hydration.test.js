@@ -8,6 +8,12 @@ import KeyIdentity from './fixtures/KeyIdentity.svelte';
 import SvelteConstructs from './fixtures/SvelteConstructs.svelte';
 import ScalarProps from './fixtures/ScalarProps.svelte';
 import GroupHydrate from './fixtures/GroupHydrate.svelte';
+import GroupHydrateDefaults from './fixtures/GroupHydrateDefaults.svelte';
+import GroupHydrateDefaultsNative from './fixtures/GroupHydrateDefaultsNative.svelte';
+import GroupHydrateHidden from './fixtures/GroupHydrateHidden.svelte';
+import GroupHydrateHiddenNative from './fixtures/GroupHydrateHiddenNative.svelte';
+import GroupHydratePrimed from './fixtures/GroupHydratePrimed.svelte';
+import GroupHydratePrimedNative from './fixtures/GroupHydratePrimedNative.svelte';
 import GroupHydrateValues from './fixtures/GroupHydrateValues.svelte';
 import GroupHydrateValuesNative from './fixtures/GroupHydrateValuesNative.svelte';
 import GroupHydrateSplit from './fixtures/GroupHydrateSplit.svelte';
@@ -98,6 +104,73 @@ test('a group the reader changed before hydrating keeps the change', async () =>
         true
     ]);
     expect(target.querySelector('[data-k="model"]').textContent).toBe('yes|yes');
+});
+
+// The reader's click and nothing else: what the page holds as its first
+// template is made, before any action runs. A box with a default of its own,
+// `defaultValue` or `defaultChecked`, written or spread, keeps the click, where
+// read off a mark of hydration Svelte leaves on no such box, it was erased; and
+// a tick an action gives as it installs is no click, before the group or after
+// it, on a box `bind:checked` also binds or a radio, where read off the control
+// as the group installed, it filled the model.
+const hydratedOn = (Component, name, before = () => {}, shadow = false) => {
+    const host = document.body.appendChild(document.createElement('div'));
+    const target = shadow ? host.attachShadow({ mode: 'open' }) : host;
+    const keys = [...html[name].matchAll(/<input data-k="([^"]+)"/g)].map((one) => one[1]);
+    const at = (key) => target.querySelector(`[data-k="${key}"]`);
+
+    target.innerHTML = html[name];
+    before(keys.map(at));
+
+    hydrated.push(hydrate(Component, { target }));
+    flushSync();
+
+    return Promise.resolve().then(() => {
+        flushSync();
+        return [keys.map((key) => at(key).checked), at('model').textContent];
+    });
+};
+const clickAll = (inputs) => {
+    for (const one of inputs) one.click();
+};
+
+test('a box with a default the reader ticked before hydrating keeps the tick, as in Svelte', async () => {
+    const native = await hydratedOn(GroupHydrateDefaultsNative, 'GroupHydrateDefaults', clickAll);
+
+    expect(native).toEqual([Array(6).fill(true), 'Atlas|Atlas|Atlas|Atlas|Atlas|Atlas']);
+    expect(await hydratedOn(GroupHydrateDefaults, 'GroupHydrateDefaults', clickAll)).toEqual(native);
+});
+
+test("an action's tick at hydration is no reader's click, as in Svelte", async () => {
+    expect(await hydratedOn(GroupHydratePrimed, 'GroupHydratePrimed')).toEqual(
+        await hydratedOn(GroupHydratePrimedNative, 'GroupHydratePrimed')
+    );
+});
+
+// Each control read on its own, as its element's first action: in a shadow
+// root, which `hydrate` takes as its target, and read off the document, the
+// click was erased; and a box the reader unticks and ticks again before the
+// page hydrates, another group mounting between, is as the server wrote it,
+// where marked as changed by that mount, the model was rebuilt from the boxes
+// alone and lost the choice none shows.
+test("a reader's click before hydrating in a shadow root is kept, as in Svelte", async () => {
+    const native = await hydratedOn(GroupHydrateDefaultsNative, 'GroupHydrateDefaults', clickAll, true);
+
+    expect(native[1]).toBe('Atlas|Atlas|Atlas|Atlas|Atlas|Atlas');
+    expect(await hydratedOn(GroupHydrateDefaults, 'GroupHydrateDefaults', clickAll, true)).toEqual(native);
+});
+
+test('a box the reader changed back before hydrating leaves the model whole, as in Svelte', async () => {
+    const changedBack = ([box]) => {
+        box.click();
+        hydrated.push(mount(GroupHydrateDefaults, { target: document.body.appendChild(document.createElement('div')) }));
+        flushSync();
+        box.click();
+    };
+    const native = await hydratedOn(GroupHydrateHiddenNative, 'GroupHydrateHidden', changedBack);
+
+    expect(native).toEqual([[true], 'Atlas,Guide']);
+    expect(await hydratedOn(GroupHydrateHidden, 'GroupHydrateHidden', changedBack)).toEqual(native);
 });
 
 // A group whose values the markup evaluates keeps what the server checked once

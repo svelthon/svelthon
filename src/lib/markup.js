@@ -4295,6 +4295,10 @@ function walk(markup, collect, onPython, seed, record, where, indexed) {
                 ? ''
                 : ` checked={__brycomp_pybridge.groupChecked(() => ${read}, () => ${served}, ${boxes})}`;
 
+        // And the element's first action, which reads whether the reader
+        // changed the control before any of the author's runs (`groupFirst`).
+        edits.push({ at: tag.outAt + 1 + tag.name.length, text: ' use:__brycomp_pybridge.groupFirst' });
+
         // And whether the field evaluates its value, which any value but static
         // text is, braced, the shorthand, or text between quotes holding an
         // interpolation: the browser then reads the one the field evaluated,
@@ -5202,7 +5206,7 @@ function walk(markup, collect, onPython, seed, record, where, indexed) {
             // own, and may find it on either side of the binding.
             // Inside a textarea the one tag is its closing tag, which Svelte
             // reads in any case: `</TEXTAREA>` closes it, and so leaves the text.
-            tag = named ? { closing: named[1] === '/', name: inTextarea ? 'textarea' : named[2], start: index } : null;
+            tag = named ? { closing: named[1] === '/', name: inTextarea ? 'textarea' : named[2], start: index, outAt: out.length } : null;
 
             if (tag && !tag.closing && chain.closes(tag.name)) pop();
 

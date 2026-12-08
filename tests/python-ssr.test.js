@@ -13,6 +13,12 @@ import KeyIdentity from './fixtures/KeyIdentity.svelte';
 import SvelteConstructs from './fixtures/SvelteConstructs.svelte';
 import ScalarProps from './fixtures/ScalarProps.svelte';
 import GroupHydrate from './fixtures/GroupHydrate.svelte';
+import GroupHydrateDefaults from './fixtures/GroupHydrateDefaults.svelte';
+import GroupHydrateDefaultsNative from './fixtures/GroupHydrateDefaultsNative.svelte';
+import GroupHydrateHidden from './fixtures/GroupHydrateHidden.svelte';
+import GroupHydrateHiddenNative from './fixtures/GroupHydrateHiddenNative.svelte';
+import GroupHydratePrimed from './fixtures/GroupHydratePrimed.svelte';
+import GroupHydratePrimedNative from './fixtures/GroupHydratePrimedNative.svelte';
 import GroupHydrateValues from './fixtures/GroupHydrateValues.svelte';
 import GroupHydrateValuesNative from './fixtures/GroupHydrateValuesNative.svelte';
 import GroupHydrateSplit from './fixtures/GroupHydrateSplit.svelte';
@@ -134,6 +140,12 @@ test.for([
     ['the everyday constructs of Svelte 5', SvelteConstructs, {}, 'SvelteConstructs'],
     ['props given as JavaScript floats', ScalarProps, { amount: 0.42, two_way: 0.42 }, 'ScalarProps'],
     ['two empty groups', GroupHydrate, {}, 'GroupHydrate'],
+    ['empty groups of boxes with defaults', GroupHydrateDefaults, {}, 'GroupHydrateDefaults'],
+    ["Svelte's witness of them", GroupHydrateDefaultsNative, {}, 'GroupHydrateDefaults'],
+    ['a group holding a choice no box shows', GroupHydrateHidden, {}, 'GroupHydrateHidden'],
+    ["Svelte's witness of it", GroupHydrateHiddenNative, {}, 'GroupHydrateHidden'],
+    ['empty groups an action ticks', GroupHydratePrimed, {}, 'GroupHydratePrimed'],
+    ["Svelte's witness of those", GroupHydratePrimedNative, {}, 'GroupHydratePrimed'],
     ['two groups of evaluated values', GroupHydrateValues, {}, 'GroupHydrateValues'],
     ["Svelte's witness of these", GroupHydrateValuesNative, {}, 'GroupHydrateValues'],
     ['two bindings of one radio name', GroupHydrateSplit, {}, 'GroupHydrateSplit'],
