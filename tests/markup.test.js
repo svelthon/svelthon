@@ -1112,10 +1112,27 @@ describe('the attribute pass', () => {
         // The binding is named as Python reads it, its tree, which the bare
         // spelling gives as `group` — its own name.
         const action =
-            /use:__brycomp_group=\{\{ current: __brycomp_expr_py_\d+\(\), write: \(__brycomp_value\) => __brycomp_expr_set_\d+\(__brycomp_pyBind\(__brycomp_value\)\), chosen: undefined, fielded: false, binding: "Name\(\\"(choix|group)\\",Load\(\)\)", scope: __brycomp_py, where: \[\], spread: false \}\}/;
+            /__brycomp_pybridge\.groupAttach\(\(\) => \(\{ current: __brycomp_expr_py_\d+\(\), write: \(__brycomp_value\) => __brycomp_expr_set_\d+\(__brycomp_pyBind\(__brycomp_value\)\), chosen: undefined, fielded: false, binding: "Name\(\\"(choix|group)\\",Load\(\)\)", scope: __brycomp_py, where: \[\], spread: false \}\)\)/;
 
         expect(rewrite('<input bind:group={choix}>').out).toMatch(action);
         expect(rewrite('<input bind:group>').out).toMatch(action);
+    });
+
+    // An `on:change` written before a group's binding captures, as the group
+    // does, and so stays ahead of it, as Svelte installs its own group after
+    // it; forwarded or with modifiers alike. Not one written after it, one
+    // that captures already, nor one beside an action of the author's, where
+    // the group is an action among Svelte's handlers.
+    test('an on:change written before a group binding captures, and no other', () => {
+        const out = (tag) => rewrite(tag).out;
+
+        expect(out('<input on:change bind:group={choix}>')).toContain('on:change|capture ');
+        expect(out('<input on:change|once={h} bind:group={choix}>')).toContain('on:change|once|capture=');
+        expect(out('<input on:change={h} bind:group>')).toContain('on:change|capture=');
+        expect(out('<input bind:group={choix} on:change={h}>')).not.toContain('|capture');
+        expect(out('<input on:change|capture={h} bind:group={choix}>')).not.toContain('|capture|capture');
+        expect(out('<input use:act on:change={h} bind:group={choix}>')).not.toContain('|capture');
+        expect(out('<input on:input={h} bind:group={choix}>')).not.toContain('|capture');
     });
 
     // `<mfenced>`, which MathML Core left out and no browser draws, the one
@@ -1169,9 +1186,9 @@ describe('the attribute pass', () => {
         const pair = /bind:group=\{__brycomp_pybridge\.crossing\[__brycomp_pybridge\.pair\(/;
 
         expect(rewrite('<Card bind:group={chosen} />').out).toMatch(pair);
-        expect(rewrite('<Card bind:group={chosen} />').out).not.toContain('use:__brycomp_group');
+        expect(rewrite('<Card bind:group={chosen} />').out).not.toContain('groupAttach');
         expect(rewrite('<forms.Card bind:group={chosen} />').out).toMatch(pair);
-        expect(rewrite('<input bind:group={chosen}>').out).toContain('use:__brycomp_group');
+        expect(rewrite('<input bind:group={chosen}>').out).toContain('__brycomp_pybridge.groupAttach(');
     });
 
     // Svelte refuses the read/write pair for a binding called `group` wherever
@@ -1191,9 +1208,9 @@ describe('the attribute pass', () => {
     // Python does.
     test('and takes the tag value with it', () => {
         const served = /checked=\{__brycomp_pybridge\.groupChecked\(\(\) => __brycomp_expr_py_\d+\(\), \(\) => __brycomp_expr_py_\d+\(\), (?:true|false)\)\}/;
-        // The field's value a getter, which only Svelte's read of the action's
-        // value evaluates.
-        const action = /use:__brycomp_group=\{\{ .+, get chosen\(\) \{ return __brycomp_expr_py_\d+\(\); \}, fielded: true, binding: "(?:[^"\\]|\\.)*", scope: __brycomp_py, where: \[\], spread: false \}\}/;
+        // The field's value a getter, which only the group's read of what it
+        // follows evaluates.
+        const action = /__brycomp_pybridge\.groupAttach\(\(\) => \(\{ .+, get chosen\(\) \{ return __brycomp_expr_py_\d+\(\); \}, fielded: true, binding: "(?:[^"\\]|\\.)*", scope: __brycomp_py, where: \[\], spread: false \}\)\)/;
 
         for (const tag of [
             '<input bind:group={choix} value={n}>',

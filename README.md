@@ -1888,7 +1888,7 @@ library at all.
 
 ## Status
 
-Validated by `npm test`, 2 280 tests as written (vitest reports more, one per
+Validated by `npm test`, 2 284 tests as written (vitest reports more, one per
 row of a `test.for`), none expected to fail:
 
 - end-to-end reactivity, and which write paths propagate;
@@ -1898,7 +1898,7 @@ row of a `test.for`), none expected to fail:
   Every expected value was produced by running the component's Python through
   CPython 3.12 as-is, never written by hand. Brython matches CPython on **every
   point**;
-- production build: **295 KB gzip**, Brython runtime included: what the demo
+- production build: **296 KB gzip**, Brython runtime included: what the demo
   page loads, its script, the modules it preloads and its styles, measured
   after each build by `scripts/build-size.mjs`.
 

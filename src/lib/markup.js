@@ -4072,6 +4072,19 @@ function walk(markup, collect, onPython, seed, record, where, indexed) {
         return value !== null && (value.braced || markup.slice(value.start, value.end).includes('{'));
     };
 
+    // Whether the author wrote an action on the tag.
+    const actioned = (one) => (one.actioned ??= [...tagNames(markup, one.start)].some((name) => name.startsWith('use:')));
+
+    // An `on:change` written before a group's binding on a tag with no action
+    // of the author's, where its name ends in the output, and whether it
+    // captures already: made to capture, it stays ahead of the group, which
+    // captures (`groupAttach`), as Svelte installs its own group after it.
+    const changeHandler = (name, at) => {
+        if (tag === null || tag.grouped || !/^on:change(\||$)/.test(name)) return;
+        if (!tagNames(markup, tag.start).has('bind:group') || actioned(tag)) return;
+        if (!name.split('|').includes('capture')) (tag.changes ??= []).push(at);
+    };
+
     const groupAction = (expr) => {
         // On an `<input>` alone, which Svelte refuses anywhere else,
         // `bind_invalid_target`, a `<svelte:element>` included, where the
@@ -4211,10 +4224,6 @@ function walk(markup, collect, onPython, seed, record, where, indexed) {
                 ? ''
                 : ` checked={__brycomp_pybridge.groupChecked(() => ${read}, () => ${served}, ${boxes})}`;
 
-        // And the element's first action, which reads whether the reader
-        // changed the control before any of the author's runs (`groupFirst`).
-        edits.push({ at: tag.outAt + 1 + tag.name.length, text: ' use:__brycomp_pybridge.groupFirst' });
-
         // And whether the field evaluates its value, which any value but static
         // text is, braced, the shorthand, or text between quotes holding an
         // interpolation: the browser then reads the one the field evaluated,
@@ -4236,11 +4245,27 @@ function walk(markup, collect, onPython, seed, record, where, indexed) {
         // And whether a spread may write the value, which then has none where
         // it leaves the node none (`group`).
         const spread = tag !== null && tagSpreads(markup, tag.start);
+        const given =
+            `current: ${read}, write: (${BOUND_VALUE}) => ${write}, ${chosen}, fielded: ${fielded}, ` +
+            `binding: ${JSON.stringify(targetKey(expr))}, scope: ${NAMESPACE}, where: [${where.join(', ')}], spread: ${spread}`;
 
-        return (
-            `use:${GROUP_ACTION}={{ current: ${read}, write: (${BOUND_VALUE}) => ${write}, ${chosen}, fielded: ${fielded}, ` +
-            `binding: ${JSON.stringify(targetKey(expr))}, scope: ${NAMESPACE}, where: [${where.join(', ')}], spread: ${spread} }}${checked}`
-        );
+        // Where the author wrote an action, Svelte installs its group among the
+        // actions, where it is written, once the page has hydrated: the
+        // binding becomes an action. Elsewhere it is installed as the template
+        // is made, before any attachment runs, and the binding becomes an
+        // attachment first in the tag, a spread's where the tag holds one, the
+        // spread's attachments running first (`groupAttach`), and one more for
+        // its end (`groupEnd`). An action of ours made Svelte put the element's
+        // other handlers and bindings off until the actions ran.
+        if (actioned(tag)) return `use:${GROUP_ACTION}={{ ${given} }}${checked}`;
+
+        const lead = spread
+            ? `{...__brycomp_pybridge.groupLead(() => ({ ${given} }))}`
+            : `{@attach __brycomp_pybridge.groupAttach(() => ({ ${given} }))}`;
+
+        edits.push({ at: tag.outAt + 1 + tag.name.length, text: ` ${lead} {@attach __brycomp_pybridge.groupEnd}` });
+
+        return checked.trimStart();
     };
 
     // `bind:group` on a component, where `group` is an ordinary prop and none of
@@ -4860,6 +4885,7 @@ function walk(markup, collect, onPython, seed, record, where, indexed) {
                             }
                             out += `{${boundPair(attribute[1], inner)}}`;
                         } else {
+                            changeHandler(attribute[1], out.length - attribute[0].length + attribute[1].length);
                             out += attributeValue(attribute[1], inner);
                         }
                     } else if (glued) {
@@ -4976,10 +5002,7 @@ function walk(markup, collect, onPython, seed, record, where, indexed) {
                         // through the same wrapper a handler does, which trims
                         // the call to the declared arity, converts the element,
                         // and hands the teardown back.
-                        const from = out.length;
-
                         out += `{@attach ${ATTACH_WRAPPER}(${call(attached.rest, '')})}`;
-                        if (tag !== null) (tag.attachments ??= []).push([from, out.length]);
                     } else if (SHORTHAND_ATTRIBUTE.test(trimmed)) {
                         // {name}, Svelte's shorthand for name={name}. Expanding
                         // it is what routes the read through the namespace, and
@@ -5044,6 +5067,7 @@ function walk(markup, collect, onPython, seed, record, where, indexed) {
                 const bare = begins(word) ? word[1] : undefined;
 
                 if (bare !== undefined && LET_DIRECTIVE.test(bare)) refuseLet(bare);
+                if (bare !== undefined && !equalsAhead(index)) changeHandler(bare, out.length);
 
                 const shorthand = text.match(SHORTHAND);
                 const short = begins(shorthand) && !equalsAhead(index) ? shorthand : null;
@@ -5075,20 +5099,11 @@ function walk(markup, collect, onPython, seed, record, where, indexed) {
                 }
             }
 
-            // A group's binding, with no action of the author's on its element,
-            // runs once the template is made, before any effect (`after_update`,
-            // Svelte's `BindDirective`), the element's attachments among them:
-            // the action it becomes runs where it is written, so they are moved
-            // past it, to the tag's end. Run before it, one ticking the control
-            // saw it unticked again. Once the tag's last shorthand is read, a
+            // The `on:change` handlers written before a group's binding
+            // (`changeHandler`), once the tag's last shorthand is read, a
             // `bind:group>` among them.
-            if (ended && tag?.grouped && tag.attachments && ![...tagNames(markup, tag.start)].some((one) => one.startsWith('use:'))) {
-                const end = markup[index - 1] === '/' && out.endsWith('/') ? out.length - 1 : out.length;
-
-                for (const [from, to] of tag.attachments) {
-                    edits.push({ at: from, to });
-                    edits.push({ at: end, text: ` ${out.slice(from, to)}` });
-                }
+            if (ended && tag?.grouped) {
+                for (const at of tag.changes ?? []) edits.push({ at, text: '|capture' });
             }
 
             // The tag ends only now, its last shorthand having been read

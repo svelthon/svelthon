@@ -15,6 +15,6 @@ test('bridge.js imports from Svelte its public API alone', () => {
         ([, names, from]) => `${from}: ${names.replace(/\s+/g, ' ').trim()}`
     );
 
-    expect(imports).toEqual(['svelte: untrack', 'svelte/reactivity: createSubscriber']);
+    expect(imports).toEqual(['svelte: untrack', 'svelte/attachments: createAttachmentKey', 'svelte/reactivity: createSubscriber']);
     expect(source).not.toMatch(/['"]svelte\/internal/);
 });

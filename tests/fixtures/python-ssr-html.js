@@ -22,9 +22,10 @@ export const ScalarProps =
 export const GroupHydrate =
     "<!--[--><input data-k=\"box\" type=\"checkbox\" value=\"yes\"/> <input data-k=\"radio\" type=\"radio\" value=\"yes\"/> <p data-k=\"model\">|</p><!--]-->";
 
-// Empty groups whose boxes hold a default of their own, written or spread.
+// Empty groups whose boxes hold a default of their own, written or spread,
+// one beside an action and one beside `bind:checked`.
 export const GroupHydrateDefaults =
-    "<!--[--><input data-k=\"plain\" type=\"checkbox\" value=\"Atlas\"/> <input data-k=\"valued\" type=\"checkbox\" value=\"Atlas\"/> <input data-k=\"unchecked\" type=\"checkbox\" value=\"Atlas\"/> <input data-k=\"valued_spread\" type=\"checkbox\" value=\"Atlas\"/> <input data-k=\"unchecked_spread\" type=\"checkbox\" value=\"Atlas\"/> <input data-k=\"titled\" type=\"checkbox\" value=\"Atlas\" title=\"catalogue\"/> <p data-k=\"model\">|||||</p><!--]-->";
+    "<!--[--><input data-k=\"plain\" type=\"checkbox\" value=\"Atlas\"/> <input data-k=\"valued\" type=\"checkbox\" value=\"Atlas\"/> <input data-k=\"unchecked\" type=\"checkbox\" value=\"Atlas\"/> <input data-k=\"valued_spread\" type=\"checkbox\" value=\"Atlas\"/> <input data-k=\"unchecked_spread\" type=\"checkbox\" value=\"Atlas\"/> <input data-k=\"titled\" type=\"checkbox\" value=\"Atlas\" title=\"catalogue\"/> <input data-k=\"acted\" type=\"checkbox\" value=\"Atlas\"/> <input data-k=\"both\" type=\"checkbox\" value=\"Atlas\"/> <p data-k=\"model\">|||||||false|</p><!--]-->";
 
 // A group holding a choice no box shows, beside the box of the other.
 export const GroupHydrateHidden =

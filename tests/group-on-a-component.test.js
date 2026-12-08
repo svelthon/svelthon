@@ -6,9 +6,11 @@ import '../src/lib/compile.js';
 import GroupHost from './fixtures/GroupHost.svelte';
 import GroupHostUnicode from './fixtures/GroupHostUnicode.svelte';
 
-// `bind:group` is rewritten into an action, and every word of the argument for
-// that is about `<input>`: Svelte works out which inputs form one group from the
-// text of the expression, so a getter/setter pair has nothing to compare.
+// `bind:group` is rewritten into an attachment, or an action beside the
+// author's, and every word of the argument for that is about `<input>`: Svelte
+// works out which inputs form one group from the text of the expression, so a
+// getter/setter pair has nothing to compare.
+const GROUP = /__brycomp_pybridge\.group(?:Attach|Lead)\(|use:__brycomp_group=/;
 //
 // A component has no group machinery at all. Svelte reads `bind:group={x}` there
 // as the prop of that name, like any other. The rewrite was applied to the tag
@@ -125,7 +127,7 @@ describe('bind:group on an element', () => {
             expect(() => rewrite(markup)).toThrow(/`bind:group` cannot bind to `row`, a snippet parameter/);
             expect(native).toThrow(/Cannot `bind:group` to a snippet parameter/);
         } else {
-            expect(rewrite(markup)).toContain('use:__brycomp_group');
+            expect(rewrite(markup)).toMatch(GROUP);
             expect(native).not.toThrow();
         }
     });
@@ -134,9 +136,10 @@ describe('bind:group on an element', () => {
         ['<input type="checkbox" value="a" bind:group={picked} />'],
         ['<input type="radio" value="a" bind:group={picked} />'],
         ['<input type=checkbox value="a" bind:group={picked} />'],
-        ['<input {**attrs} value="a" bind:group={picked} />']
+        ['<input {**attrs} value="a" bind:group={picked} />'],
+        ['<input type="checkbox" value="a" use:act bind:group={picked} />']
     ])('%s keeps the binding', ([markup]) => {
-        expect(rewrite(markup)).toContain('use:__brycomp_group');
+        expect(rewrite(markup)).toMatch(GROUP);
     });
 
     // A directive whose name only begins with `group` is no group: a word
@@ -147,7 +150,7 @@ describe('bind:group on an element', () => {
         ['<input type="checkbox" value="mail" bind:groupé={picked} />'],
         ['<input type="checkbox" value="mail" bind:groupé />']
     ])('%s is no group, as Svelte has it', ([markup]) => {
-        expect(rewrite(markup)).not.toContain('use:__brycomp_group');
+        expect(rewrite(markup)).not.toMatch(GROUP);
     });
 });
 
@@ -160,6 +163,6 @@ describe('a prop whose name begins with group', () => {
     test.for([['<Child bind:group-size={model["v"]} />'], ['<Child bind:groupé={model["v"]} />']])('%s binds the prop', ([markup]) => {
         const written = rewrite(markup);
 
-        expect([written.includes('use:__brycomp_group'), /bind:group(?:-size|é)=\{/u.test(written)]).toEqual([false, true]);
+        expect([GROUP.test(written), /bind:group(?:-size|é)=\{/u.test(written)]).toEqual([false, true]);
     });
 });

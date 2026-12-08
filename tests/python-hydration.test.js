@@ -134,10 +134,15 @@ const clickAll = (inputs) => {
     for (const one of inputs) one.click();
 };
 
+// Beside an action, Svelte installs its group among the actions, once the page
+// has hydrated, and shows its model over the reader's tick, which, read by the
+// group's first action, filled the model. And `bind:checked` beside the group
+// keeps the tick too, which, put off by an action of ours until the page had
+// hydrated, it erased.
 test('a box with a default the reader ticked before hydrating keeps the tick, as in Svelte', async () => {
     const native = await hydratedOn(GroupHydrateDefaultsNative, 'GroupHydrateDefaults', clickAll);
 
-    expect(native).toEqual([Array(6).fill(true), 'Atlas|Atlas|Atlas|Atlas|Atlas|Atlas']);
+    expect(native).toEqual([[...Array(6).fill(true), false, true], 'Atlas|Atlas|Atlas|Atlas|Atlas|Atlas||true|Atlas']);
     expect(await hydratedOn(GroupHydrateDefaults, 'GroupHydrateDefaults', clickAll)).toEqual(native);
 });
 
@@ -156,7 +161,7 @@ test("an action's tick at hydration is no reader's click, as in Svelte", async (
 test("a reader's click before hydrating in a shadow root is kept, as in Svelte", async () => {
     const native = await hydratedOn(GroupHydrateDefaultsNative, 'GroupHydrateDefaults', clickAll, true);
 
-    expect(native[1]).toBe('Atlas|Atlas|Atlas|Atlas|Atlas|Atlas');
+    expect(native[1]).toBe('Atlas|Atlas|Atlas|Atlas|Atlas|Atlas||true|Atlas');
     expect(await hydratedOn(GroupHydrateDefaults, 'GroupHydrateDefaults', clickAll, true)).toEqual(native);
 });
 

@@ -4,6 +4,7 @@
 import * as core from 'bryntime';
 import { host as brylters } from 'brylters';
 import { untrack } from 'svelte';
+import { createAttachmentKey } from 'svelte/attachments';
 import { createSubscriber } from 'svelte/reactivity';
 import BROWSER from 'esm-env/browser';
 import { attributeWrapper, textAttribute } from './attributes.js';
@@ -1416,12 +1417,47 @@ export const __brycomp_pybridge = {
         return boxes ? groupHolds(current, mine) : sameChoice(current, mine);
     },
 
-    // A `bind:group` control's own state as its element's first action, before
-    // any of the author's runs: whether the reader changed it before the script
-    // ran, which a hydration finds and Svelte's group keeps (`group`). A mount
-    // makes it at its default.
-    groupFirst(node) {
-        READER_CHANGED.set(node, node.checked !== node.defaultChecked);
+    // A group on an element with no action of the author's, installed by an
+    // attachment first in the tag, a spread's where the tag holds one: Svelte
+    // installs its own group as the template is made, before any attachment
+    // runs, the spread's first. An action of ours put Svelte's other handlers
+    // and bindings of the element off until the actions ran (`$.effect`): a
+    // `bind:checked` beside the group lost the reader's click as the page
+    // hydrated, and an `on:change` the `change` an attachment sent.
+    groupLead(given) {
+        return { [createAttachmentKey()]: __brycomp_pybridge.groupAttach(given) };
+    },
+
+    // The attachment itself, which first reads whether the reader changed the
+    // control before the script ran, before any of the author's code runs on
+    // it, as a hydration finds it and Svelte's group keeps it; a mount makes it
+    // at its default. Then it follows the model as Svelte's group does, shown
+    // again each time what it reads changes. Svelte makes a spread's
+    // attachment anew each time it writes the spread, which installs nothing
+    // more and shows the model again only if it holds the value otherwise, as
+    // Svelte's group does not show its model again for a title.
+    groupAttach(given) {
+        let runs = 0;
+
+        return (node) => {
+            const first = runs++ === 0;
+            const held = given();
+            let led = LED_GROUPS.get(node);
+
+            if (led === undefined) {
+                READER_CHANGED.set(node, node.checked !== node.defaultChecked);
+                led = untrack(() => prepareGroup(node, held, true));
+                LED_GROUPS.set(node, led);
+                untrack(led.install);
+                led.track(held);
+            } else if (first) led.renew(held);
+            else led.update(held);
+        };
+    },
+
+    // And the group's end, by an attachment Svelte never makes anew.
+    groupEnd(node) {
+        return () => LED_GROUPS.get(node)?.handed.destroy();
     },
 
     // What a context holds, written by Python. Either end may be JavaScript's,
@@ -4168,7 +4204,7 @@ function groupToken(scope, binding) {
 let ATTRIBUTES;
 
 // Whether the reader changed each group's control before the script ran
-// (`groupFirst`).
+// (`groupAttach`).
 const READER_CHANGED = new WeakMap();
 
 const attributesOf = (node) => {
@@ -4177,7 +4213,27 @@ const attributesOf = (node) => {
     return ATTRIBUTES === undefined ? undefined : node[ATTRIBUTES];
 };
 
+// The groups installed by their element's first attachment (`groupAttach`),
+// until they are destroyed (`groupEnd`).
+const LED_GROUPS = new WeakMap();
+
+// A group beside an action of the author's, which Svelte installs among the
+// actions, where it is written, once the page has hydrated: it then keeps no
+// change of the reader's, nor one an attachment made before.
 export function group(node, given) {
+    const made = prepareGroup(node, given, false);
+
+    made.install();
+
+    return made.handed;
+}
+
+// A group made ready to install, by the binding's action or by the element's
+// first attachment, which listens in the capture phase (`captured`): ahead of
+// the handlers written after the binding, which Svelte installed before it, as
+// Svelte's own group is installed before them; the `on:change` written before
+// it is made to capture too, by the markup pass, and so stays ahead of it.
+function prepareGroup(node, given, captured) {
     const { current, write, fielded, binding, scope, where = [], spread = false } = given;
     const boxes = node.type === 'checkbox';
     const token = groupToken(scope, binding);
@@ -4303,12 +4359,15 @@ export function group(node, given) {
         if (!into.some((already) => alike(already, held))) into.push(held);
     };
 
-    // The model last shown, which a new value of the field is shown against.
+    // The model last shown, which a new value of the field is shown against,
+    // and whether it held the value then.
     let model = current;
+    let shown;
 
+    const holds = (held) => located(() => (boxes ? groupHolds(held, value()) : sameChoice(held, value())));
     const show = (held) => {
         model = held;
-        node.checked = located(() => (boxes ? groupHolds(held, value()) : sameChoice(held, value())));
+        shown = node.checked = holds(held);
     };
 
     // Svelte writes a new value of the field in the same turn as the action
@@ -4374,74 +4433,84 @@ export function group(node, given) {
     // reset that wrote None also checked again a radio offering None.
     const restored = () => write(boxes ? __brycomp_pybridge.list([]) : null);
 
-    node.addEventListener('change', changed);
-    RESETS.set(node, restored);
-    watchReset();
+    // The group installed: its listener, its reset, and the model shown, or
+    // the reader's change taken in.
+    const install = () => {
+        node.addEventListener('change', changed, captured);
+        RESETS.set(node, restored);
+        watchReset();
 
-    // A control the reader changed before the script ran, which is what a
-    // page hydrated after a click looks like: it is no longer at its default.
-    // The control wins, and the model is rebuilt from the group once its inputs
-    // are all registered and in order, as Svelte's own `bind_group` does;
-    // showing the model first would erase the click. A radio's model is the
-    // group's checked input, or none, as Svelte finds it: a radio of another
-    // binding picked unchecks this one, and the model kept the choice the page
-    // no longer showed.
-    //
-    // The reader's change alone, as Svelte's group keeps it, read by the
-    // element's first action (`groupFirst`): asked of the control when the
-    // group installs, an action ticking it before, at a mount or as the page
-    // hydrated, was taken for the reader's click and filled the model. Asked
-    // of a mark of hydration, a form-reset handler, Svelte left none beside a
-    // `defaultChecked`, and the click was erased; and read off the document
-    // as the template was made, a control in a shadow root was not in it, and
-    // one the reader changed and changed back was kept as changed.
-    //
-    // A `checked` the markup writes as an expression is Svelte's, not the
-    // reader's: Svelte sets the property and leaves the default to the template,
-    // at a fresh mount as at hydration, where it has just overwritten any click.
-    // What it wrote is in the cache `value` reads. The `checked` this pass adds
-    // for the server is `undefined` in a browser, which Svelte never writes.
-    const written = attributesOf(node);
-    const reader = READER_CHANGED.get(node) === true && written?.checked === undefined;
+        // A control the reader changed before the script ran, which is what a
+        // page hydrated after a click looks like: it is no longer at its
+        // default. The control wins, and the model is rebuilt from the group
+        // once its inputs are all registered and in order, as Svelte's own
+        // `bind_group` does; showing the model first would erase the click. A
+        // radio's model is the group's checked input, or none, as Svelte finds
+        // it: a radio of another binding picked unchecks this one, and the
+        // model kept the choice the page no longer showed.
+        //
+        // The reader's change alone, as Svelte's group keeps it, read by the
+        // element's first attachment (`groupAttach`), and by none beside an
+        // action of the author's (`group`): asked of the control when the
+        // group installs, an action ticking it
+        // before, at a mount or as the page hydrated, was taken for the
+        // reader's click and filled the model. Asked of a mark of hydration, a
+        // form-reset handler, Svelte left none beside a `defaultChecked`, and
+        // the click was erased; and read off the document as the template was
+        // made, a control in a shadow root was not in it, and one the reader
+        // changed and changed back was kept as changed.
+        //
+        // A `checked` the markup writes as an expression is Svelte's, not the
+        // reader's: Svelte sets the property and leaves the default to the
+        // template, at a fresh mount as at hydration, where it has just
+        // overwritten any click. What it wrote is in the cache `value` reads.
+        // The `checked` this pass adds for the server is `undefined` in a
+        // browser, which Svelte never writes.
+        const written = attributesOf(node);
+        const reader = READER_CHANGED.get(node) === true && written?.checked === undefined;
 
-    // Unless hydration writes `null` there, taking the attribute away once the
-    // page is in place (`remove_input_defaults`): that `undefined` was then a
-    // change, written at the next run of the effect, for anything else the
-    // page showed, and the radio the server checked went unchecked. Held as
-    // `undefined`, it is none, as Svelte's own group writes no `checked`.
-    if (written != null && written.checked === undefined) {
-        let held;
+        // Unless hydration writes `null` there, taking the attribute away once
+        // the page is in place (`remove_input_defaults`): that `undefined` was
+        // then a change, written at the next run of the effect, for anything
+        // else the page showed, and the radio the server checked went
+        // unchecked. Held as `undefined`, it is none, as Svelte's own group
+        // writes no `checked`.
+        if (written != null && written.checked === undefined) {
+            let held;
 
-        Object.defineProperty(written, 'checked', {
-            configurable: true,
-            enumerable: true,
-            get: () => held,
-            set(next) {
-                held = next ?? undefined;
-            }
-        });
-        followed.push([written, 'checked']);
-    }
+            Object.defineProperty(written, 'checked', {
+                configurable: true,
+                enumerable: true,
+                get: () => held,
+                set(next) {
+                    held = next ?? undefined;
+                }
+            });
+            followed.push([written, 'checked']);
+        }
 
-    if (!reader) show(current);
-    else
-        queueMicrotask(() => {
-            if (boxes) return changed();
+        if (reader) {
+            shown = node.checked;
+            queueMicrotask(() => {
+                if (boxes) return changed();
 
-            const checked = inOrder().find((one) => one.checked);
+                const checked = inOrder().find((one) => one.checked);
 
-            write(checked === undefined ? NONE : checked.$svelthonValue());
-        });
+                write(checked === undefined ? NONE : checked.$svelthonValue());
+            });
+        } else show(current);
+    };
 
-    return {
+    const handed = {
         update(next) {
             node.$svelthonGroup = targetOf(token, next.where ?? []);
             if (!fielded) picked = next.chosen;
             show(next.current);
         },
         destroy() {
-            node.removeEventListener('change', changed);
+            node.removeEventListener('change', changed, captured);
             RESETS.delete(node);
+            LED_GROUPS.delete(node);
 
             const at = inputs.indexOf(node);
             if (at !== -1) inputs.splice(at, 1);
@@ -4449,6 +4518,31 @@ export function group(node, given) {
             for (const [owner, key] of followed) {
                 Object.defineProperty(owner, key, { value: owner[key], writable: true, configurable: true, enumerable: true });
             }
+        }
+    };
+
+    // What Svelte's group follows, read where Svelte follows the reads: the
+    // model, whether it holds the value, and the value the field evaluates,
+    // evaluated again as Svelte's group evaluates it to follow it.
+    const track = (held) => {
+        if (fielded) void held.chosen;
+        holds(held.current);
+    };
+
+    return {
+        install,
+        handed,
+        track,
+        // Followed and shown again, as Svelte's group is when what it read changes.
+        update(held) {
+            if (fielded) void held.chosen;
+            handed.update(held);
+        },
+        // Made anew by Svelte with the spread: shown again only if the model
+        // holds the value otherwise than when last shown.
+        renew(held) {
+            if (holds(held.current) === shown) track(held);
+            else this.update(held);
         }
     };
 }
