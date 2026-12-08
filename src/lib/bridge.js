@@ -4189,8 +4189,8 @@ export function group(node, given) {
     node.$svelthonGroup = targetOf(token, where);
 
     // The value the markup pass compiled from the tag, and whether the field
-    // evaluates it, as any value but static text. `undefined` for a value that
-    // is static text, which the node holds and nothing can move. One the field
+    // evaluates it, as any value but static text, which is handed as the text
+    // it declares, as Svelte keeps it. One the field
     // evaluates is read off the field, and never here: a getter, evaluated once
     // more by Svelte's own read of the action's value, which follows what it
     // reads (`deep_read_state`), as Svelte's own group evaluates it a second

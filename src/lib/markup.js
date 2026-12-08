@@ -4312,7 +4312,10 @@ function walk(markup, collect, onPython, seed, record, where, indexed) {
         // in an array, it was evaluated at the install and again at that read,
         // three times in all with the field's, where Svelte's own group
         // evaluates it twice.
-        const chosen = fielded ? `get chosen() { return ${value}; }` : `chosen: ${value}`;
+        // Static text, the text the tag declares, as Svelte keeps it in
+        // `__value`: read off the node, an action writing its `value` moved the
+        // choice the control stood for.
+        const chosen = fielded ? `get chosen() { return ${value}; }` : `chosen: ${served}`;
 
         return (
             `use:${GROUP_ACTION}={{ current: ${read}, write: (${BOUND_VALUE}) => ${write}, ${chosen}, fielded: ${fielded}, ` +

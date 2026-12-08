@@ -1185,7 +1185,10 @@ describe('the attribute pass', () => {
             expect(rewrite(tag).out).toMatch(action);
         }
 
-        expect(rewrite('<input bind:group={choix} value="a">').out).toMatch(/, chosen: undefined, fielded: false, /);
+        // Static text as it declares it, which an action writing the node's
+        // `value` does not move.
+        expect(rewrite('<input bind:group={choix} value="a">').out).toMatch(/, chosen: "a", fielded: false, /);
+        expect(rewrite('<input bind:group={choix}>').out).toMatch(/, chosen: undefined, fielded: false, /);
         expect(rewrite('<input bind:group={choix} value="a-{n}">').out).toMatch(/, get chosen\(\) \{ return "a-" \+ __brycomp_expr_\d+\(\); \}, fielded: true, /);
     });
 

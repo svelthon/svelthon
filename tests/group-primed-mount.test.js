@@ -3,13 +3,19 @@
 // only as it hydrates, the reader's click before the script ran. Taken for
 // that click at a mount, a field's action ticking its option filled the model,
 // and the first click unticked it, a box `bind:checked` also binds among them.
-// The witness is the same component in Svelte.
+// And a control stands for the choice its tag declares, whatever an action
+// writes in its `value`: read off the node, a declared `"Atlas"` was unticked
+// in a model holding it, and its click wrote `"Guide"`. The witness is the
+// same component in Svelte.
 import { test, expect } from 'vitest';
 import { mount, flushSync } from './mounted.js';
 import GroupPrimed from './fixtures/GroupPrimed.svelte';
 import GroupPrimedNative from './fixtures/GroupPrimedNative.svelte';
 
-const KEYS = ['before', 'after', 'plain', 'written', 'both_before', 'both_after'];
+const KEYS = [
+    'before', 'after', 'plain', 'written', 'both_before', 'both_after',
+    'relabeled', 'relabeled_braced', 'relabeled_chosen', 'relabeled_braced_chosen'
+];
 
 const run = (Component) => {
     const target = document.body.appendChild(document.createElement('div'));
@@ -39,4 +45,8 @@ test("a fresh mount shows a group's model over what an action did to its control
 
     expect(run(GroupPrimed)).toEqual(native);
     expect(native.first[0]).toEqual(['before', false, false, '']);
+    expect([native.first[8], native.clicked[6]]).toEqual([
+        ['relabeled_chosen', true, false, 'Atlas'],
+        ['relabeled', true, false, 'Atlas']
+    ]);
 });
