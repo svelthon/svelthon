@@ -4178,6 +4178,14 @@ function walk(markup, collect, onPython, seed, record, where, indexed) {
             throw refuse(new SyntaxError(`svelthon — \`bind:group\` can only be used with \`<input>\`${said()}`));
         }
 
+        // Once on an element, as Svelte allows it (`attribute_duplicate`):
+        // where the tag wrote `checked` itself, a second compiled, its control
+        // in two groups that each took it from the other.
+        if (tag?.grouped) {
+            throw refuse(new SyntaxError(`svelthon — \`bind:group\` is written twice on one element${said()}: attributes need to be unique`));
+        }
+
+        if (tag !== null) tag.grouped = true;
         refuseUnwritable('bind:group', expr);
 
         // Nor onto a snippet's parameter, which Svelte refuses

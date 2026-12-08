@@ -1118,6 +1118,18 @@ describe('the attribute pass', () => {
         expect(rewrite('<input bind:group>').out).toMatch(action);
     });
 
+    // Once on an element, as Svelte allows it (`attribute_duplicate`): where the
+    // tag writes `checked` itself, no second `checked` stood in the way, and a
+    // control in two groups was taken from each by the other.
+    test('a second bind:group on one element is refused, as Svelte refuses it', () => {
+        for (const written of ['checked={False}', 'bind:checked={on}']) {
+            expect(() => rewrite(`<input type="checkbox" ${written} bind:group={left} bind:group={right}>`)).toThrow(
+                /`bind:group` is written twice on one element.*attributes need to be unique/
+            );
+        }
+        expect(() => rewrite('<input type="checkbox" checked={False} bind:group={left}>')).not.toThrow();
+    });
+
     // Svelte takes an unquoted attribute value with an interpolation glued onto
     // it. The name was read backwards from the `=` and the value forwards from
     // the `{`, and the text between them went into neither: `red` was swallowed
