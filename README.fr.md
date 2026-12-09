@@ -1,12 +1,10 @@
-<div align="center">
-    <img src="img/svelthon-512.png" alt="Svelthon" width="128"/>
-</div>
-
-# Svelthon
-
-> Version française. La documentation de référence est le [README anglais](README.md).
+# [Svelthon](https://svelthon.dev)
 
 **Svelte et SvelteKit en Python.**
+
+<div align="center">
+    <img src="img/svelthon-512.png" alt="Logo Svelthon" width="128"/>
+</div>
 
 ```svelte
 <script lang="py">
@@ -22,12 +20,24 @@ left => 10 - count
 {/if}
 ```
 
-Pas de rune côté Python, pas d'API de réactivité à apprendre : du Python.
-`left => …` est dérivé de `count`, recalculé quand il change, et `count := …`
-écrit le `count` du composant, dans la `lambda` d'un gestionnaire comme seul sur
-sa ligne dans une fonction, là où Python seul demande d'abord un `global count`.
-Le navigateur ne reçoit que du JavaScript : plus aucune transcompilation au
-chargement de la page.
+`count = 0` est l'état du composant : la page se met à jour quand il change.
+`left => 10 - count` en est dérivé, recalculé quand `count` change. Au clic,
+`count := count + 1` incrémente `count`, et la page affiche aussitôt les
+nouvelles valeurs de `count` et de `left`. Le Python est compilé au build : le
+navigateur n'a plus rien à compiler au chargement de la page.
+
+*[English version](README.md).*
+
+## Trois Python
+
+1. **Python** (`.py`, `.svelte.py`) : du Python, rien d'autre. Dans un
+   `.svelte.py`, les noms sont réactifs.
+2. **Python de Svelthon** (`<script lang="py">`) : les runes de Svelte 5 écrites
+   en Python : `count = 0` pour `$state`, `x => expr` pour `$derived`,
+   `name: str` pour `$props`…
+3. **Python de gabarit** (`{…}`) : le gabarit de Svelte avec des expressions
+   Python, plus deux commodités : `onclick={lambda: (count := count + 1)}` écrit
+   l'état, et `{row.title}` lit un dict comme un objet, à la manière de Jinja.
 
 ## Pourquoi
 
@@ -42,13 +52,14 @@ scopés, listes à clé, HMR, tree-shaking, tout, avec Python comme langage de
 composant et **aucune pénalité au chargement**, puisque la compilation a déjà eu
 lieu.
 
+Et tous les modes de SvelteKit : un site statique, généré au build
+(`prerender = True`), qu'un simple hébergement de pages sert tel quel ; le
+rendu serveur ; ou une application d'une seule page (`ssr = False`).
+
 ## Le même Python au serveur et dans le navigateur
 
-SvelteKit rend une page deux fois : au serveur, puis dans le navigateur, à
-partir de données envoyées par le réseau. Les deux rendus doivent lire les
-mêmes valeurs, et les frameworks JavaScript ont toujours tenu cette promesse,
-parce que leur sérialiseur transporte les valeurs propres à JavaScript. Une
-page écrite en Python la tient aussi :
+Une page lit, au serveur comme dans le navigateur, exactement les valeurs Python
+que son `load()` a rendues :
 
 ```python
 # src/routes/scores/+page.server.py
@@ -68,22 +79,18 @@ data: dict
 ```
 
 Le HTML du serveur, la page hydratée et une page atteinte par navigation
-affichent tous `2026: 19.0 by Ada, a tuple`. Ce que JSON aurait fait des mêmes
-données :
+affichent tous `2026: 19.0 by Ada, a tuple` :
 
-| `load()` rend | Par JSON | Ce que lit la page, au serveur et dans le navigateur |
-| --- | --- | --- |
-| `{2025: …}` | la clé `"2025"`, et `year + 1` lève | la clé `2025` |
-| `(19.0, ada)` | une liste | un tuple |
-| `ada`, deux fois | deux copies | un seul dict |
-| `{"py", "svelte"}` | refusé | un set |
-| une instance de votre classe | refusée | une instance, refaite comme pickle la refait |
+| `load()` rend | La page lit |
+| --- | --- |
+| `{2025: …}` | la clé `2025`, un `int` |
+| `(19.0, ada)` | un tuple |
+| `ada`, deux fois | un seul dict |
+| `{"py", "svelte"}` | un set |
+| une instance de votre classe | une instance de votre classe |
 
 Et un `int` reste exact quelle que soit sa taille : `2**64 + 1` arrive à la
-page en `18446744073709551617` des deux côtés, là où un nombre JavaScript
-au-delà de 2⁵³ est arrondi à `18446744073709552000`. Une page JavaScript le lit
-en `BigInt`, et `javascript.JSON` le lit et l'écrit exact, là où le
-`JSON.parse` de JavaScript l'arrondit.
+page en `18446744073709551617`, des deux côtés.
 
 C'est **pickle**, la façon propre à Python de porter une valeur d'un processus
 à un autre, que Bryntime écrit pour le navigateur et que Svelthon installe dans
@@ -99,8 +106,8 @@ npm install svelthon
 ```
 
 Deux noms, dans un projet qui a déjà Svelte 5.60.1 ou plus, ou SvelteKit 3 : un
-plugin Vite, et un préprocesseur pour `svelte.config.js`. Node `^20.19.0 || >=22.12.0`, la plage
-de Vite 7.
+plugin Vite, `svelthon()`, et un préprocesseur, `python()`, passé au plugin de
+Svelte. Node `^20.19.0 || >=22.12.0`, la plage de Vite 8.
 
 ```js
 // vite.config.js
@@ -127,49 +134,11 @@ export default defineConfig({
 Écrire `<script lang="py">` et c'est tout. [SvelteKit](#sveltekit) donne le
 reste de cette configuration et ce que chaque ligne apporte.
 
-### Travailler sur Svelthon lui-même
-
-```sh
-npm install
-npm run dev          # la démo, sous /demo/
-
-npm test             # sémantique, props, réactivité, surface Svelte, puis le contrôle du navigateur
-npm run test:quiet   # la sortie de la suite : un run vert ne doit rien dire
-npm run test:browser # le contrôle du navigateur seul : interop DOM, passe du gabarit et démo, dans un vrai Chromium headless
-npm run test:hmr     # invalidation des modules virtuels, composant et store
-npm run test:kit     # une appli SvelteKit construite avec adapter-node : routes, fonction distante
-npm run test:all     # tout ce qui précède, dans l'ordre, arrêt au premier échec
-npm run bench        # Python contre JavaScript, même composant, vrai navigateur
-npm run build
-```
-
-## L'idée
-
-Brython range l'état d'un module Python dans un **objet namespace**, jamais dans
-des bindings lexicaux :
-
-```js
-locals_Counter = $B.namespace('Counter')
-locals_Counter.count = 0
-```
-
-Il y a donc **un seul point à intercepter** : cet unique appel à
-`$B.namespace()`. Le runtime le détourne le temps que le corps du module
-s'exécute, et rend à sa place un objet dont chaque nom est un accesseur vers un
-signal Svelte. Chaque affectation que le codegen émet déjà devient une écriture
-réactive, sans qu'une ligne du code généré soit réécrite. Le Python reste du
-Python nu, sans une seule rune.
-
-Le détournement est nominatif : un corps de module peut en importer d'autres
-pendant qu'il tourne, et chaque import crée son namespace par la même fonction.
-Le motif attendu est seulement *vérifié* à la compilation : si un futur codegen
-cessait de l'émettre, le build échoue bruyamment au lieu de livrer un composant
-sans réactivité.
-
 ## L'API, et ce qu'elle remplace
 
-Vingt et un noms, et rien à importer : ils sont injectés dans le namespace du
-module. Chacun se tient là où se tient une rune en JavaScript.
+Vingt noms, et rien à importer : ils sont injectés dans le namespace du module.
+Certains se tiennent là où se tient une rune ou une fonction de Svelte en
+JavaScript ; les autres sont des auxiliaires, sans équivalent dans Svelte.
 
 Deux règles les gouvernent. Les **auxiliaires** s'effacent devant un composant qui
 déclare un nom de cette orthographe, exactement comme un module Python qui
@@ -191,34 +160,27 @@ refusé partout où il est déclaré, dans le script comme dans le gabarit, parc
 tous les noms que le code généré écrit à côté des vôtres commencent ainsi, dans
 la même portée. Tout autre nom est le vôtre, `__cache` compris.
 
-Et le namespace du module se lit, sans jamais s'écrire, par ses portes :
-`globals()`, `vars()` et `locals()` au niveau du module, le `__globals__` d'une
-fonction, le `f_globals` d'un cadre et le `__dict__` d'un module. Ce qu'est
-chaque nom, un état, un dérivé, un prop, un export, le compilateur le décide
-d'après votre texte : un nom lié en l'écrivant là, `globals()["count"] = 0`,
-`globals().update(…)` ou `del globals()["count"]`, est refusé à sa ligne ; à
-l'exécution, une porte passée à une fonction, ou atteinte par un attribut,
-refuse aussi l'écriture, par une `TypeError`, comme le namespace d'un module ES. Un nom se lie en l'affectant,
-`global` compris, et des noms faits par calcul sont les clés d'un dict à vous.
-La lecture reste celle de Python : `globals()["count"]`, `.get`, `in`, un
-parcours ; et un autre module écrit un nom que le texte du module a,
-`config.debug = True`, comme avant, mais n'en ajoute aucun, `setattr(config,
-"phantom", 1)`, et n'en supprime aucun : refusé par une `AttributeError`, car JS
-importe les noms du texte, et un nom ajouté s'y lisait `undefined`.
+Les noms d'un module sont ceux que lie son texte : ce qu'est chacun, un état, un
+dérivé, un prop, un export, le compilateur le lit dans votre texte. Un nom se lie
+donc en l'affectant, `global` compris, et en écrire un par `globals()`, `vars()`
+ou `locals()`, `globals()["count"] = 0`, est refusé à sa ligne, comme le refuse
+le namespace d'un module ES. Des noms faits par calcul sont les clés d'un dict à
+vous. La lecture reste celle de Python, et un autre module écrit un nom que le
+texte a, `config.debug = True`, mais n'en ajoute ni n'en supprime aucun.
 
 | Python | Svelte 5 |
 |---|---|
 | `count = 0` | `let count = $state(0)` |
-| `name: str` | `let { name } = $props()` |
-| `size: int = 3` | `let { size = 3 } = $props()` |
-| `value: str <=>` | `let { value = $bindable() } = $props()` |
-| `value: str = bindable()` | `let { value = $bindable() } = $props()` |
 | `doubled => count * 2` | `let doubled = $derived(count * 2)` |
 | `@derived` sur un `def` | `$derived.by(…)` |
 | `=> js.console.log(count)` | `$effect(() => console.log(count))` |
 | `@effect` | `$effect(…)` |
 | `@effect.pre` | `$effect.pre(…)` |
 | `@effect.root` | `$effect.root(…)` |
+| `name: str` | `let { name } = $props()` |
+| `size: int = 3` | `let { size = 3 } = $props()` |
+| `value: str <=>` | `let { value = $bindable() } = $props()` |
+| `value: str = bindable()` | `let { value = $bindable() } = $props()` |
 | `def on_mount()` / `on_destroy()` | `onMount()` / `onDestroy()` |
 | `set_context(k, v)` / `get_context(k)` | `setContext(k, v)` / `getContext(k)` |
 | `props_id()` | `$props.id()` |
@@ -239,9 +201,8 @@ importe les noms du texte, et un nom ajouté s'y lisait `undefined`.
 | `js` | *aucun*, les globales JavaScript : `js.Response`, `js.JSON`, `js.URL` |
 | `items.append(x)` | `items.push(x)`, puisque `$state` proxifie en profondeur |
 
-La dernière ligne est la seule qui coûte du travail plutôt qu'un renommage,
-voir [Réactivité](#réactivité--un-signal-par-nom) pour la façon dont une mutation
-en place est attrapée sans proxy.
+La dernière ligne : une liste changée en place est réactive telle quelle, voir
+[Réactivité](#réactivité).
 
 Il n'y a pas d'équivalent de `$state` à écrire, parce qu'il n'y a rien à
 déclarer : une affectation au niveau du module *est* la déclaration, et le
@@ -307,33 +268,6 @@ adresses, ce dont [Étymobio](https://etymobio.forge.apps.education.fr) a besoin
 certaines de ses racines ne diffèrent que par un accent. Le texte est d'abord
 composé (NFC), si bien qu'un `é` tapé en un seul caractère et un `e` suivi d'un
 accent combinant donnent le même slug.
-
-## Chaîne de compilation
-
-```
- Counter.svelte
-   └── <script lang="py">
-         │
-         │  préprocesseur Svelte (src/lib/svelthon.js)
-         ↓
-       $B.py2js()  ← Brython, sous Node          [build]
-         │
-         ├──→ module virtuel  virtual:svelthon/<nom>
-         │      export function init(__brycomp_py) { …code généré… }
-         │
-         └──→ script du composant
-                let count = $state.raw(undefined);
-                bind(__brycomp_proto, 'count', () => count, (v) => { count = v; });
-                const __brycomp_py = Object.create(__brycomp_proto);
-                __brycomp_py.$proxy = true;
-                init(__brycomp_py);
-                const increment = (...a) => __brycomp_fn_increment(...a.slice(0, 0));
-```
-
-Le code généré vit dans un module séparé parce que **Svelte interdit le préfixe
-`$` sur toute déclaration d'un composant**, dans toutes les portées, et le
-codegen Brython ouvre sur `var $B = __BRYTHON__`. Un IIFE ne suffit pas ; il
-faut un fichier que Svelte ne parse pas.
 
 ## Props : l'annotation est l'interface
 
@@ -404,12 +338,6 @@ nom lié depuis l'intérieur d'une expression, `<=>` un nom qui circule dans les
 deux sens. La flèche sans nom, `=> expr`, n'en fait pas partie : rien à lier,
 c'est un effet. `bindable()` marche toujours et veut dire exactement la même
 chose.
-
-La lecture d'un global passe par `$B.resolve_global`, qui exige une propriété
-**propre** sauf si le namespace porte le drapeau `$proxy`, auquel cas il lit la
-propriété normalement, donc en traversant le prototype. C'est le seul endroit de
-Brython qui consulte ce drapeau, et c'est ce qui rend l'astuce du prototype
-compatible avec les props.
 
 ### Un identifiant propre à l'instance
 
@@ -533,14 +461,11 @@ chose de plus : une instance, que Python refuse, donne ses attributs, comme
 valeur Python, une str ou un int entre autres, lève la `TypeError` de Python ;
 un objet JavaScript s'étale par ses propriétés propres, comme en JavaScript.
 
-`bind:group` était la dernière, et elle a pris une autre forme qu'une paire :
-Svelte n'y accepte pas de lecteur et d'écrivain, parce qu'il détermine quels
-`<input>` forment un groupe à partir du **texte** de l'expression. Elle compile
-donc en action, et le groupe cesse d'avoir besoin d'une identité : chaque
-`<input>` calcule son propre `checked` depuis la même cible. C'est aussi ce qui la
-fait marcher sur un champ de dict, sur un attribut d'objet, et une fois par ligne
-d'un `{#each}`, ce que la version de Svelte ne réussit ici dans aucun des trois
-cas.
+`bind:group` prend une autre forme qu'une paire : Svelte n'y accepte pas de
+lecteur et d'écrivain, parce qu'il détermine quels `<input>` forment un groupe à
+partir du **texte** de l'expression. Chaque `<input>` calcule donc son propre
+`checked` depuis la même cible, et c'est ce qui fait marcher un groupe sur un
+champ de dict, sur un attribut d'objet, et une fois par ligne d'un `{#each}`.
 
 La liste d'un groupe de cases est **les cases cochées dans l'ordre du document**,
 ce que la liaison de Svelte collecte elle-même, et non l'ordre des clics.
@@ -550,11 +475,11 @@ liste d'un groupe de cases devient `[]`, et la cible d'un groupe de boutons radi
 le `null` de Svelte, que Python lit `javascript.NULL`, et non None, une valeur
 qu'un bouton radio peut proposer.
 
-### Les deux choses à savoir
+### Les trois choses à savoir
 
-Un gabarit se lit comme du Python et veut dire ce que Python veut dire, à deux
-exceptions délibérées près. Les deux existent pour que la ligne de tous les jours
-tienne sur une ligne, et les deux méritent d'être sues avant d'écrire un
+Un gabarit se lit comme du Python et veut dire ce que Python veut dire, à trois
+exceptions délibérées près. Toutes trois existent pour que la ligne de tous les
+jours tienne sur une ligne, et toutes trois méritent d'être sues avant d'écrire un
 composant.
 
 *(Le script a les siennes : `importjs`, `=>`, la flèche étant un dérivé quand
@@ -608,6 +533,13 @@ fonction englobante et un `lambda` en étant une : la lecture habituelle n'y ser
 Gestionnaires seulement : un rendu ne doit pas écrire d'état, et Svelte le dit
 lui-même. Un `:=` sur un nom du composant ailleurs dans le gabarit est refusé à
 sa ligne, là où Python lierait un nom à lui qui meurt avec l'expression.
+
+Le script est du Python : la même lambda écrite là, `toggle = lambda: (open :=
+not open)`, serait celle de Python et n'écrirait rien. Plutôt que de ne rien
+faire en silence, elle est refusée à sa ligne, comme tout `:=` entre parenthèses
+qui ferait d'un nom du composant une locale que rien ne lit, avec ce qui
+l'écrit : `open := …` seul sur sa ligne dans un `def`, ou la lambda dans le
+gabarit.
 
 C'est tout. Tout le reste est du Python tel qu'écrit : les opérateurs, les
 tranches, les compréhensions, les f-strings, la vérité d'un objet qui définit
@@ -700,23 +632,23 @@ second)`, se lisent comme les crochets. `...` est l'Ellipsis de Python,
 
 ## Composition
 
-Un composant Python n'a qu'un `<script>` d'instance. Les enfants s'importent
-donc dans un `<script module>`, dont les déclarations restent visibles du
-gabarit. Ce bloc est du JavaScript : `<script module lang="py">` est refusé,
-en nommant le module `.svelte.py` qui partage l'état entre instances, parce
-qu'un composant compile vers un seul module Python et que deux s'écraseraient :
+Un composant enfant s'importe par `importjs`, dans le script, comme tout nom venu
+de JavaScript ([Les deux ponts](#les-deux-ponts)) :
 
 ```svelte
-<script module>
-    import Row from './Row.svelte';
-</script>
-
 <script lang="py">
+importjs Row from "./Row.svelte"
+
 rows = [Item("a", 1), Item("b", 2)]
 </script>
 
 {#each rows as r}<Row row={r} />{/each}
 ```
+
+Un `<script module>` reste du JavaScript, et ses imports sont visibles du
+gabarit comme de Python. `<script module lang="py">` est refusé, en nommant le
+module `.svelte.py` qui partage l'état entre instances : un composant compile
+vers un seul module Python, et deux s'écraseraient.
 
 Un objet Python se passe en prop sans conversion, et se relit en Python :
 attributs et descripteurs compris, puisque les expressions du gabarit sont
@@ -824,72 +756,35 @@ au montage de l'enfant, par le contrôle de Svelte (`props_invalid_value`).
 `bindable()` et `bindable(None)` ne déclarent aucun défaut, comme `$bindable()`
 et `$bindable(undefined)`.
 
-## Réactivité : un signal par nom
+## Réactivité
 
-Le namespace n'est **pas** un proxy `$state`. Svelte proxifierait alors chaque
-valeur Python qu'on y range, et un objet Brython proxifié échoue à ses propres
-vérifications de type : `repr((1, 2))` lève « descriptor `__repr__` requires a
-'tuple' object but received a 'tuple' ». À la place, chaque nom de niveau module
-reçoit son propre `$state.raw`, publié vers Brython par un accesseur : les
-valeurs Python restent opaques à Svelte.
-
-Réaffecter un nom est réactif, et muter un conteneur en place l'est aussi :
+Affecter un nom est réactif, et changer un conteneur en place l'est aussi :
 
 ```python
 count += 1          # réactif : réaffecte `count`
 items = items + [x] # réactif : réaffecte `items`
-items.append(x)     # réactif : l'objet le signale lui-même
+items.append(x)     # réactif : la liste elle-même a changé
 table["k"] = v      # réactif
 ```
 
-Le second signal explique comment. Chaque nom porte une valeur **et** un compteur
-de révision, et l'accesseur lit les deux, donc tout lecteur dépend aussi du
-compteur. Une mutation n'incrémente que lui : rien n'est copié, et l'objet garde
-son identité.
-
-Détecter la mutation est l'autre moitié, et c'est là que Python paie. Svelte
-proxifie la valeur en profondeur, ce qui est inutilisable ici : un objet Brython
-proxifié échoue à ses propres vérifications de type. Un objet surveillé reçoit
-donc une marque tenue hors de lui, dans une `WeakMap` : l'objet reste celui que
-Brython a construit, `type(items) is list` reste vrai et `repr` est intact. Et
-Brython fait passer chaque écriture par une poignée de fonctions : appel de
-méthode, écriture et lecture indicées, lecture et écriture d'attribut,
-affectation augmentée, `del`, et le descripteur d'un slot : **onze points de
-répartition couvrent tout le langage**, et un objet non marqué ne paie qu'un
-accès manqué à la `WeakMap`.
-
-La marque suit l'objet, ce qu'aucune analyse à la compilation ne saurait
-faire :
+Le changement est vu où qu'il soit fait, dans une fonction que le composant
+appelle, et dans un conteneur lu dans un autre :
 
 ```python
 def fill(target):
-    target.append("x")   # le compilateur ne voit rien ici
+    target.append("x")
 
 def add():
-    fill(items)          # réactif quand même
-```
+    fill(items)              # réactif quand même
 
-L'imbrication tombe de la même marque. Un conteneur lu **hors** d'un conteneur
-surveillé passe sous la même garde, ce que la proxification profonde achète à
-Svelte, obtenu paresseusement et sans un seul proxy : l'enfant est marqué la
-première fois que Python le saisit, c'est-à-dire nécessairement juste avant de
-pouvoir le muter.
-
-```python
 data = {"rows": []}
-data["rows"].append(x)   # réactif : lire data["rows"] l'a mis sous garde
+data["rows"].append(x)       # réactif aussi
 ```
 
-Mesuré sur `$B.$getitem`, le plus chaud d'entre eux : **+4 % sur
-`xs[i]`**, et +4 % encore quand la marque voyage réellement.
+Dans un `{#each items as it (it.id)}` à clé, `it.label = "…"` re-rend la ligne et
+garde son nœud DOM, puisque la clé n'a pas bougé.
 
-Les attributs marchent pareil, par `$setattr`, `$setattr1` et `$delattr`, et
-`{#each}` passe la garde à ses lignes, si bien que le bloc d'une ligne s'abonne à
-la ligne elle-même. Ce qui referme le cas qui surprenait : dans un
-`{#each items as it (it.id)}`, `it.label = "…"` re-rend la ligne **et** garde son
-nœud DOM, puisque la clé n'a pas bougé.
-
-Où on en est, chaque ligne tenue par un test :
+Ce qui propage, chaque ligne tenue par un test :
 
 | | propage |
 |---|---|
@@ -902,63 +797,20 @@ Où on en est, chaque ligne tenue par un test :
 | à travers un `@derived` qui rend l'objet, ou un prop de composant | oui |
 | un enfant atteint par `.items()`, `.values()` ou `.get()` | oui |
 | `<p {**attrs}>`, un étalement | oui |
-| `<p title={items}>`, un attribut portant le conteneur lui-même | oui, **là où JavaScript non** |
+| `<p title={items}>`, un attribut portant le conteneur lui-même | oui |
 | `store.rows.push(x)`, le conteneur d'un store muté depuis JavaScript, un tableau qu'il a reçu aussi | oui |
 
-Une valeur seule dans un attribut de texte s'écrit comme Python l'écrit, comme
-avec du texte autour : `title={items}` vaut `['a', 'b']`, `title={1.0}` vaut
-`1.0`, un dict son `repr`, et le texte change quand la liste a changé. Elle part
-en texte, que l'élément prend comme attribut, un `translate` de `no` compris ;
-un `__str__` qui lève lève là où Svelte écrit l'attribut, comme l'erreur de
-Python, et non là où un attribut écrit après lui le remplace. None, un booléen,
-`class` et `style` gardent leur sens pour
-l'attribut, et une propriété que Svelte règle à la valeur, une `value`, un
-`volume`, un `defaultValue`, la prend telle quelle, comme celle d'un élément
-personnalisé. Un composant
-Svelte idiomatique écrit le `a,b` du tableau et le garde après un changement sur
-place, puisque Svelte compare la valeur à celle qu'il a appliquée la fois
-d'avant, par identité : le seul écart que `tests/parity.test.js` documente, en
-faisant tourner le même composant dans les deux langages, ligne pour ligne.
+Un conteneur dans un attribut s'écrit comme Python l'écrit, `title={items}` en
+`['a', 'b']`, et le texte suit la liste quand elle change.
 
-Les noms d'un store sont des états comme le `$state` de Svelte en est un. Un
-tableau ou un objet simple que JavaScript donne à un store, `store.rows = [...]`
-ou `store.take(rows)`, est gardé tel qu'il a été donné, et l'écriture ne coûte
-rien, comme une écriture dans `$state`. La première lecture du nom, par une page
-ou par Python, en fait une liste et des dicts, comme une écriture dans les
-données de Python : un seul dict pour un objet qu'il tient deux fois, un cycle
-reste un cycle, un trou devient None, et un tableau est la liste de ses seuls
-éléments. Dès lors il n'y a qu'une valeur, celle de Python, que JavaScript lit
-et écrit par sa vue, qui prévient de chaque changement, et une page garde les
-objets mêmes qu'elle a lus. Ce qui a été donné n'est jamais écrit : modifié
-avant cette première lecture, le changement y est ; modifié après, il ne
-prévient personne. Un getter à un indice d'un tableau donné s'exécute une fois,
-à cette lecture, et celui qui lit alors le nom est refusé, puisque le nom ne
-tient rien tant qu'il n'est pas fait : il lit ce qu'on lui donne, `this`. Un
-objet qui a un getter ou un setter devient au contraire un état de Svelte, comme
-`$state` le fait, son getter lu à chaque fois, et suit les règles de Svelte : une
-partie de lui donnée à côté est un autre objet, comme avec deux `$state`.
-`tests/store-from-javascript.test.js` tient les deux moitiés.
-
-Toutes les autres lignes propagent, et chacune est tenue par un test.
-
-Les accesseurs vivent sur le **prototype** du namespace, jamais sur l'objet
-lui-même : réaffecter un global émet `$B.delete_for_reassign(name, locals)`, et
-un `delete` sur un accesseur propre le supprimerait définitivement : le signal
-se débranchait silencieusement après la première écriture.
+Un tableau ou un objet que JavaScript donne à un store devient, à sa première
+lecture, une liste et des dicts de Python, que JavaScript lit et écrit ensuite
+par une vue.
 
 ## HMR
 
-Le code généré d'un composant vit dans un module virtuel, une entrée distincte
-du graphe Vite, que rien ne relie au `.svelte` qui l'a produit. Sans
-invalidation explicite, éditer le Python re-transforme le composant tout en
-continuant de servir **l'ancien corps généré** : la page se met à jour vers du
-code qui n'a pas changé. Le hook `hotUpdate` du plugin invalide les deux modules
-virtuels du composant, et `npm run test:hmr` le vérifie sur les deux chemins.
-
-Un store passe par un chemin différent, `load()` plutôt que le préprocesseur,
-et souffrait du même mal en pire : son propre module `.svelte.js` devait être
-invalidé lui aussi, faute de quoi son `load()` ne rejouait jamais et le cache
-gardait l'ancien corps.
+Éditer le Python d'un composant ou d'un store met la page à jour, comme éditer
+du JavaScript.
 
 ## Deux sortes de `.py`, comme TypeScript a deux sortes de `.ts`
 
@@ -1130,8 +982,7 @@ Vite : avec un, écrivez-la absolue. Le module virtuel de l'importateur importe
 son code en premier, si bien qu'il est à portée de main, et
 son corps s'exécute à l'instruction `import`, comme en CPython : un import sous un
 `if` non pris ou dans une fonction jamais appelée n'exécute rien, et l'exception
-du module est levée là où un `except` peut la prendre. Le namespace est alors
-publié dans `$B.imported` sous son nom de module.
+du module est levée là où un `except` peut la prendre.
 
 ## Effets
 
@@ -1251,6 +1102,7 @@ chaque restriction ci-dessous est l'une des deux.
 
 | | `.svelte` | `.svelte.py` | `.py` |
 |---|---|---|---|
+| syntaxe | celle de Svelthon : `=>`, `:=` seul, `<=>` | celle de Python | celle de Python |
 | a des signaux | oui | oui | non |
 | appartient à un composant | oui | non | non |
 | état | `count = 0` | `count = 0` | une variable ordinaire |
@@ -1264,6 +1116,11 @@ personne : `@effect.root`, qui se possède lui-même, est la forme qu'écrit un
 module. Un `.py` ordinaire n'a aucun signal, donc aucun effet n'y observerait
 quoi que ce soit. Les deux sont refusés par un message, plutôt que transformés en
 fonction ordinaire.
+
+Et un fichier dont le nom finit en `.py` est du Python pour tous les outils qui
+le lisent : être réactif change ce que veut dire un `.svelte.py`, pas la façon
+de l'écrire. Il écrit donc `global count` et `derived(lambda: …)` là où le
+script d'un composant écrit `count := …` et `x => …`.
 
 ## Éléments personnalisés
 
@@ -1443,22 +1300,14 @@ module.
 
 ## Source maps
 
-Brython parsème son code généré de `$B.set_lineno(frame, N)` : le JavaScript
-produit porte donc la ligne Python dont chaque instruction provient. De quoi
-émettre une source map de niveau ligne avec chaque module virtuel : le débogueur
-ouvre alors le fichier `.svelte` ou `.py`, et non mille lignes de JS généré.
-
-Niveau ligne, pas colonne : une ligne Python correspond à la suite de lignes
-générées qui l'implémentent. Un test décode la carte et vérifie qu'une
-instruction connue atterrit sur sa vraie ligne, une carte qui pointe à côté
-étant pire que pas de carte du tout.
+Le débogueur ouvre le fichier `.svelte` ou `.py` que vous avez écrit, à la ligne
+de chaque instruction.
 
 ## SvelteKit
 
 Une dépendance, pas un fork. SvelteKit délègue les `.svelte` à
-vite-plugin-svelte, qui applique le préprocesseur déclaré dans
-`svelte.config.js`, et notre plugin Vite se met à côté de `sveltekit()`. Un seul
-réglage est nécessaire, et c'est un réglage que SvelteKit prévoit pour ça :
+vite-plugin-svelte, qui applique le préprocesseur passé à `sveltekit()`, et notre
+plugin Vite se met à côté. Trois réglages, chacun prévu par SvelteKit :
 
 ```js
 // vite.config.js : en SvelteKit 3, tout se configure d'ici
@@ -1659,9 +1508,8 @@ lecture.
 
 Un mot-clé plutôt qu'une déclaration, pour une raison : un import est statique,
 et un mot-clé rend l'import calculé **inécrivable** au lieu de simplement faux.
-C'est aussi le seul endroit où le script d'un composant s'écarte de Python, et il
-s'en écarte visiblement, le même marché que le balisage passe déjà avec `{#if}`
-et le morse.
+Comme les autres signes du script, `=>` et `<=>`, c'est une forme que Python
+refuse : il s'écarte donc de Python visiblement.
 
 Un `.py` ordinaire n'a pas de balisage : il n'importe jamais de composant enfant,
 ni de feuille de style, ni d'espace de noms : il appelle le framework, rien de
@@ -1705,11 +1553,7 @@ passe par le `JSON.stringify` de JavaScript et refuse un tel nombre.
 
 ### La frontière convertit, dans les deux sens
 
-SvelteKit enveloppe `params` et `url` dans des proxies qui enregistrent chaque
-clé lue, pour savoir de quoi un `load()` dépend, et Brython sonde les symboles
-d'un objet en l'emballant pour Python, ce qui fait atterrir des symboles dans cet
-enregistrement et fait refuser le tout par son sérialiseur. Python ne touche donc
-jamais le proxy : la frontière le lit en JavaScript et rend un dict Python.
+Un `load()` reçoit son événement en dicts Python :
 
 ```python
 def load(event):
@@ -1717,7 +1561,7 @@ def load(event):
     requete = event["query"].get("q", "")
 
     if not (fiche := trouver(numero)):
-        error(404, "rien sous ce numéro")     # SvelteKit 2 lève lui-même
+        error(404, "rien sous ce numéro")     # SvelteKit la lève lui-même
 
     return {"pep": fiche}                     # un dict, celui de la page dans le navigateur aussi
 ```
@@ -1832,11 +1676,9 @@ lignes.
 
 ## Rendu côté serveur
 
-Ça fonctionne. Svelte compile une seconde version de chaque composant qui rend
-une chaîne HTML au lieu de créer des nœuds DOM ; le corps Python s'exécute donc
-sous Node, ce que le compilateur fait déjà au build. Il manquait deux shims au
-runtime navigateur (`self`, `addEventListener`) ; Bryntime les pose désormais,
-et c'était tout l'obstacle.
+Svelte compile une seconde version de chaque composant qui rend une chaîne HTML
+au lieu de créer des nœuds DOM ; le corps Python s'exécute donc sous Node, comme
+le compilateur le fait déjà au build.
 
 Couvert par `tests/ssr.test.js` : composants, props, composition avec composants
 enfants et l'accès d'attribut, et les valeurs Python elles-mêmes : `-7 // 2`
@@ -1857,29 +1699,18 @@ site de documentation ou une démo a réellement besoin.
 
 ## Erreurs
 
-Une exception Brython arrive en JavaScript **sans `message` ni `stack`** : les
-devtools et l'overlay de Vite n'affichent rien, alors que le texte existe dans
-l'objet Python. Chaque handler et le corps du module sont donc enveloppés pour
-les renseigner, en nommant la fonction et le fichier :
+Une exception Python s'affiche dans les devtools et dans l'overlay de Vite avec
+son message, la fonction et la ligne de votre fichier :
 
 ```
 ValueError: cassé au fond (boom() — src/Counter.svelte:6)
 ```
 
-Là où seul Svelte appelle Python, un handler, une expression du gabarit, un effet
-et son nettoyage, la moitié écriture d'une liaison, un dérivé que Svelte
-recalcule, ce qui est levé sort en `Error` ordinaire qui ne tient rien de l'objet
-Python : un lanceur de tests qui clone une erreur non rattrapée ne parcourt aucun
-moteur. Python rattrape toujours sa propre exception : un `except` autour d'une
-lecture du dérivé, et une `<svelte:boundary>` dont `failed` ou `onerror` est écrit
-en Python, qui lit la classe et le texte qu'un `except` lirait.
-
-La ligne vient de la traceback Python, recalée sur la numérotation du fichier :
-un `<script module>` placé avant le Python ne la fausse pas.
-
-Le composant survit à l'exception, le handler suivant fonctionne, et un
-`try/except` Python reste un `try/except` Python : l'enveloppe ne s'applique
-qu'à ce qui remonte jusqu'à JavaScript.
+Une erreur de syntaxe est signalée de la même façon à la compilation du
+composant. Le composant survit à une exception, et le handler suivant
+fonctionne. Python rattrape toujours ses propres exceptions, et une
+`<svelte:boundary>` dont `failed` ou `onerror` est écrit en Python lit la classe
+et le texte qu'un `except` lirait.
 
 ## Ce qu'un composant peut importer
 
@@ -1932,7 +1763,7 @@ parsing, que seul le compilateur charge ; le README de Bryntime en donne le poid
 
 ## État
 
-Validé par `npm test`, 2 284 tests écrits (vitest en compte plus, un par
+Validé par `npm test`, 2 285 tests écrits (vitest en compte plus, un par
 rangée d'un `test.for`), aucun échec attendu :
 
 - réactivité de bout en bout, et quels chemins d'écriture propagent ;
@@ -1945,17 +1776,6 @@ rangée d'un `test.for`), aucun échec attendu :
 - build de production : **296 Ko gzip**, runtime Brython compris : ce que la
   page de démo charge, son script, les modules qu'elle précharge et ses styles,
   mesuré après chaque build par `scripts/build-size.mjs`.
-
-La grille sert de banc d'acceptation aux codegens optimisés (wasthonf) : un
-codegen qui supprime les cadres d'appel casse `Frames`, qui déballe les entiers
-casse `Integers`, qui court-circuite `augm_assign` casse `Protocols`.
-
-### Divergences connues
-
-Une, et elle est de Svelte, ce n'est pas un bug : un `$derived` qui rend l'objet
-qu'on lui a donné se compare égal à lui-même, donc rien n'en propage : c'est
-pourquoi un lecteur s'abonne à l'objet plutôt qu'au dérivé (voir
-[Réactivité](#réactivité--un-signal-par-nom)).
 
 ## Surface Svelte couverte
 
@@ -2071,6 +1891,7 @@ npm run test:browser # le contrôle du navigateur seul : interop DOM, passe du g
 npm run test:hmr     # invalidation des modules virtuels
 npm run test:kit     # un build de production SvelteKit, servi
 npm run test:all     # tout ce qui précède, arrêt au premier échec
+npm run bench        # Python contre JavaScript, même composant, vrai navigateur
 npm run dev          # la démo, sous /demo/
 npm run build
 ```
