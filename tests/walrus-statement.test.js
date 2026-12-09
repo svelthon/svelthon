@@ -163,6 +163,46 @@ test.for([
     expect(refusal(source)).toBe('compiled');
 });
 
+// Between parentheses, in a function or a lambda of the script, a walrus that
+// makes a name of the component, or of a function around it, a local nothing
+// reads is refused at its line: Python binds it there and the write dies with
+// the call, in silence, or reads that local unbound, where the same lambda in
+// a handler of the markup writes the name. A walrus whose value is read after
+// it, a parameter, a name the function binds or declares `global`, and a
+// temporary of a name of its own stay Python's.
+test.for([
+    ['a lambda', 'open = False\ntoggle = lambda: (open := True)\n', 'open', 2],
+    ['a lambda that reads the name', 'count = 0\ninc = lambda: (count := count + 1)\n', 'count', 2],
+    ['a function', 'shown = False\ndef show():\n    (shown := True)\n', 'shown', 3],
+    ['a comprehension in a function', 'last = None\ndef f(rows):\n    [(last := row) for row in rows]\n', 'last', 3],
+    ['a lambda in a function, the function’s name', 'def outer():\n    n = 0\n    step = lambda: (n := 1)\n    return step\n', 'n', 3]
+])('a walrus between parentheses that writes nothing is refused in %s', ([, source, name, line]) => {
+    const [said, at] = refusal(source);
+
+    expect(said).toContain(`\`${name} := …\` between parentheses, in a function or a lambda of the script, binds a \`${name}\` of its own that nothing reads`);
+    expect(said).toContain(`\`${name} := …\` on a line of its own in a \`def\`, or the lambda in the markup`);
+    expect(at).toBe(line);
+});
+
+test.for([
+    ['read after it', 'm = "module"\nfound = ""\ndef match():\n    if (m := "aaa".upper()):\n        found := m\n'],
+    ['a parameter', 'count = 0\ndef f(count):\n    return (count := count + 1)\n'],
+    ['declared global', 'count = 0\ndef f():\n    global count\n    (count := count + 1)\n'],
+    ['bound by the function', 'count = 0\ndef f():\n    count = 1\n    (count := count + 1)\n'],
+    ['a temporary of its own', 'def f():\n    return [(t := 1), t]\n'],
+    ['at the top level', 'count = 0\n(count := 5)\n'],
+    ['read by a closure', 'm = 0\ndef f():\n    (m := 1)\n    return lambda: m\n']
+])('a walrus between parentheses %s compiles', ([, source]) => {
+    expect(refusal(source)).toBe('compiled');
+});
+
+// A `.py` and a `.svelte.py` are Python, as their names say.
+test('in a .py and a .svelte.py, a walrus between parentheses is Python’s', () => {
+    for (const options of [{ plain: true }, { store: true }]) {
+        expect(() => compile('open = False\ntoggle = lambda: (open := True)\n', 'probe', 'src/probe.py', options)).not.toThrow();
+    }
+});
+
 // A `.py` is Python: a walrus standing alone is the `SyntaxError` CPython says.
 test('in a .py, a walrus standing alone is still Python’s SyntaxError', () => {
     expect(() => compile('count = 0\ndef f():\n    count := 1\n', 'probe', 'src/probe.py', { plain: true })).toThrow(/SyntaxError/);

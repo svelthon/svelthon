@@ -131,6 +131,127 @@ function refuseTemplateWalrus(ast, table, source, ranges) {
     }
 }
 
+// `open := …` between parentheses, in a function or a lambda of the script,
+// where it makes a name of the component, or of a function around it, a local
+// nothing reads after it: Python binds it there, and the write dies with the
+// call, in silence, or reads that local unbound, where the same text in a
+// handler of the markup writes the name (`walrus`). Refused at its line, as
+// the markup refuses one outside a handler (`refuseTemplateWalrus`) and the
+// script one inside `=>`. A name the function has as its own, a parameter, one
+// it binds otherwise or declares `global` or `nonlocal`, is left as Python has
+// it, and so is a walrus whose value is read after it, `if (m := f()): use(m)`.
+function refuseScriptWalrus(tree, table, source, ranges, lineOffset) {
+    const ast = $B.ast;
+    const is = (node, ...names) => names.some((name) => ast[name] !== undefined && node instanceof ast[name]);
+    const isScope = (node) => is(node, 'FunctionDef', 'AsyncFunctionDef', 'Lambda');
+    const children = (node) => Object.entries(node).filter(([key]) => key !== 'parent' && !key.startsWith('$')).map(([, value]) => value);
+
+    // Each node below `root`, `skip` left out, and those of nested scopes
+    // unless `deep`.
+    const each = (root, visit, { skip = null, deep = true } = {}) => {
+        const seen = new WeakSet();
+        const walk = (node) => {
+            if (node === null || typeof node !== 'object' || node === skip || node instanceof ast.Constant || seen.has(node)) return;
+            seen.add(node);
+            if (Array.isArray(node)) return node.forEach(walk);
+            if (!deep && (isScope(node) || is(node, 'ClassDef'))) return;
+            visit(node);
+            children(node).forEach(walk);
+        };
+        walk(root);
+    };
+
+    // What a function binds besides a walrus, in its own body.
+    const ownNames = (fn) => {
+        const own = new Set();
+        const { args } = fn;
+        const targets = (node) => {
+            if (node instanceof ast.Name) own.add(node.id);
+            else if (node instanceof ast.Tuple || node instanceof ast.List) node.elts.forEach(targets);
+            else if (node instanceof ast.Starred) targets(node.value);
+        };
+        const seen = new WeakSet();
+        const walk = (node) => {
+            if (node === null || typeof node !== 'object' || node instanceof ast.Constant || seen.has(node)) return;
+            seen.add(node);
+            if (Array.isArray(node)) return node.forEach(walk);
+            if (isScope(node) || is(node, 'ClassDef')) {
+                if (node.name) own.add(node.name);
+                return;
+            }
+            if (is(node, 'Assign')) node.targets.forEach(targets);
+            else if (is(node, 'AugAssign', 'AnnAssign', 'For', 'AsyncFor')) targets(node.target);
+            else if (is(node, 'withitem') && node.optional_vars) targets(node.optional_vars);
+            else if (is(node, 'ExceptHandler', 'MatchAs', 'MatchStar') && node.name) own.add(node.name);
+            else if (is(node, 'MatchMapping') && node.rest) own.add(node.rest);
+            else if (is(node, 'Import', 'ImportFrom')) for (const alias of node.names) own.add((alias.asname ?? alias.name).split('.')[0]);
+            else if (is(node, 'Global', 'Nonlocal')) node.names.forEach((name) => own.add(name));
+            children(node).forEach(walk);
+        };
+
+        for (const one of [...args.posonlyargs, ...args.args, ...args.kwonlyargs, args.vararg, args.kwarg]) if (one) own.add(one.arg);
+        walk(fn.body);
+        return own;
+    };
+
+    const at = (node) => {
+        const range = ranges.find(([from, to]) => node.lineno >= from && node.lineno <= to);
+
+        return range === undefined ? [node.lineno + lineOffset, node.col_offset] : [range[2], range[3]];
+    };
+
+    const check = (fn, outer) => {
+        const own = ownNames(fn);
+
+        each(fn.body, (node) => {
+            if (is(node, 'NamedExpr') && is(node.target, 'Name')) {
+                const name = node.target.id;
+
+                if (own.has(name) || !outer.has(name)) return;
+
+                let read = false;
+
+                each(fn.body, (one) => (read ||= is(one, 'Name') && one.id === name && is(one.ctx, 'Load')), { skip: node.value });
+                if (read) return;
+
+                const [line, column] = at(node);
+
+                throw refuse(
+                    `svelthon — \`${name} := …\` between parentheses, in a function or a lambda of the script, binds a ` +
+                        `\`${name}\` of its own that nothing reads, as Python does: the write dies with the call, and the ` +
+                        `\`${name}\` outside is not written. To write it, \`${name} := …\` on a line of its own in a \`def\`, ` +
+                        `or the lambda in the markup, \`onclick={lambda: (${name} := …)}\` (${source}:${line}:${column + 1})`,
+                    source,
+                    line,
+                    column
+                );
+            }
+        }, { deep: false });
+    };
+
+    // Each function and lambda of the script, with the names it sees around it:
+    // the component's, then those of each function it stands in.
+    const visited = new WeakSet();
+    const visit = (node, outer) => {
+        if (node === null || typeof node !== 'object' || node instanceof ast.Constant || visited.has(node)) return;
+        visited.add(node);
+        if (Array.isArray(node)) return node.forEach((one) => visit(one, outer));
+
+        if (isScope(node)) {
+            if (node.name?.startsWith(EXPR_PREFIX)) return;
+
+            visit([node.decorator_list ?? [], node.args], outer);
+            check(node, outer);
+            visit(node.body, new Set([...outer, ...ownNames(node)]));
+            return;
+        }
+
+        children(node).forEach((one) => visit(one, outer));
+    };
+
+    visit(tree.body, new Set(moduleBinds(table)));
+}
+
 // A module's namespace is read and never written through its doors, as the
 // bridge makes them at run time (`host.readOnlyNamespace`): what each name is,
 // a cell, a key of a store, a prop, is decided from the text, and a write
@@ -3571,6 +3692,7 @@ function compile(
     ({ src } = compiled);
 
     if (component) refuseTemplateWalrus(root._ast, table, source, exprLines);
+    if (component) refuseScriptWalrus(root._ast, table, source, exprLines, lineOffset);
     refuseNamespaceWrites(root._ast, table, source, exprLines, lineOffset);
     refuseImportWrites(root._ast, jsImported, source, exprLines, lineOffset);
 
