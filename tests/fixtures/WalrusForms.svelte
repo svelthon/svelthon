@@ -27,11 +27,12 @@ def fill():
         count * 2,
     ]
 
-# A name of the function around it: `nonlocal`.
+# A name of the function around it: Python's `nonlocal`, `:=` standing for
+# `global`.
 def counter():
     n = 0
     def step():
-        n := n + 1
+        nonlocal n; n = n + 1
         return n
     return step
 
@@ -42,8 +43,11 @@ def advance():
     step()
     stepped := step()
 
-# Between parentheses, Python's own walrus: `m` is the function's.
+# Between parentheses, the same `global`: `m` is the component's, as in the
+# markup, and so is `opened` in a lambda of the script.
 m = "module"
+opened = False
+toggle = lambda: (opened := not opened)
 
 def match():
     if (m := "aaa".upper()):
@@ -55,8 +59,7 @@ pair = None
 def pairing():
     pair := 1, 2
 
-# A value that stands only grouped as an argument, `yield`: the walrus beside
-# it, `n := n + 1` above, stays the `nonlocal` it is.
+# A value that stands only grouped as an argument, `yield`.
 received = "none"
 
 def feed():
@@ -92,6 +95,7 @@ def boxed():
 <button data-k="pairing" onclick={pairing}>pairing</button>
 <button data-k="drive" onclick={drive}>drive</button>
 <button data-k="boxed" onclick={boxed}>boxed</button>
+<button data-k="toggle" onclick={toggle}>toggle</button>
 <p data-k="count">{count}</p>
 <p data-k="shown">{shown}</p>
 <p data-k="rows">{rows}</p>
@@ -102,3 +106,4 @@ def boxed():
 <p data-k="pair">{pair}|{type(pair).__name__}</p>
 <p data-k="received">{received}</p>
 <p data-k="boxed">{_Box__count}</p>
+<p data-k="opened">{opened}</p>

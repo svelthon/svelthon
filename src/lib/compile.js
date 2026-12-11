@@ -131,127 +131,6 @@ function refuseTemplateWalrus(ast, table, source, ranges) {
     }
 }
 
-// `open := …` between parentheses, in a function or a lambda of the script,
-// where it makes a name of the component, or of a function around it, a local
-// nothing reads after it: Python binds it there, and the write dies with the
-// call, in silence, or reads that local unbound, where the same text in a
-// handler of the markup writes the name (`walrus`). Refused at its line, as
-// the markup refuses one outside a handler (`refuseTemplateWalrus`) and the
-// script one inside `=>`. A name the function has as its own, a parameter, one
-// it binds otherwise or declares `global` or `nonlocal`, is left as Python has
-// it, and so is a walrus whose value is read after it, `if (m := f()): use(m)`.
-function refuseScriptWalrus(tree, table, source, ranges, lineOffset) {
-    const ast = $B.ast;
-    const is = (node, ...names) => names.some((name) => ast[name] !== undefined && node instanceof ast[name]);
-    const isScope = (node) => is(node, 'FunctionDef', 'AsyncFunctionDef', 'Lambda');
-    const children = (node) => Object.entries(node).filter(([key]) => key !== 'parent' && !key.startsWith('$')).map(([, value]) => value);
-
-    // Each node below `root`, `skip` left out, and those of nested scopes
-    // unless `deep`.
-    const each = (root, visit, { skip = null, deep = true } = {}) => {
-        const seen = new WeakSet();
-        const walk = (node) => {
-            if (node === null || typeof node !== 'object' || node === skip || node instanceof ast.Constant || seen.has(node)) return;
-            seen.add(node);
-            if (Array.isArray(node)) return node.forEach(walk);
-            if (!deep && (isScope(node) || is(node, 'ClassDef'))) return;
-            visit(node);
-            children(node).forEach(walk);
-        };
-        walk(root);
-    };
-
-    // What a function binds besides a walrus, in its own body.
-    const ownNames = (fn) => {
-        const own = new Set();
-        const { args } = fn;
-        const targets = (node) => {
-            if (node instanceof ast.Name) own.add(node.id);
-            else if (node instanceof ast.Tuple || node instanceof ast.List) node.elts.forEach(targets);
-            else if (node instanceof ast.Starred) targets(node.value);
-        };
-        const seen = new WeakSet();
-        const walk = (node) => {
-            if (node === null || typeof node !== 'object' || node instanceof ast.Constant || seen.has(node)) return;
-            seen.add(node);
-            if (Array.isArray(node)) return node.forEach(walk);
-            if (isScope(node) || is(node, 'ClassDef')) {
-                if (node.name) own.add(node.name);
-                return;
-            }
-            if (is(node, 'Assign')) node.targets.forEach(targets);
-            else if (is(node, 'AugAssign', 'AnnAssign', 'For', 'AsyncFor')) targets(node.target);
-            else if (is(node, 'withitem') && node.optional_vars) targets(node.optional_vars);
-            else if (is(node, 'ExceptHandler', 'MatchAs', 'MatchStar') && node.name) own.add(node.name);
-            else if (is(node, 'MatchMapping') && node.rest) own.add(node.rest);
-            else if (is(node, 'Import', 'ImportFrom')) for (const alias of node.names) own.add((alias.asname ?? alias.name).split('.')[0]);
-            else if (is(node, 'Global', 'Nonlocal')) node.names.forEach((name) => own.add(name));
-            children(node).forEach(walk);
-        };
-
-        for (const one of [...args.posonlyargs, ...args.args, ...args.kwonlyargs, args.vararg, args.kwarg]) if (one) own.add(one.arg);
-        walk(fn.body);
-        return own;
-    };
-
-    const at = (node) => {
-        const range = ranges.find(([from, to]) => node.lineno >= from && node.lineno <= to);
-
-        return range === undefined ? [node.lineno + lineOffset, node.col_offset] : [range[2], range[3]];
-    };
-
-    const check = (fn, outer) => {
-        const own = ownNames(fn);
-
-        each(fn.body, (node) => {
-            if (is(node, 'NamedExpr') && is(node.target, 'Name')) {
-                const name = node.target.id;
-
-                if (own.has(name) || !outer.has(name)) return;
-
-                let read = false;
-
-                each(fn.body, (one) => (read ||= is(one, 'Name') && one.id === name && is(one.ctx, 'Load')), { skip: node.value });
-                if (read) return;
-
-                const [line, column] = at(node);
-
-                throw refuse(
-                    `svelthon — \`${name} := …\` between parentheses, in a function or a lambda of the script, binds a ` +
-                        `\`${name}\` of its own that nothing reads, as Python does: the write dies with the call, and the ` +
-                        `\`${name}\` outside is not written. To write it, \`${name} := …\` on a line of its own in a \`def\`, ` +
-                        `or the lambda in the markup, \`onclick={lambda: (${name} := …)}\` (${source}:${line}:${column + 1})`,
-                    source,
-                    line,
-                    column
-                );
-            }
-        }, { deep: false });
-    };
-
-    // Each function and lambda of the script, with the names it sees around it:
-    // the component's, then those of each function it stands in.
-    const visited = new WeakSet();
-    const visit = (node, outer) => {
-        if (node === null || typeof node !== 'object' || node instanceof ast.Constant || visited.has(node)) return;
-        visited.add(node);
-        if (Array.isArray(node)) return node.forEach((one) => visit(one, outer));
-
-        if (isScope(node)) {
-            if (node.name?.startsWith(EXPR_PREFIX)) return;
-
-            visit([node.decorator_list ?? [], node.args], outer);
-            check(node, outer);
-            visit(node.body, new Set([...outer, ...ownNames(node)]));
-            return;
-        }
-
-        children(node).forEach((one) => visit(one, outer));
-    };
-
-    visit(tree.body, new Set(moduleBinds(table)));
-}
-
 // A module's namespace is read and never written through its doors, as the
 // bridge makes them at run time (`host.readOnlyNamespace`): what each name is,
 // a cell, a key of a store, a prop, is decided from the text, and a write
@@ -267,28 +146,37 @@ function refuseScriptWalrus(tree, table, source, ranges, lineOffset) {
 const NAMESPACE_WRITES = new Set(['pop', 'popitem', 'update', 'setdefault', 'clear', '__setitem__', '__delitem__']);
 
 // A JavaScript import written through the namespace, by the markup's `:=` or
-// the script's (`__brycomp_assign`), refused at its line as `global` then `=`
-// is (`refuseBoundImports`): Python reads it and never binds it, and the
-// markup's wrote the namespace JavaScript reads it from.
+// the script's (`__brycomp_assign`), or by a walrus of a function of a
+// component's script, which stands for `global` there and which
+// `declareWalrusGlobals` left a temporary, the import being no name it knew
+// (`WALRUS_TEMPORARIES`): refused at its line as `global` then `=` is
+// (`refuseBoundImports`). Python reads it and never binds it, and the markup's
+// wrote the namespace JavaScript reads it from.
 function refuseImportWrites(tree, jsImported, source, ranges, lineOffset) {
+    const ast = $B.ast;
     const imported = new Set(jsImported.map(pythonName));
+    const writes = [];
 
     walkScoped(tree.body, (node) => {
-        const [first] = node instanceof $B.ast.Call && node.func instanceof $B.ast.Name && node.func.id === CALLS.assign ? node.args : [];
+        const [first] = node instanceof ast.Call && node.func instanceof ast.Name && node.func.id === CALLS.assign ? node.args : [];
 
-        if (!(first instanceof $B.ast.Constant) || !imported.has(first.value)) return;
+        if (first instanceof ast.Constant) writes.push({ node, name: first.value });
+    });
+
+    for (const { node, name } of [...writes, ...(WALRUS_TEMPORARIES.get(tree) ?? [])]) {
+        if (!imported.has(name)) continue;
 
         const range = ranges.find(([from, to]) => node.lineno >= from && node.lineno <= to);
         const [line, column] = range === undefined ? [node.lineno + lineOffset, undefined] : [range[2], range[3]];
 
         throw refuse(
-            `svelthon — \`${first.value}\` is a JavaScript import, which Python reads and never binds, as JavaScript never ` +
+            `svelthon — \`${name}\` is a JavaScript import, which Python reads and never binds, as JavaScript never ` +
                 `assigns one (${source}:${line}${column === undefined ? '' : `:${column + 1}`})`,
             source,
             line,
             column
         );
-    });
+    }
 }
 
 function refuseNamespaceWrites(tree, table, source, ranges, lineOffset) {
@@ -961,20 +849,18 @@ function privateName(name, table, block) {
     return name;
 }
 
-// What may sit between `def …:` and the first statement Python lets a
-// declaration stand before on its line: a simple one, not a compound one.
-const COMPOUND_NODES = ['If', 'For', 'AsyncFor', 'While', 'With', 'AsyncWith', 'Try', 'TryStar', 'Match', 'FunctionDef', 'AsyncFunctionDef', 'ClassDef'];
-
 // `count := count + 1` on a statement of its own, in a function of a
-// component, writes the name a read of it finds there, as Reacthon's writes a
-// name of its component: Python refuses a walrus standing alone, so no meaning
-// of Python's changes. A name of the component, the one `global` reaches, is
-// written through the namespace, as the markup's `:=` writes it
-// (`__brycomp_assign`), which no declaration has to come before a read of; one
-// of an enclosing function is declared `nonlocal` before the function's first
-// read of it. Where the name is resolved is Python's answer, its symbol table,
-// asked of the text with each walrus reading its name instead. Between
-// parentheses, and in a `.py`, the walrus is Python's. The same lines.
+// component, is `global count` then `count = count + 1`: the component's state
+// lives in its module, so `:=` stands for `global` here, where Reacthon's,
+// whose state lives in the component's function, stands for `nonlocal`. Python
+// refuses a walrus standing alone, so no meaning of Python's changes. It is
+// handed on between parentheses, `(count := (count + 1))`, which
+// `declareWalrusGlobals` declares `global`; a name only a star import may
+// bring, or a JavaScript import, is written through the namespace, as the
+// markup's `:=` writes it (`__brycomp_assign`). A parameter, which Python
+// refuses to make global, is refused. Where the name is resolved is Python's
+// answer, its symbol table, asked of the text with each walrus reading its name
+// instead. In a `.py`, the walrus is Python's. The same lines.
 function takeWalruses(src, where, lineOffset, allowed, theirs) {
     if (!allowed || !src.includes(':=')) return src;
 
@@ -998,6 +884,11 @@ function takeWalruses(src, where, lineOffset, allowed, theirs) {
     const toComponent = ({ name, start, sign, last }, written) => [
         { line: start.lineno, column: start.col_offset, length: name.length, text: `${CALLS.assign}(${JSON.stringify(written)}` },
         { line: sign.lineno, column: sign.col_offset, length: 2, text: ', (' },
+        { line: last.end_lineno, column: last.end_col_offset, length: 0, text: '))' }
+    ];
+    const grouped = ({ start, sign, last }) => [
+        { line: start.lineno, column: start.col_offset, length: 0, text: '(' },
+        { line: sign.lineno, column: sign.col_offset, length: 2, text: ':= (' },
         { line: last.end_lineno, column: last.end_col_offset, length: 0, text: '))' }
     ];
     // Each walrus as the assignment it is, `count = …`, the same columns: a
@@ -1065,7 +956,6 @@ function takeWalruses(src, where, lineOffset, allowed, theirs) {
     const bound = moduleBinds(table);
     const imported = new Set([...theirs].map(pythonName));
     const edits = [];
-    const declared = new Set();
     // A star import may bring any name, which Python knows only once the import
     // has run: a component's runs it as Python does, reading no other file.
     const starred = starImports(table.ast.body).length > 0;
@@ -1092,48 +982,11 @@ function takeWalruses(src, where, lineOffset, allowed, theirs) {
         // text, the walrus missed the one and wrote the component's `__count`
         // past a parameter `_Box__count`.
         const python = privateName(pythonName(name), table, block);
-        const resolved = scopeIn(block, python);
-
-        if (resolved === flags.LOCAL || resolved === flags.CELL) {
+        if ($B.str_dict_get(block.symbols, python, 0) & flags.DEF_PARAM) {
             fail(
-                `\`${name}\` is \`${scope.name}\`'s own, a parameter or a name it binds, so \`${name} :=\` ` +
-                    `would write another \`${name}\` than the one it reads; write \`${name} = …\`, or declare it \`global\``
+                `\`${name}\` is a parameter of \`${scope.name}\`, and \`${name} :=\` writes the component's \`${name}\`, ` +
+                    `as \`global ${name}\` would, which Python refuses for a parameter; rename it`
             );
-        }
-
-        if (resolved === flags.FREE) {
-            edits.push({ line: sign.lineno, column: sign.col_offset, length: 2, text: '=' });
-
-            const key = `${scope.lineno}:${scope.col_offset}:${python}`;
-
-            if (declared.has(key) || $B.str_dict_get(block.symbols, python, 0) & flags.DEF_NONLOCAL) return;
-            declared.add(key);
-
-            // Before the function's first statement, where Python takes a
-            // declaration on the same line; or before the walrus itself, when
-            // nothing in the function reads the name earlier.
-            const [first, second] = scope.body;
-            const opening = first instanceof $B.ast.Expr && first.value instanceof $B.ast.Constant && typeof first.value.value === 'string' && second ? second : first;
-            const simple = !COMPOUND_NODES.some((kind) => opening instanceof $B.ast[kind]);
-            let earlier = false;
-
-            walkScoped([scope], (node, inner) => {
-                const before = node.lineno < start.lineno || (node.lineno === start.lineno && node.col_offset < start.col_offset);
-
-                if (inner === scope && node instanceof $B.ast.Name && node.id === python && before) earlier = true;
-            });
-
-            if (!simple && earlier) {
-                fail(
-                    `\`${name} :=\` writes the \`${name}\` of the function around \`${scope.name}\`, which reads it ` +
-                        `earlier, in a statement Python takes no declaration before; write \`nonlocal ${name}\` at the top of \`${scope.name}\``
-                );
-            }
-
-            const slot = simple ? { line: opening.lineno, column: opening.col_offset } : { line: start.lineno, column: start.col_offset };
-
-            edits.push({ ...slot, length: 0, text: `nonlocal ${name}; ` });
-            return;
         }
 
         // A JavaScript import is refused as the markup's write of one is
@@ -1142,10 +995,147 @@ function takeWalruses(src, where, lineOffset, allowed, theirs) {
             fail(`nothing in the script binds \`${name}\`, which \`${name} :=\` would write; bind it at the top level of the script, \`${name} = …\``);
         }
 
-        edits.push(...toComponent(one, python));
+        // Between parentheses, a walrus the tree declares `global`
+        // (`declareWalrusGlobals`); a name only a star import may bring, or a
+        // JavaScript import, through the namespace, which knows it once the
+        // import has run.
+        edits.push(...(bound.has(python) ? grouped(one) : toComponent(one, python)));
     });
 
     return edited(lines, edits);
+}
+
+// `count := …` on a name of the component is `global count`, between
+// parentheses as on a line of its own (`takeWalruses` hands that one on
+// between parentheses). In a `def`, the declaration is added to the tree before
+// Python reads its scopes (`host.scopes`), and Python answers everything a
+// `global` written by hand answers. A lambda takes no declaration, and Brython
+// mangles none of a private name in a method: there the walrus becomes, on the
+// tree, the markup's write through the namespace (`__brycomp_assign`), the text
+// the author wrote left as it is. A parameter is refused, as `global` would
+// be. A name the component does not have stays Python's temporary, and what
+// the markup wrote is the markup's (`refuseTemplateWalrus`).
+//
+// The temporaries are kept by the tree (`WALRUS_TEMPORARIES`): a JavaScript
+// import, which only the compile knows afterwards, is among the names a walrus
+// of the script's functions writes, and is refused (`refuseImportWrites`).
+const WALRUS_TEMPORARIES = new WeakMap();
+
+function declareWalrusGlobals(tree, source) {
+    const ast = $B.ast;
+    let table;
+
+    // What Python refuses of the text as written, a walrus on a
+    // comprehension's own variable, it says itself, of the tree left as it is.
+    try {
+        table = symbolTable(tree, source);
+    } catch {
+        return;
+    }
+
+    const bound = moduleBinds(table);
+    const isFunction = (node) => node instanceof ast.FunctionDef || node instanceof ast.AsyncFunctionDef || node instanceof ast.Lambda;
+    const declared = new Map();
+    const through = [];
+    const temporaries = [];
+    const seen = new WeakSet();
+    const placed = (node, from) => Object.assign(node, { lineno: from.lineno, col_offset: from.col_offset, end_lineno: from.end_lineno, end_col_offset: from.end_col_offset });
+    const raiseAt = (node, message) =>
+        $B.raise_error_known_location($B.builtins.SyntaxError, source, node.lineno, node.col_offset, node.end_lineno, node.end_col_offset, '', message);
+
+    // Each node with the function a walrus in it binds in: a comprehension's
+    // walrus binds in the function around it, a default and a decorator are
+    // read around the function, and a class's body binds no function's name.
+    const visit = (node, scope) => {
+        if (node === null || typeof node !== 'object' || node instanceof ast.Constant || seen.has(node)) return node;
+        seen.add(node);
+        if (Array.isArray(node)) {
+            for (let i = 0; i < node.length; i++) node[i] = visit(node[i], scope);
+            return node;
+        }
+        if (isFunction(node)) {
+            if (node.name?.startsWith(EXPR_PREFIX)) return node;
+            visit([node.decorator_list ?? [], node.args?.defaults ?? [], node.args?.kw_defaults ?? []], scope);
+            node.body = visit(node.body, node);
+            return node;
+        }
+        if (node instanceof ast.ClassDef) {
+            visit([node.decorator_list, node.bases, node.keywords], scope);
+            visit(node.body, null);
+            return node;
+        }
+        for (const key of Object.keys(node)) {
+            if (key !== 'parent' && !key.startsWith('$') && node[key] !== null && typeof node[key] === 'object') node[key] = visit(node[key], scope);
+        }
+        if (!(node instanceof ast.NamedExpr) || !(node.target instanceof ast.Name) || scope === null) return node;
+
+        const block = table.blockOf(scope);
+        const name = privateName(pythonName(node.target.id), table, block);
+        const written = node.target.id;
+
+        if (!bound.has(name)) {
+            temporaries.push({ node, name });
+            return node;
+        }
+        if ($B.str_dict_get(block.symbols, name, 0) & $B.SYMBOL_FLAGS.DEF_PARAM) {
+            raiseAt(
+                node,
+                `\`${written}\` is a parameter of ${scope.name ? `\`${scope.name}\`` : 'the lambda'}, and \`${written} :=\` writes the ` +
+                    `component's \`${written}\`, as \`global ${written}\` would, which Python refuses for a parameter; rename it`
+            );
+        }
+        if (!(scope instanceof ast.Lambda) && name === pythonName(written)) {
+            if (!declared.has(scope)) declared.set(scope, { names: new Set(), at: node });
+            declared.get(scope).names.add(name);
+            return node;
+        }
+
+        through.push({ scope, name, node });
+
+        return placed(new ast.Call(placed(new ast.Name(CALLS.assign, new ast.Load()), node), [placed(new ast.Constant(name), node), node.value], []), node);
+    };
+
+    visit(tree.body, null);
+    WALRUS_TEMPORARIES.set(tree, temporaries);
+
+    // After a docstring, which stays the function's.
+    for (const [fn, { names, at }] of declared) {
+        const [first] = fn.body;
+        const docstring = first instanceof ast.Expr && first.value instanceof ast.Constant && typeof first.value.value === 'string';
+
+        fn.body.splice(docstring ? 1 : 0, 0, placed(new ast.Global([...names]), at));
+    }
+
+    if (through.length === 0) return;
+
+    // A read of the name where the walrus stood finds it where Python resolves
+    // it once the walrus binds nothing there: one of the function's own, or of
+    // a function around it, which the write through the namespace passes by,
+    // is refused, where `global` would have made both the component's.
+    let after;
+
+    try {
+        after = symbolTable(tree, source);
+    } catch {
+        return;
+    }
+
+    const flags = $B.SYMBOL_FLAGS;
+
+    for (const { scope, name, node } of through) {
+        const found = scopeIn(after.blockOf(scope), name);
+
+        if (found !== flags.LOCAL && found !== flags.CELL && found !== flags.FREE) continue;
+
+        const written = node.target.id;
+        const owner = scope.name ? `\`${scope.name}\`'s own` : "the lambda's own";
+
+        raiseAt(
+            node,
+            `\`${written} :=\` writes the component's \`${written}\`, as \`global ${written}\` would, and a read of \`${written}\` ` +
+                `here finds ${found === flags.FREE ? 'the one of the function around it' : owner}; rename one of them`
+        );
+    }
 }
 
 // `theirs` names what the author imported with `importjs`, `moduleNames` what
@@ -1614,6 +1604,9 @@ const HOST = {
     },
     rewrite: (text, { source, lineOffset, component, bound, jsNames = [] }) =>
         takeWalruses(takeArrows(text, source, lineOffset, component, bound, jsNames), source, lineOffset, component, bound),
+    // `:=` on a name of the component declared `global` where Python reads
+    // scopes from (`declareWalrusGlobals`).
+    scopes: (tree, { source, component }) => component && declareWalrusGlobals(tree, source),
     // Each declaration's marker read as its own statement's (`runeMarkerWords`).
     translate: (text, tree, names) => translateMarkers(text, tree, names),
     // A name of the `<script module>`, read off the getters the markup pass
@@ -3692,7 +3685,6 @@ function compile(
     ({ src } = compiled);
 
     if (component) refuseTemplateWalrus(root._ast, table, source, exprLines);
-    if (component) refuseScriptWalrus(root._ast, table, source, exprLines, lineOffset);
     refuseNamespaceWrites(root._ast, table, source, exprLines, lineOffset);
     refuseImportWrites(root._ast, jsImported, source, exprLines, lineOffset);
 

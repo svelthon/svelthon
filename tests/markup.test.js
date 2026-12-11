@@ -1393,6 +1393,21 @@ describe('an unknown construct is refused, never passed through', () => {
         }
     });
 
+    // `:=` writes the component's name as `global` does, which Python refuses
+    // for a parameter: a handler's lambda with a parameter of that name is
+    // refused, where it wrote the component's past it.
+    test('a := on a parameter of its lambda is refused, as global is', () => {
+        expect(() => rewrite('<button onclick={lambda opened: (opened := 5)}>b</button>')).toThrow(
+            /`opened := …` writes the component's `opened`, as `global opened` would.*a parameter of the lambda around it/s
+        );
+        expect(() => rewrite('<button onclick={lambda event: (opened := 5)}>b</button>')).not.toThrow();
+        // A default is read around the lambda, where the name is no parameter:
+        // it was refused as one of the lambda it is the default of.
+        expect(() => rewrite('<button onclick={lambda: (lambda opened=(opened := 5): opened)()}>b</button>')).not.toThrow();
+        expect(() => rewrite('<button onclick={lambda: (lambda *, opened=(opened := 5): opened)()}>b</button>')).not.toThrow();
+        expect(() => rewrite('<button onclick={lambda opened: (lambda shown=(opened := 5): shown)()}>b</button>')).toThrow(/a parameter of the lambda around it/);
+    });
+
     // Svelte's legacy event directive, which Svelte 5 deprecates, is refused
     // with the event attribute that replaces it, on an element and on a
     // component, with a value or forwarded bare, modifiers said as the handler's.

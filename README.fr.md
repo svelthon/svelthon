@@ -534,12 +534,10 @@ Gestionnaires seulement : un rendu ne doit pas écrire d'état, et Svelte le dit
 lui-même. Un `:=` sur un nom du composant ailleurs dans le gabarit est refusé à
 sa ligne, là où Python lierait un nom à lui qui meurt avec l'expression.
 
-Le script est du Python : la même lambda écrite là, `toggle = lambda: (open :=
-not open)`, serait celle de Python et n'écrirait rien. Plutôt que de ne rien
-faire en silence, elle est refusée à sa ligne, comme tout `:=` entre parenthèses
-qui ferait d'un nom du composant une locale que rien ne lit, avec ce qui
-l'écrit : `open := …` seul sur sa ligne dans un `def`, ou la lambda dans le
-gabarit.
+Le script lit `:=` de la même façon : sur un nom du composant, c'est `global`.
+`open := not open` seul sur sa ligne dans un `def`, c'est `global open` puis
+`open = not open`, et `toggle = lambda: (open := not open)` écrit `open` comme la
+même lambda dans le gabarit.
 
 C'est tout. Tout le reste est du Python tel qu'écrit : les opérateurs, les
 tranches, les compréhensions, les f-strings, la vérité d'un objet qui définit
@@ -574,7 +572,7 @@ Python veut dire.
 | `{x = 2}` | gabarit | de l'état, à portée du bloc | le signe que le script emploie déjà ; les `{let}` et `{const}` de Svelte sont des mots-clés JavaScript dans un fichier Python |
 | `=> js.console.log(count)` | script | un effet | la même flèche sans rien à nommer, comme `f()` seul est `x = f()` sans rien à garder |
 | `value: str <=>` | script | une prop qui remonte aussi | la quatrième liaison, et la seule qui devait s'écrire par un mot |
-| `count := count + 1` | script, une instruction à elle seule dans une fonction | l'écriture du nom qu'une lecture trouve là, celui du composant | Python refuse un walrus seul, et demande d'abord un `global`, qui marche toujours |
+| `count := count + 1` | script, dans une fonction, seul sur sa ligne ou entre parenthèses | `global count`, puis l'écriture | l'état du composant vit dans son module |
 
 Un nom déclaré dans le gabarit est à la portée du bloc qui le contient, et
 `bind:` l'écrit. `{brouillon = …}` déclare de l'état, et `{salut => …}` un
@@ -1763,7 +1761,7 @@ parsing, que seul le compilateur charge ; le README de Bryntime en donne le poid
 
 ## État
 
-Validé par `npm test`, 2 284 tests écrits (vitest en compte plus, un par
+Validé par `npm test`, 2 287 tests écrits (vitest en compte plus, un par
 rangée d'un `test.for`), aucun échec attendu :
 
 - réactivité de bout en bout, et quels chemins d'écriture propagent ;

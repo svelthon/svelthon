@@ -520,11 +520,10 @@ Handlers only: a render must not write state, and Svelte says so itself. A `:=`
 onto a name of the component anywhere else in the markup is refused at its line,
 where Python would bind a name of its own that dies with the expression.
 
-The script is Python, so the same lambda written there, `toggle = lambda: (open
-:= not open)`, would be Python's and write nothing. Rather than do nothing in
-silence, it is refused at its line, as is any `:=` between parentheses that
-makes a name of the component a local nothing reads, saying what writes it:
-`open := …` on a line of its own in a `def`, or the lambda in the markup.
+The script reads `:=` the same way: on a name of the component, it is `global`.
+`open := not open` on a line of its own in a `def` is `global open` then `open =
+not open`, and `toggle = lambda: (open := not open)` writes `open` as the same
+lambda does in the markup.
 
 That is the whole of it. Everything else is Python as written: the operators,
 the slices, the comprehensions, the f-strings, the truth of an object with
@@ -558,7 +557,7 @@ everything else in a component is Python that means what Python means.
 | `{x = 2}` | markup | state, scoped to the block | the sign the script already uses; Svelte's `{let}` and `{const}` are JavaScript keywords in a Python file |
 | `=> js.console.log(count)` | script | an effect | the same arrow with nothing to name, as `f()` alone is `x = f()` with nothing to keep |
 | `value: str <=>` | script | a prop that also travels back up | the fourth binding, and the only one that had to be a word |
-| `count := count + 1` | script, a statement of its own in a function | writing the name a read of it finds there, the component's | Python refuses a walrus standing alone, and asks for `global` first, which still works |
+| `count := count + 1` | script, in a function, on a line of its own or between parentheses | `global count`, then the write | the component's state lives in its module |
 
 A name declared in the markup is scoped to the block that holds it, and `bind:`
 writes it. `{draft = …}` declares state, and `{greeting => …}` a derived that
@@ -1728,7 +1727,7 @@ library at all.
 
 ## Status
 
-Validated by `npm test`, 2 284 tests as written (vitest reports more, one per
+Validated by `npm test`, 2 287 tests as written (vitest reports more, one per
 row of a `test.for`), none expected to fail:
 
 - end-to-end reactivity, and which write paths propagate;

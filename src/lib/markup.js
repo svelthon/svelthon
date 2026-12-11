@@ -2579,22 +2579,34 @@ const targetKey = (expr) => {
 // rewrote. Read off the text, `__brycomp_assign("row"` in a string, or at the end of a
 // name, `record__brycomp_assign("row", row)`, was taken for a write, and a handler that
 // wrote nothing was refused.
+//
+// Each with whether a lambda around the write has a parameter of that name,
+// which `:=`, standing for `global`, may not write past, as Python refuses
+// `global` for a parameter.
 function assignedNames(rewritten) {
     const $B = globalThis.__BRYTHON__;
     const names = [];
-    const visit = (node) => {
-        if (Array.isArray(node)) return node.forEach(visit);
+    const visit = (node, params) => {
+        if (Array.isArray(node)) return node.forEach((one) => visit(one, params));
         if (node === null || typeof node !== 'object' || !Array.isArray(node.constructor?._fields)) return;
 
         if (node instanceof $B.ast.Call && node.func instanceof $B.ast.Name && node.func.id === CALLS.assign) {
             const [first] = node.args;
 
-            if (first instanceof $B.ast.Constant && typeof first.value === 'string') names.push(first.value);
+            if (first instanceof $B.ast.Constant && typeof first.value === 'string') names.push({ name: first.value, parameter: params.has(first.value) });
         }
-        node.constructor._fields.forEach((field) => visit(node[field]));
+        // A lambda's defaults are read around it, its body with its parameters.
+        if (node instanceof $B.ast.Lambda) {
+            const { args } = node;
+            const own = [...args.posonlyargs, ...args.args, ...args.kwonlyargs, args.vararg, args.kwarg].filter(Boolean).map((one) => one.arg);
+
+            visit([args.defaults, args.kw_defaults], params);
+            return visit(node.body, new Set([...params, ...own]));
+        }
+        node.constructor._fields.forEach((field) => visit(node[field], params));
     };
 
-    visit(targetTree(`(${rewritten}\n)`));
+    visit(targetTree(`(${rewritten}\n)`), new Set());
     return names;
 }
 
@@ -4365,7 +4377,16 @@ function walk(markup, collect, onPython, seed, record, where, indexed) {
     // missing is the ability to *write* a markup name from a handler, and none
     // of the 889 components of the corpus asks for it.
     const refuseMarkupWalrus = (rewritten, source) => {
-        for (const name of assignedNames(rewritten)) {
+        for (const { name, parameter } of assignedNames(rewritten)) {
+            if (parameter) {
+                throw refuse(
+                    new SyntaxError(
+                        `svelthon — \`${name} := …\` writes the component's \`${name}\`, as \`global ${name}\` would${said()}, ` +
+                            `and \`${name}\` is a parameter of the lambda around it, which Python refuses to make global: ` +
+                            `rename the parameter`
+                    )
+                );
+            }
             if (scoped(name) === null) continue;
 
             throw refuse(
