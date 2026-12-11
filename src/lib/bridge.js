@@ -4433,10 +4433,16 @@ function prepareGroup(node, given) {
     // reset that wrote None also checked again a radio offering None.
     const restored = () => write(boxes ? __brycomp_pybridge.list([]) : null);
 
+    // Outside the reactive context, as Svelte runs its own binding's listener
+    // (`without_reactive_context`, which `untrack` is the public face of): a
+    // `change` an effect dispatched made it read the target it writes, and the
+    // effect ran again for as long as Svelte let it.
+    const listener = () => untrack(changed);
+
     // The group installed: its listener, its reset, and the model shown, or
     // the reader's change taken in.
     const install = () => {
-        node.addEventListener('change', changed);
+        node.addEventListener('change', listener);
         RESETS.set(node, restored);
         watchReset();
 
@@ -4508,7 +4514,7 @@ function prepareGroup(node, given) {
             show(next.current);
         },
         destroy() {
-            node.removeEventListener('change', changed);
+            node.removeEventListener('change', listener);
             RESETS.delete(node);
             LED_GROUPS.delete(node);
 

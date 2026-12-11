@@ -2,6 +2,8 @@ import { test, expect, describe } from 'vitest';
 import { mount, unmount, flushSync } from './mounted.js';
 import Groups from './fixtures/Groups.svelte';
 import GroupDetached from './fixtures/GroupDetached.svelte';
+import GroupEffectChange from './fixtures/GroupEffectChange.svelte';
+import GroupEffectChangeNative from './fixtures/GroupEffectChangeNative.svelte';
 
 // `bind:group` is the one directive Svelte refuses a getter/setter pair for: it
 // works out which inputs form a group from the *text* of the expression. Its own
@@ -165,4 +167,30 @@ describe('the group action lets go', () => {
 
         expect(removed).toContain('change');
     });
+});
+
+// A `change` an effect dispatches is taken outside the effect, as Svelte takes
+// its own binding's: read in it, the target the listener writes ran the
+// effect again, a thousand times, and the cleared selection came back.
+test('a change an effect dispatches is taken once, as Svelte takes it', () => {
+    const seen = (component) => {
+        const target = document.body.appendChild(document.createElement('div'));
+        const at = (k) => target.querySelector(`[data-k="${k}"]`);
+
+        mount(component, { target });
+        flushSync();
+        at('arm').click();
+        flushSync();
+
+        const armed = [at('field').dataset.announced, at('selected').textContent];
+
+        at('clear').click();
+        flushSync();
+        target.remove();
+
+        return [...armed, at('selected').textContent, at('field').checked];
+    };
+
+    expect(seen(GroupEffectChange)).toEqual(['1', 'Atlas', '', false]);
+    expect(seen(GroupEffectChange)).toEqual(seen(GroupEffectChangeNative));
 });
