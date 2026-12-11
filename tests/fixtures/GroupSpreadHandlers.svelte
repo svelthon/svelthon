@@ -14,7 +14,22 @@ seen_after = "-"
 seen_plain_before = "-"
 seen_plain_after = "-"
 seen_ticked = "-"
+late = []
+seen_late = "-"
+enabled = False
 attrs = {"title": "Atlas"}
+late_handlers => {"onchangecapture": stop_late} if enabled else {}
+
+
+def enable():
+    global enabled
+    enabled = True
+
+
+def stop_late(event):
+    global seen_late
+    seen_late = str(len(late))
+    event.stopImmediatePropagation()
 
 
 def record_before(event):
@@ -52,9 +67,12 @@ def stop(event):
 <input data-k="plain_before" type="checkbox" value="Atlas" onchange={record_plain_before} bind:group={plain_before} />
 <input data-k="plain_after" type="checkbox" value="Atlas" bind:group={plain_after} onchangecapture={record_plain_after} />
 <input data-k="ticked" type="checkbox" value="Atlas" bind:checked={ticked} onchange={record_ticked} bind:group={checked_group} />
+<button data-enable onclick={enable}>enable</button>
+<input data-k="late" type="checkbox" value="Atlas" {**late_handlers} bind:group={late} />
 <output data-m="before">{",".join(before)}|{seen_before}</output>
 <output data-m="after">{",".join(after)}|{seen_after}</output>
 <output data-m="stopped">{",".join(stopped)}</output>
 <output data-m="plain_before">{",".join(plain_before)}|{seen_plain_before}</output>
 <output data-m="plain_after">{",".join(plain_after)}|{seen_plain_after}</output>
 <output data-m="ticked">{",".join(checked_group)}|{seen_ticked}</output>
+<output data-m="late">{",".join(late)}|{seen_late}</output>

@@ -1446,7 +1446,7 @@ export const __brycomp_pybridge = {
 
             if (led === undefined) {
                 READER_CHANGED.set(node, node.checked !== node.defaultChecked);
-                led = untrack(() => prepareGroup(node, held, true));
+                led = untrack(() => prepareGroup(node, held));
                 LED_GROUPS.set(node, led);
                 untrack(led.install);
                 led.track(held);
@@ -4221,7 +4221,7 @@ const LED_GROUPS = new WeakMap();
 // actions, where it is written, once the page has hydrated: it then keeps no
 // change of the reader's, nor one an attachment made before.
 export function group(node, given) {
-    const made = prepareGroup(node, given, false);
+    const made = prepareGroup(node, given);
 
     made.install();
 
@@ -4229,11 +4229,11 @@ export function group(node, given) {
 }
 
 // A group made ready to install, by the binding's action or by the element's
-// first attachment, which listens in the capture phase (`captured`): an
-// `onchangecapture` of the element, which Svelte installs before the
-// attachment, still runs first, as it does before Svelte's own group, and an
-// `onchange`, which Svelte delegates to the document, runs after both.
-function prepareGroup(node, given, captured) {
+// first attachment. It listens where Svelte's own group does, outside the
+// capture phase: an `onchangecapture` of the element runs before it, a spread
+// one added later included, and an `onchange`, which Svelte delegates to the
+// document, after it.
+function prepareGroup(node, given) {
     const { current, write, fielded, binding, scope, where = [], spread = false } = given;
     const boxes = node.type === 'checkbox';
     const token = groupToken(scope, binding);
@@ -4436,7 +4436,7 @@ function prepareGroup(node, given, captured) {
     // The group installed: its listener, its reset, and the model shown, or
     // the reader's change taken in.
     const install = () => {
-        node.addEventListener('change', changed, captured);
+        node.addEventListener('change', changed);
         RESETS.set(node, restored);
         watchReset();
 
@@ -4508,7 +4508,7 @@ function prepareGroup(node, given, captured) {
             show(next.current);
         },
         destroy() {
-            node.removeEventListener('change', changed, captured);
+            node.removeEventListener('change', changed);
             RESETS.delete(node);
             LED_GROUPS.delete(node);
 
