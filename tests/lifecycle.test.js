@@ -5,7 +5,7 @@ import ConditionalLifecycleHost from './fixtures/ConditionalLifecycleHost.svelte
 import BranchedLifecycle from './fixtures/BranchedLifecycle.svelte';
 import UnboundLifecycle from './fixtures/UnboundLifecycle.svelte';
 import AssignedLifecycle from './fixtures/AssignedLifecycle.svelte';
-import StarHooks from './fixtures/StarHooks.svelte';
+import ImportedHooks from './fixtures/ImportedHooks.svelte';
 import MountRebound from './fixtures/MountRebound.svelte';
 import { records, reset } from './fixtures/star_records.js';
 
@@ -122,12 +122,11 @@ describe('a hook is the value its name holds', () => {
         expect(log).toEqual(['mount', 'cleanup', 'destroy']);
     });
 
-    // Brought by `from m import *`, which binds names no statement of the
-    // component lists: the hooks were imported, and never called.
-    test('brought by `import *`: runs once, its cleanup before on_destroy', async () => {
+    // Imported from a Python module by their names.
+    test('imported from a Python module: runs once, its cleanup before on_destroy', async () => {
         reset();
 
-        const { app } = mounted(StarHooks);
+        const { app } = mounted(ImportedHooks);
 
         expect(records).toEqual(['mount']);
 

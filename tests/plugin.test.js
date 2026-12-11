@@ -1315,20 +1315,6 @@ describe('hot update invalidates the generated module too', () => {
                 })
         );
 
-        // A component's star import brings what the module binds when it runs,
-        // as Python's does, and the component's compile reads no other file: a
-        // walrus may write a name it may bring, whatever the module's
-        // `__all__`, and an edit of that module asks the component nothing.
-        test('a component writes by a walrus what its star import may bring, read off no other file', () =>
-            inRoom(async ({ at }) => {
-                const source = '<script lang="py">\nfrom provided import *\n\n\ndef set():\n    count := 7\n</script>\n<button onclick={set}>{count}</button>\n';
-
-                writeFileSync(at('Uses.svelte'), source);
-                writeFileSync(at('provided.py'), 'count = 0\n__all__ = []\n');
-
-                await expect(preprocess(source, [python()], { filename: at('Uses.svelte') })).resolves.toBeDefined();
-            }));
-
         test('and is updated when the child changed language, or its own source', () =>
             inRoom(async ({ at, compiled, asked }) => {
                 await compiled('Parent.svelte');

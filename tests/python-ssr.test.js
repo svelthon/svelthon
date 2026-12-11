@@ -62,9 +62,9 @@ import HeldScriptNamesNative from './fixtures/HeldScriptNamesNative.svelte';
 import HeldWhere from './fixtures/HeldWhere.svelte';
 import HeldWhereNative from './fixtures/HeldWhereNative.svelte';
 import { reads } from './fixtures/held_reads.js';
-import StarSnippet from './fixtures/StarSnippet.svelte';
-import StarSnippetNative from './fixtures/StarSnippetNative.svelte';
-import StarHooks from './fixtures/StarHooks.svelte';
+import ImportedSnippet from './fixtures/ImportedSnippet.svelte';
+import ImportedSnippetNative from './fixtures/ImportedSnippetNative.svelte';
+import ImportedHooks from './fixtures/ImportedHooks.svelte';
 import { records, reset } from './fixtures/star_records.js';
 import FailedScript from './fixtures/FailedScript.svelte';
 import FailedTemplate from './fixtures/FailedTemplate.svelte';
@@ -127,11 +127,11 @@ test('the server reads a held tag where it stands, as Svelte does', () => {
     expect(body).toBe(shown(HeldWhereNative));
 });
 
-// A snippet brought by `*` renders under its bare name on the server too
-// (`snippet-names.test.js`).
-test('the server renders a snippet brought by * under its bare name, as Svelte does', () => {
-    expect(shown(StarSnippet)).toContain('named');
-    expect(shown(StarSnippet)).toBe(shown(StarSnippetNative));
+// A snippet a Python module brings renders under its bare name on the server
+// too (`snippet-names.test.js`).
+test('the server renders a snippet a Python module brings under its bare name, as Svelte does', () => {
+    expect(shown(ImportedSnippet)).toContain('named');
+    expect(shown(ImportedSnippet)).toBe(shown(ImportedSnippetNative));
 });
 
 test.for([
@@ -247,11 +247,11 @@ test.for(['functions', 'destroy_only', 'assigned', 'raising', 'disabled'])(
     }
 );
 
-// And brought by `from m import *`, which binds names no statement lists.
-test('on_destroy runs when the server render closes: brought by a star import', () => {
+// And imported from a Python module by its name.
+test('on_destroy runs when the server render closes: imported from a Python module', () => {
     reset();
 
-    void render(StarHooks).body;
+    void render(ImportedHooks).body;
 
     expect(records).toEqual(['destroy']);
 });

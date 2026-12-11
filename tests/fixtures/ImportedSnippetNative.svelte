@@ -1,6 +1,6 @@
 <script>
     // The same component in Svelte, the snippet imported by its name: the
-    // witness for StarSnippet.
+    // witness for ImportedSnippet.
     import { piece } from './StarSnippetSource.svelte';
 </script>
 

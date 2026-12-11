@@ -2,8 +2,6 @@ import { test, expect, describe } from 'vitest';
 import { mount, flushSync } from './mounted.js';
 import BlockScope from './fixtures/BlockScope.svelte';
 import AssignedForms from './fixtures/AssignedForms.svelte';
-import StarImported from './fixtures/StarImported.svelte';
-import StarPlain from './fixtures/StarPlain.svelte';
 import DictViews from './fixtures/DictViews.svelte';
 import VoidNamedComponents from './fixtures/VoidNamedComponents.svelte';
 
@@ -44,42 +42,6 @@ test('a dict view kept in a name follows its dict', () => {
 
     click('change');
     expect(shown()).toEqual(['second', '[2]', "[('second', 2)]", 'second']);
-});
-
-// `from m import *` binds names no statement lists, so the compiler cannot
-// give them a signal: the runtime gives each its accessor as the import binds
-// it, and a list imported this way repaints what reads it, as one imported by
-// name does. A function among them is still the module's.
-test('a name a star import binds follows the DOM', () => {
-    const target = document.body.appendChild(document.createElement('div'));
-
-    mount(StarImported, { target });
-    flushSync();
-
-    const at = (k) => target.querySelector(`[data-k="${k}"]`).textContent;
-    const before = Number(at('rows'));
-
-    target.querySelector('button').click();
-    flushSync();
-
-    expect([Number(at('rows')), at('label')]).toEqual([before + 1, 'from the module']);
-});
-
-// And from a module with no `__all__`, which hands over every name that does
-// not start with an underscore, as CPython's `import *` does.
-test('a star import of a module with no __all__ takes its public names', () => {
-    const target = document.body.appendChild(document.createElement('div'));
-
-    mount(StarPlain, { target });
-    flushSync();
-
-    const at = (k) => target.querySelector(`[data-k="${k}"]`).textContent;
-    const before = Number(at('rows'));
-
-    target.querySelector('button').click();
-    flushSync();
-
-    expect([Number(at('rows')), at('label'), at('hidden')]).toEqual([before + 1, 'from the module', 'False']);
 });
 
 // A `for` target, a `with … as`, a `match` capture and an import bind a name of

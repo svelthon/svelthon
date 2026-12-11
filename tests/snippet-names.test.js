@@ -8,8 +8,8 @@ import SnippetNames from './fixtures/SnippetNames.svelte';
 import SnippetAcrossStyle from './fixtures/SnippetAcrossStyle.svelte';
 import SnippetAfterOmittedClose from './fixtures/warned/SnippetAfterOmittedClose.svelte';
 import SnippetAfterOmittedCloseNative from './fixtures/warned/SnippetAfterOmittedCloseNative.svelte';
-import StarSnippet from './fixtures/StarSnippet.svelte';
-import StarSnippetNative from './fixtures/StarSnippetNative.svelte';
+import ImportedSnippet from './fixtures/ImportedSnippet.svelte';
+import ImportedSnippetNative from './fixtures/ImportedSnippetNative.svelte';
 
 // A `<style>` between a snippet's use and its declaration does not cut the
 // scope: Svelte hoists the snippet across the component. The
@@ -44,11 +44,10 @@ test('a snippet declared after an element closed for it is the one used above it
 });
 
 // A snippet rendered by a bare name is the one Python holds under that name,
-// as `{@render (piece)()}` always was: a `from m import *` brings it with no
-// JavaScript variable of the component's, which the render read and did not
-// find, `piece is not defined`. The witness imports the same snippet by name
-// in Svelte. The server's half is in `python-ssr.test.js`.
-test('a snippet brought by * renders under its bare name, as Svelte renders it', () => {
+// as `{@render (piece)()}` always was, one a Python module brings among them.
+// The witness imports the same snippet by name in Svelte. The server's half is
+// in `python-ssr.test.js`.
+test('a snippet a Python module brings renders under its bare name, as Svelte renders it', () => {
     const read = (component) => {
         const target = document.body.appendChild(document.createElement('div'));
 
@@ -61,8 +60,8 @@ test('a snippet brought by * renders under its bare name, as Svelte renders it',
         return seen;
     };
 
-    expect(read(StarSnippet)).toEqual(['named', 'optional']);
-    expect(read(StarSnippet)).toEqual(read(StarSnippetNative));
+    expect(read(ImportedSnippet)).toEqual(['named', 'optional']);
+    expect(read(ImportedSnippet)).toEqual(read(ImportedSnippetNative));
 });
 
 // A snippet is a value, which is what makes it more than the slot it replaced:

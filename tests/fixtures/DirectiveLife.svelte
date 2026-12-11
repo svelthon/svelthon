@@ -1,7 +1,6 @@
 <script lang="py">
-# Every name reached through `import *`, which binds names nothing can list
-# before the module runs.
-from directive_life import *
+# Every name reached through an import of the module.
+from directive_life import business, measured, leased
 
 value = 0.5
 
@@ -12,6 +11,5 @@ def bump():
 </script>
 
 <button data-k="bump" onclick={bump}>bump</button>
-<p data-k="star" use:measured={0.5}>not yet</p>
 <p data-k="record" use:business.measured={0.5}>not yet</p>
 <p data-k="lease" use:leased={value}>not yet</p>

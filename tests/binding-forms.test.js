@@ -22,7 +22,6 @@
 // The table below is the point of the file: it is the language's list, not the
 // compiler's, so a form the compiler learns to miss again turns it red.
 import { test, expect, describe } from 'vitest';
-import { parse } from 'svelte/compiler';
 
 import { bind } from '../src/lib/bridge.js';
 import { compile } from '../src/lib/compile.js';
@@ -109,23 +108,17 @@ describe('and the ones that bind a value become a signal', () => {
         expect(signals('class thing:\n    pass\n')).not.toContain('thing');
     });
 
-    // `*` names nothing, so it must not become a binding of its own: the script
-    // still parses.
-    test('a star import declares no name of its own', () => {
-        const emitted = script('from browser import *\n');
-
-        expect(emitted).not.toMatch(/\$state\.raw[^;]*\*|let \*|'\*'/);
-        expect(() => parse(`<script>${emitted}</script>`)).not.toThrow();
-    });
-
-    // The names it binds get their accessors at run time, unsubscribed with the
-    // component's own list, which the generated code hands over.
-    test('and hands the runtime the list its names unsubscribe with', () => {
-        const emitted = script('from browser import *\n');
-
-        expect(emitted).toContain("Object.defineProperty(__brycomp_proto, '$bryntimeStarred', { value: { owner: __brycomp_subs } });");
-        expect(emitted).toContain('const __brycomp_subs = [];');
-        expect(emitted).toContain('__brycomp_unsubscribe(__brycomp_subs)');
+    // A star import binds its names only once it has run, and the compile
+    // decides what each name of the script is before: refused in a component's
+    // script as in a route, with what to write. A `.py` and a `.svelte.py` are
+    // Python, and keep it.
+    test('a star import is refused in a component, and kept in a .py', () => {
+        expect(() => script('x = 1\nfrom browser import *\n')).toThrow(
+            "`from browser import *` in a component's script: a star import binds its names only once it has run, and the compile decides what each name of the script is before. Import the names, `from browser import …` (src/P.svelte:2)"
+        );
+        for (const options of [{ plain: true }, { store: true }]) {
+            expect(() => compile('from browser import *\n', 'p', 'src/p.py', options)).not.toThrow();
+        }
     });
 
     test.for([

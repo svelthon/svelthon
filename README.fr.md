@@ -841,7 +841,8 @@ loaders import load`, `ssr = False`, `handle = sequence(first, second)`, un
 `transport` qu'amène `__js__`. SvelteKit lit ces noms avant que le module
 s'exécute : un import étoilé, qui ne lie ses noms qu'une fois exécuté, y est
 donc refusé, avec le conseil d'importer les noms, comme PEP 8 le recommande de
-toute façon ; celui d'un composant s'exécute comme Python l'exécute.
+toute façon. Il l'est aussi dans le script d'un composant, dont la compilation
+lit les noms avant qu'il s'exécute ; un `.py` et un `.svelte.py` le gardent.
 
 Un nom exporté est vivant, comme un `export let` de JavaScript : relié par le
 module, il se lit à sa nouvelle valeur, une fonction devenue nombre comme ce
@@ -1761,7 +1762,7 @@ parsing, que seul le compilateur charge ; le README de Bryntime en donne le poid
 
 ## État
 
-Validé par `npm test`, 2 288 tests écrits (vitest en compte plus, un par
+Validé par `npm test`, 2 282 tests écrits (vitest en compte plus, un par
 rangée d'un `test.for`), aucun échec attendu :
 
 - réactivité de bout en bout, et quels chemins d'écriture propagent ;

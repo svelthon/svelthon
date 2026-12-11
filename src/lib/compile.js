@@ -386,6 +386,28 @@ function starImports(body) {
     return found;
 }
 
+// A star import in a component's script is refused, as in a route, saying
+// what to write: it binds its names only once it has run, and the compile
+// decides what each name of the script is before, what `:=` writes among
+// them, as PEP 8 warns ("wildcard imports should be avoided"). A `.py` and a
+// `.svelte.py` are Python, and keep it.
+function refuseComponentStar(body, source, lineOffset) {
+    const [star] = starImports(body);
+
+    if (star === undefined) return;
+
+    const module = `${'.'.repeat(star.level ?? 0)}${star.module ?? ''}`;
+    const line = star.lineno + lineOffset;
+
+    throw refuse(
+        `svelthon — \`from ${module} import *\` in a component's script: a star import binds its names only once it has ` +
+            `run, and the compile decides what each name of the script is before. Import the names, ` +
+            `\`from ${module} import …\` (${source}:${line})`,
+        source,
+        line
+    );
+}
+
 // What the module reads as globals and nothing gives it: no statement binds it,
 // and it is no builtin, no name Svelthon publishes, none of the compiler's and
 // none JavaScript forbids. Asked of the builtins' own names: `constructor` is on
@@ -855,9 +877,9 @@ function privateName(name, table, block) {
 // whose state lives in the component's function, stands for `nonlocal`. Python
 // refuses a walrus standing alone, so no meaning of Python's changes. It is
 // handed on between parentheses, `(count := (count + 1))`, which
-// `declareWalrusGlobals` declares `global`; a name only a star import may
-// bring, or a JavaScript import, is written through the namespace, as the
-// markup's `:=` writes it (`__brycomp_assign`). A parameter, which Python
+// `declareWalrusGlobals` declares `global`; a JavaScript import is written
+// through the namespace, as the markup's `:=` writes it (`__brycomp_assign`),
+// and refused there. A parameter, which Python
 // refuses to make global, is refused. Where the name is resolved is Python's
 // answer, its symbol table, asked of the text with each walrus reading its name
 // instead. In a `.py`, the walrus is Python's. The same lines.
@@ -956,9 +978,9 @@ function takeWalruses(src, where, lineOffset, allowed, theirs) {
     const bound = moduleBinds(table);
     const imported = new Set([...theirs].map(pythonName));
     const edits = [];
-    // A star import may bring any name, which Python knows only once the import
-    // has run: a component's runs it as Python does, reading no other file.
-    const starred = starImports(table.ast.body).length > 0;
+
+    // Said before a name it may have brought is told nothing binds it.
+    refuseComponentStar(table.ast.body, where, lineOffset);
 
     found.forEach((one, index) => {
         const { name, start, sign } = one;
@@ -991,14 +1013,13 @@ function takeWalruses(src, where, lineOffset, allowed, theirs) {
 
         // A JavaScript import is refused as the markup's write of one is
         // (`refuseImportWrites`).
-        if (!starred && !bound.has(python) && !imported.has(python)) {
+        if (!bound.has(python) && !imported.has(python)) {
             fail(`nothing in the script binds \`${name}\`, which \`${name} :=\` would write; bind it at the top level of the script, \`${name} = …\``);
         }
 
         // Between parentheses, a walrus the tree declares `global`
-        // (`declareWalrusGlobals`); a name only a star import may bring, or a
-        // JavaScript import, through the namespace, which knows it once the
-        // import has run.
+        // (`declareWalrusGlobals`); a JavaScript import through the namespace,
+        // where its write is refused.
         edits.push(...(bound.has(python) ? grouped(one) : toComponent(one, python)));
     });
 
@@ -1685,12 +1706,8 @@ const WRITES = /^__brycomp_expr_set_/;
 // A helper takes no name the author's script or JavaScript already gives the
 // module (`foreign`): `importjs {host}` is the author's `host`, which the helper
 // would replace, and would write a `$host()` a component may not hold.
-const injectable = (one, { declared, foreign = [], names, starred, element }, component) =>
-    (component || !one.component) &&
-    !declared.includes(one.name) &&
-    !foreign.includes(one.name) &&
-    (!one.whenRead || names.has(one.name)) &&
-    (!one.element || element || !starred);
+const injectable = (one, { declared, foreign = [], names }, component) =>
+    (component || !one.component) && !declared.includes(one.name) && !foreign.includes(one.name) && (!one.whenRead || names.has(one.name));
 
 // A locked name is Svelthon's own word (`HOST.reserved`), refused by Brycomp.
 // The compiler's own prefix (Brycomp's `COMPILER_PREFIX`, `__brycomp_`) starts
@@ -3684,6 +3701,7 @@ function compile(
 
     ({ src } = compiled);
 
+    if (component) refuseComponentStar(root._ast.body, source, lineOffset);
     if (component) refuseTemplateWalrus(root._ast, table, source, exprLines);
     refuseNamespaceWrites(root._ast, table, source, exprLines, lineOffset);
     refuseImportWrites(root._ast, jsImported, source, exprLines, lineOffset);

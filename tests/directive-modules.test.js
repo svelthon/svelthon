@@ -140,12 +140,6 @@ describe('a directive reaching further', () => {
         return { instance, at: (k) => target.querySelector(`[data-k="${k}"]`) };
     };
 
-    // `import *` binds names the compiler cannot list: the directive had no
-    // JavaScript name and the component died at mount.
-    test('finds a name an import * bound', () => {
-        expect(setup().at('star').textContent).toBe('0.50');
-    });
-
     // A JavaScript record with an `ob_type` field is data. It was taken for a
     // Python object, the engine read the string as a class, and the mount
     // failed; its method keeps JavaScript's own number.

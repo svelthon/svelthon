@@ -813,8 +813,9 @@ hook, whatever binds them: `load = make_loader("pep")`, `from loaders import
 load`, `ssr = False`, `handle = sequence(first, second)`, a `transport` that
 `__js__` brings. SvelteKit reads those names before the module runs, so a star
 import, which binds its names only once it has run, is refused there, saying
-to import the names, as PEP 8 advises anyway; a component's runs as Python
-runs it.
+to import the names, as PEP 8 advises anyway. So it is in a component's
+script, whose names the compile reads before it runs; a `.py` and a
+`.svelte.py` keep it.
 
 An exported name is live, as a JavaScript `export let` is: rebound by the
 module, it reads as its new value, a function made a number as that number, and
@@ -1727,7 +1728,7 @@ library at all.
 
 ## Status
 
-Validated by `npm test`, 2 288 tests as written (vitest reports more, one per
+Validated by `npm test`, 2 282 tests as written (vitest reports more, one per
 row of a `test.for`), none expected to fail:
 
 - end-to-end reactivity, and which write paths propagate;

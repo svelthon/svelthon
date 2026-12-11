@@ -9,7 +9,6 @@ import { mount } from './mounted.js';
 import { compile } from '../src/lib/compile.js';
 import WalrusForms from './fixtures/WalrusForms.svelte';
 import WalrusGlobal from './fixtures/WalrusGlobal.svelte';
-import WalrusStar from './fixtures/WalrusStar.svelte';
 import WalrusImportTemporary from './fixtures/WalrusImportTemporary.svelte';
 
 const click = (target, selector) => {
@@ -58,23 +57,6 @@ test('a walrus standing alone writes the name a read finds, in each form', async
     seen.push(read('opened'));
 
     expect(seen).toEqual(['0', 'yes', '2', '[2, 4]', '10', "['noted']", '2', 'AAA', 'AAA', '(1, 2)|tuple', 'sent', '4', '4', 'True']);
-
-    // A name a star import binds, which Python knows once the import has run:
-    // the walrus was refused as writing a name nothing binds, `global` or not.
-    const starred = document.body.appendChild(document.createElement('div'));
-    const count = () => starred.querySelector('p[data-k="count"]').textContent;
-
-    mount(WalrusStar, { target: starred });
-    flushSync();
-
-    const counted = [count()];
-
-    click(starred, 'button[data-k="add"]');
-    counted.push(count());
-    click(starred, 'button[data-k="declared"]');
-    counted.push(count());
-
-    expect(counted).toEqual(['3', '4', '5']);
 
     // A private name in a method mangled as Python mangles it, refused where it
     // is a parameter: the walrus wrote the component's `__count` past the
