@@ -67,8 +67,9 @@ test('an attachment a spread brings runs after the group binds, as in Svelte', a
 // listened to later it was lost. Beside an action of the author's, Svelte
 // installs its group among the actions, after the spread's attachments, and
 // shows its model over their tick, which read as the reader's filled it. And
-// an `on:change` beside the group hears the `change` an attachment sends, as
-// Svelte installs it with the template, where an action of ours put it off.
+// an `onchangecapture` beside the group hears the `change` an attachment
+// sends, as Svelte installs it with the template, where an action of ours put
+// it off.
 test('a group follows and listens from its install, as in Svelte', async () => {
     const native = await run(GroupSpreadAttachNative);
 

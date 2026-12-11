@@ -1019,15 +1019,14 @@ describe('the attribute pass', () => {
         expect(() => rewrite('<b title="y"let:a={x}>x</b>')).toThrow(/Svelte 4 slot syntax/);
     });
 
-    // Svelte accepts `on:click= {foo}`, and its own parser fixture
-    // `attribute-with-whitespace` is that line. The attribute was read off what
+    // Svelte accepts a space after the `=`, and its own parser fixture
+    // `attribute-with-whitespace` is such a line. The attribute was read off what
     // had been written with a pattern anchored at `=`, so a space meant nothing
     // matched: every rule was skipped and the value fell through to the
     // shorthand expansion, which wrote `title= x={…}`. Svelte then answered
     // `Expected token >` about a token the author never typed.
     test.for([
         ['a handler', '<b onclick= {go}>x</b>', /onclick= \{function \(\.\.\.\$\$args\) \{ __brycomp_event\(/],
-        ['the colon spelling', '<b on:click= {go}>x</b>', /on:click= \{function \(\.\.\.\$\$args\) \{ __brycomp_event\(/],
         ['a binding', '<input bind:value= {x}>', /bind:value= \{__brycomp_pybridge\.boundRead\(\(\) =>/],
         ['a class', '<b class:on= {x}>x</b>', read('class:on= \\{', '\\}')],
         ['a plain attribute', '<b title= {x}>x</b>', read('title= \\{', '\\}')]
@@ -1116,23 +1115,6 @@ describe('the attribute pass', () => {
 
         expect(rewrite('<input bind:group={choix}>').out).toMatch(action);
         expect(rewrite('<input bind:group>').out).toMatch(action);
-    });
-
-    // An `on:change` written before a group's binding captures, as the group
-    // does, and so stays ahead of it, as Svelte installs its own group after
-    // it; forwarded or with modifiers alike. Not one written after it, one
-    // that captures already, nor one beside an action of the author's, where
-    // the group is an action among Svelte's handlers.
-    test('an on:change written before a group binding captures, and no other', () => {
-        const out = (tag) => rewrite(tag).out;
-
-        expect(out('<input on:change bind:group={choix}>')).toContain('on:change|capture ');
-        expect(out('<input on:change|once={h} bind:group={choix}>')).toContain('on:change|once|capture=');
-        expect(out('<input on:change={h} bind:group>')).toContain('on:change|capture=');
-        expect(out('<input bind:group={choix} on:change={h}>')).not.toContain('|capture');
-        expect(out('<input on:change|capture={h} bind:group={choix}>')).not.toContain('|capture|capture');
-        expect(out('<input use:act on:change={h} bind:group={choix}>')).not.toContain('|capture');
-        expect(out('<input on:input={h} bind:group={choix}>')).not.toContain('|capture');
     });
 
     // `<mfenced>`, which MathML Core left out and no browser draws, the one
@@ -1409,6 +1391,21 @@ describe('an unknown construct is refused, never passed through', () => {
         for (const markup of ['{#each rows as n}{@let a = n}{/each}', '{#each rows as n}{@var a = n}{/each}']) {
             expect(() => rewrite(markup)).toThrow(/is not a tag Svelthon knows/);
         }
+    });
+
+    // Svelte's legacy event directive, which Svelte 5 deprecates, is refused
+    // with the event attribute that replaces it, on an element and on a
+    // component, with a value or forwarded bare, modifiers said as the handler's.
+    test.for([
+        ['<button on:click={go}>go</button>', 'onclick={…}', false],
+        ['<input type="checkbox" on:change|capture={seen} bind:group={rows} />', 'onchangecapture={…}', false],
+        ['<form on:submit|preventDefault={send}></form>', 'onsubmit={…}', true],
+        ['<Child on:picked={take} />', 'onpicked={…}', false],
+        ['<button on:click>forwarded</button>', 'onclick={…}', false]
+    ])('%s is refused with the event attribute', ([markup, attribute, modified]) => {
+        expect(() => rewrite(markup)).toThrow(/is Svelte's legacy event directive, which Svelte 5 deprecates/);
+        expect(() => rewrite(markup)).toThrow(`the event attribute, \`${attribute}\``);
+        if (modified) expect(() => rewrite(markup)).toThrow('event.preventDefault()');
     });
 
     // And one that takes a value apart, which Svelthon declares one name at a

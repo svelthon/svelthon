@@ -42,8 +42,7 @@
 <input data-k="announced" type="checkbox" value="Atlas" {...announcing} bind:group={announced} />
 <input data-k="announced_late" type="checkbox" value="Atlas" bind:group={announced_late} {...announcing} />
 <input data-k="acted" type="checkbox" value="Atlas" {...local} use:noop bind:group={acted} />
-<!-- svelte-ignore event_directive_deprecated -->
-<input data-k="heard" type="checkbox" value="Atlas" {...announcing} on:change={hear} bind:group={heard_group} />
+<input data-k="heard" type="checkbox" value="Atlas" {...announcing} onchangecapture={hear} bind:group={heard_group} />
 <output data-m="spread_early">{spread_early.join(',')}</output>
 <output data-m="spread_late">{spread_late.join(',')}</output>
 <output data-m="dict_early">{dict_early.join(',')}</output>

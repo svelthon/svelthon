@@ -1,15 +1,19 @@
 <script lang="py">
-# Groups beside an `on:change` handler written before the binding or after
-# it, one of them stopping the event, with a spread and without one.
+# Groups beside a `change` handler, delegated (`onchange`) or in the capture
+# phase (`onchangecapture`), one of them stopping the event, with a spread and
+# without one, and one beside `bind:checked`.
 before = []
 after = []
 stopped = []
 plain_before = []
 plain_after = []
+checked_group = []
+ticked = False
 seen_before = "-"
 seen_after = "-"
 seen_plain_before = "-"
 seen_plain_after = "-"
+seen_ticked = "-"
 attrs = {"title": "Atlas"}
 
 
@@ -33,22 +37,24 @@ def record_plain_after(event):
     seen_plain_after = str(len(plain_after))
 
 
+def record_ticked(event):
+    global seen_ticked
+    seen_ticked = "yes" if ticked else "no"
+
+
 def stop(event):
     event.stopImmediatePropagation()
 </script>
 
-<!-- svelte-ignore event_directive_deprecated -->
-<input data-k="before" type="checkbox" value="Atlas" {**attrs} on:change={record_before} bind:group={before} />
-<!-- svelte-ignore event_directive_deprecated -->
-<input data-k="after" type="checkbox" value="Atlas" {**attrs} bind:group={after} on:change={record_after} />
-<!-- svelte-ignore event_directive_deprecated -->
-<input data-k="stopped" type="checkbox" value="Atlas" {**attrs} on:change={stop} bind:group={stopped} />
-<!-- svelte-ignore event_directive_deprecated -->
-<input data-k="plain_before" type="checkbox" value="Atlas" on:change|stopPropagation={record_plain_before} bind:group={plain_before} />
-<!-- svelte-ignore event_directive_deprecated -->
-<input data-k="plain_after" type="checkbox" value="Atlas" bind:group={plain_after} on:change={record_plain_after} />
+<input data-k="before" type="checkbox" value="Atlas" {**attrs} onchange={record_before} bind:group={before} />
+<input data-k="after" type="checkbox" value="Atlas" {**attrs} bind:group={after} onchangecapture={record_after} />
+<input data-k="stopped" type="checkbox" value="Atlas" {**attrs} onchangecapture={stop} bind:group={stopped} />
+<input data-k="plain_before" type="checkbox" value="Atlas" onchange={record_plain_before} bind:group={plain_before} />
+<input data-k="plain_after" type="checkbox" value="Atlas" bind:group={plain_after} onchangecapture={record_plain_after} />
+<input data-k="ticked" type="checkbox" value="Atlas" bind:checked={ticked} onchange={record_ticked} bind:group={checked_group} />
 <output data-m="before">{",".join(before)}|{seen_before}</output>
 <output data-m="after">{",".join(after)}|{seen_after}</output>
 <output data-m="stopped">{",".join(stopped)}</output>
 <output data-m="plain_before">{",".join(plain_before)}|{seen_plain_before}</output>
 <output data-m="plain_after">{",".join(plain_after)}|{seen_plain_after}</output>
+<output data-m="ticked">{",".join(checked_group)}|{seen_ticked}</output>

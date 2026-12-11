@@ -1,15 +1,14 @@
-// A group listens among the element's handlers in the order they are written,
-// as Svelte's own group does, beside a spread or not, a handler's modifiers
-// kept: an `on:change` written before the binding reads the model before the
-// click is written, and can stop it; one written after reads it written.
-// Installed ahead of the spread's attachments, the group listened ahead of
-// every handler. The witness is the same component in Svelte.
+// A group listens among the element's handlers as Svelte's own group does,
+// beside a spread or not: an `onchangecapture` reads the model before the click
+// is written, and can stop it; an `onchange`, which Svelte delegates, reads it
+// written, and the boolean of a `bind:checked` beside it too. The witness is the
+// same component in Svelte.
 import { test, expect } from 'vitest';
 import { mount, flushSync } from './mounted.js';
 import GroupSpreadHandlers from './fixtures/GroupSpreadHandlers.svelte';
 import GroupSpreadHandlersNative from './fixtures/GroupSpreadHandlersNative.svelte';
 
-const KEYS = ['before', 'after', 'stopped', 'plain_before', 'plain_after'];
+const KEYS = ['before', 'after', 'stopped', 'plain_before', 'plain_after', 'ticked'];
 
 const settled = async () => {
     flushSync();
@@ -32,9 +31,9 @@ const clicked = async (Component) => {
     return seen;
 };
 
-test('a group listens in the order its handlers are written, as in Svelte', async () => {
+test('a group listens among its handlers as in Svelte', async () => {
     const native = await clicked(GroupSpreadHandlersNative);
 
-    expect(native).toEqual(['Atlas|0', 'Atlas|1', '', 'Atlas|0', 'Atlas|1']);
+    expect(native).toEqual(['Atlas|1', 'Atlas|0', '', 'Atlas|1', 'Atlas|0', 'Atlas|yes']);
     expect(await clicked(GroupSpreadHandlers)).toEqual(native);
 });

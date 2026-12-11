@@ -4229,10 +4229,10 @@ export function group(node, given) {
 }
 
 // A group made ready to install, by the binding's action or by the element's
-// first attachment, which listens in the capture phase (`captured`): ahead of
-// the handlers written after the binding, which Svelte installed before it, as
-// Svelte's own group is installed before them; the `on:change` written before
-// it is made to capture too, by the markup pass, and so stays ahead of it.
+// first attachment, which listens in the capture phase (`captured`): an
+// `onchangecapture` of the element, which Svelte installs before the
+// attachment, still runs first, as it does before Svelte's own group, and an
+// `onchange`, which Svelte delegates to the document, runs after both.
 function prepareGroup(node, given, captured) {
     const { current, write, fielded, binding, scope, where = [], spread = false } = given;
     const boxes = node.type === 'checkbox';

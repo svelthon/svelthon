@@ -60,8 +60,7 @@ announcing = {createAttachmentKey(): announce}
 <input data-k="announced" type="checkbox" value="Atlas" {**announcing} bind:group={announced} />
 <input data-k="announced_late" type="checkbox" value="Atlas" bind:group={announced_late} {**announcing} />
 <input data-k="acted" type="checkbox" value="Atlas" {**local} use:noop bind:group={acted} />
-<!-- svelte-ignore event_directive_deprecated -->
-<input data-k="heard" type="checkbox" value="Atlas" {**announcing} on:change={hear} bind:group={heard_group} />
+<input data-k="heard" type="checkbox" value="Atlas" {**announcing} onchangecapture={hear} bind:group={heard_group} />
 <output data-m="spread_early">{",".join(spread_early)}</output>
 <output data-m="spread_late">{",".join(spread_late)}</output>
 <output data-m="dict_early">{",".join(dict_early)}</output>

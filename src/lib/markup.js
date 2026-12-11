@@ -4075,14 +4075,24 @@ function walk(markup, collect, onPython, seed, record, where, indexed) {
     // Whether the author wrote an action on the tag.
     const actioned = (one) => (one.actioned ??= [...tagNames(markup, one.start)].some((name) => name.startsWith('use:')));
 
-    // An `on:change` written before a group's binding on a tag with no action
-    // of the author's, where its name ends in the output, and whether it
-    // captures already: made to capture, it stays ahead of the group, which
-    // captures (`groupAttach`), as Svelte installs its own group after it.
-    const changeHandler = (name, at) => {
-        if (tag === null || tag.grouped || !/^on:change(\||$)/.test(name)) return;
-        if (!tagNames(markup, tag.start).has('bind:group') || actioned(tag)) return;
-        if (!name.split('|').includes('capture')) (tag.changes ??= []).push(at);
+    // Svelte's legacy event directive, `on:change`, which Svelte 5 deprecates
+    // (`event_directive_deprecated`): Svelthon starts from Svelte 5 and takes
+    // the event attribute that replaces it, as it refuses `{@const}`.
+    const legacyEvent = (name) => {
+        if (!name.startsWith('on:')) return;
+
+        const [directive, ...modifiers] = name.split('|');
+        const attribute = `on${directive.slice(3)}${modifiers.includes('capture') ? 'capture' : ''}`;
+        const others = modifiers.some((one) => one !== 'capture');
+
+        throw refuse(
+            new SyntaxError(
+                `svelthon — \`${name}\` is Svelte's legacy event directive, which Svelte 5 deprecates: Svelthon takes ` +
+                    `the event attribute, \`${attribute}={…}\`` +
+                    (others ? ', and the handler does what a modifier did, `event.preventDefault()` or `event.stopPropagation()`' : '') +
+                    said()
+            )
+        );
     };
 
     const groupAction = (expr) => {
@@ -4885,7 +4895,7 @@ function walk(markup, collect, onPython, seed, record, where, indexed) {
                             }
                             out += `{${boundPair(attribute[1], inner)}}`;
                         } else {
-                            changeHandler(attribute[1], out.length - attribute[0].length + attribute[1].length);
+                            legacyEvent(attribute[1]);
                             out += attributeValue(attribute[1], inner);
                         }
                     } else if (glued) {
@@ -5067,7 +5077,7 @@ function walk(markup, collect, onPython, seed, record, where, indexed) {
                 const bare = begins(word) ? word[1] : undefined;
 
                 if (bare !== undefined && LET_DIRECTIVE.test(bare)) refuseLet(bare);
-                if (bare !== undefined && !equalsAhead(index)) changeHandler(bare, out.length);
+                if (bare !== undefined) legacyEvent(bare);
 
                 const shorthand = text.match(SHORTHAND);
                 const short = begins(shorthand) && !equalsAhead(index) ? shorthand : null;
@@ -5097,13 +5107,6 @@ function walk(markup, collect, onPython, seed, record, where, indexed) {
                         out += `={${boundPair(short[1], name)}}`;
                     }
                 }
-            }
-
-            // The `on:change` handlers written before a group's binding
-            // (`changeHandler`), once the tag's last shorthand is read, a
-            // `bind:group>` among them.
-            if (ended && tag?.grouped) {
-                for (const at of tag.changes ?? []) edits.push({ at, text: '|capture' });
             }
 
             // The tag ends only now, its last shorthand having been read
