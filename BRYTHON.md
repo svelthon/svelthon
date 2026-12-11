@@ -31,6 +31,7 @@ Verified against the engine Bryvend ships, `$B.version_info == [3, 14, 0]`.
 | `$B.ast.Name`, `$B.ast.Constant`, a node's `constructor.$name` and `constructor._fields` | how the markup reads a binding's target, parsed in `'eval'` mode: a `Name`, parentheses or none, is a bare name, and the tree, its fields without positions and a constant by its class (`$B.class_name`) and `repr` (`$B.builtins.repr`), is what makes two spellings one group |
 | `$B.raise_error_known_location(type, filename, lineno, col_offset, end_lineno, end_col_offset, line, message)` | raises a Python `SyntaxError` at a node, as Python's own scopes raise theirs, for a walrus the script writes on a parameter, or where the write through the namespace would pass a read by |
 | `$B.builtins.SyntaxError` | the class that refusal raises |
+| `$B.$isinstance(error, $B.builtins.SyntaxError)`, `$B.$getattr(error, 'msg')` | what Python's scopes refuse of a handler's walrus as written, told in Python's words |
 | `$B.unindent(src)` | Brython's own, the one it already runs on every `<script type="text/python">`; it hands the source back untouched as soon as one non-blank line starts at column zero |
 
 Token type codes read off the tokenizer: `NAME 1`, `NUMBER 2`, `STRING 3`,

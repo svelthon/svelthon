@@ -14,6 +14,7 @@ import {
     pythonName,
     sameName,
     targetTree,
+    symbolTable,
     freeNames,
     callsAnything,
     handedLate,
@@ -2573,6 +2574,63 @@ const targetKey = (expr) => {
 // every `__brycomp_name` this file holds, prose included, and asks the compiler to
 // define it.
 
+// What Python's scopes refuse of a handler's walruses on a name, in Python's
+// words, one on a comprehension's own variable among them: rewritten into a
+// write through the namespace (`walrus()`), Python never saw the walrus, and
+// the click wrote the component's name. Asked of the handler as it compiles,
+// each such write made the walrus it was again: the author's text holds a write
+// to an attribute or a key, which is no Python, and asked of it, Python said
+// nothing of the rest. That write is undone too, its receiver, key and value
+// read where the author wrote them: the lambda `walrus()` hands the value to
+// held a walrus of the receiver or the key in a scope of its own, which a
+// comprehension's variable does not reach. Null where Python takes it, or where
+// the text is no Python, which the compile tells.
+function pythonRefusal(rewritten) {
+    const $B = globalThis.__BRYTHON__;
+    const ast = $B.ast;
+    let tree;
+
+    try {
+        tree = $B._PyPegen.run_parser(new $B.Parser(`(${rewritten}\n)\n`, '<handler>', 'file'));
+    } catch {
+        return null;
+    }
+
+    const placed = (node, from) => Object.assign(node, { lineno: from.lineno, col_offset: from.col_offset, end_lineno: from.end_lineno, end_col_offset: from.end_col_offset });
+    const seen = new WeakSet();
+    const restore = (node) => {
+        if (node === null || typeof node !== 'object' || node instanceof ast.Constant || seen.has(node)) return node;
+        seen.add(node);
+        if (Array.isArray(node)) return node.map(restore);
+        for (const key of Object.keys(node)) {
+            if (key !== 'parent' && !key.startsWith('$') && node[key] !== null && typeof node[key] === 'object') node[key] = restore(node[key]);
+        }
+
+        const [name, value] = node instanceof ast.Call && node.func instanceof ast.Name && node.func.id === CALLS.assign ? node.args : [];
+
+        if (name instanceof ast.Constant) return placed(new ast.NamedExpr(placed(new ast.Name(name.value, new ast.Store()), name), value), node);
+
+        // `(lambda __brycomp_given: __brycomp_setattr(receiver, key,
+        // __brycomp_given))((value))`, as `__brycomp_setattr(receiver, key, value)`.
+        const handed = node instanceof ast.Call && node.func instanceof ast.Lambda ? node.func : null;
+        const write = handed?.body;
+        const given = handed?.args.args.length === 1 && handed.args.args[0].arg === '__brycomp_given';
+        const written = write instanceof ast.Call && write.func instanceof ast.Name && [CALLS.setattr, CALLS.setitem].includes(write.func.id);
+
+        return given && written ? placed(new ast.Call(write.func, [write.args[0], write.args[1], node.args[0]], []), node) : node;
+    };
+
+    tree.body = restore(tree.body);
+
+    try {
+        symbolTable(tree, '<handler>');
+    } catch (error) {
+        return $B.$isinstance(error, $B.builtins.SyntaxError) ? String($B.$getattr(error, 'msg')) : null;
+    }
+
+    return null;
+}
+
 // The names `walrus()` writes for the plain form, read back so that a write
 // aimed at a markup name can be refused rather than sent to the wrong scope:
 // the first argument of each call to `__brycomp_assign`, off the tree of what it
@@ -4377,6 +4435,10 @@ function walk(markup, collect, onPython, seed, record, where, indexed) {
     // missing is the ability to *write* a markup name from a handler, and none
     // of the 889 components of the corpus asks for it.
     const refuseMarkupWalrus = (rewritten, source) => {
+        const refused = source.includes(':=') ? pythonRefusal(rewritten) : null;
+
+        if (refused !== null) throw refuse(new SyntaxError(`svelthon — ${refused}${said()}`));
+
         for (const { name, parameter } of assignedNames(rewritten)) {
             if (parameter) {
                 throw refuse(

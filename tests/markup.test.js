@@ -1408,6 +1408,35 @@ describe('an unknown construct is refused, never passed through', () => {
         expect(() => rewrite('<button onclick={lambda opened: (lambda shown=(opened := 5): shown)()}>b</button>')).toThrow(/a parameter of the lambda around it/);
     });
 
+    // What Python refuses of the walrus as written, it says: rewritten first,
+    // a walrus on a comprehension's own variable wrote the component's name.
+    test('a := Python refuses in a handler is refused in its words', () => {
+        expect(() => rewrite('<button onclick={lambda: [(count := count + 1) for count in (5, 6)]}>b</button>')).toThrow(
+            /assignment expression cannot rebind comprehension iteration variable 'count'/
+        );
+        expect(() => rewrite('<button onclick={lambda: [x for x in (count := (1, 2))]}>b</button>')).toThrow(/comprehension iterable expression/);
+        expect(() => rewrite('<button onclick={lambda: [(count := count + choice) for choice in (5, 6)]}>b</button>')).not.toThrow();
+        // Beside a write to an attribute or a key, which is no Python: asked
+        // of the author's text, Python said nothing of the rest.
+        for (const write of ['(panel.status := "Ready")', '(panel["status"] := "Ready")']) {
+            expect(() => rewrite(`<button onclick={lambda: ([(count := count + 1) for count in (5, 6)], ${write})}>b</button>`)).toThrow(
+                /assignment expression cannot rebind comprehension iteration variable 'count'/
+            );
+            expect(() => rewrite(`<button onclick={lambda: ([(count := count + choice) for choice in (5, 6)], ${write})}>b</button>`)).not.toThrow();
+        }
+        // And in the receiver or the key of such a write, read where the author
+        // wrote it and not in the lambda the compile hands the value to; a
+        // lambda the author wrote keeps its own scope.
+        expect(() => rewrite('<button onclick={lambda: [(marks[(count := 0)] := count + 1) for count in (5, 6)]}>b</button>')).toThrow(
+            /cannot rebind comprehension iteration variable 'count'/
+        );
+        expect(() => rewrite('<button onclick={lambda: [((selected := panel).status := str(selected)) for selected in ("Guide", "Ready")]}>b</button>')).toThrow(
+            /cannot rebind comprehension iteration variable 'selected'/
+        );
+        expect(() => rewrite('<button onclick={lambda: [(marks[(index := 0)] := count + 1) for count in (5, 6)]}>b</button>')).not.toThrow();
+        expect(() => rewrite('<button onclick={lambda: [(lambda: (count := 1))() for count in (5, 6)]}>b</button>')).not.toThrow();
+    });
+
     // Svelte's legacy event directive, which Svelte 5 deprecates, is refused
     // with the event attribute that replaces it, on an element and on a
     // component, with a value or forwarded bare, modifiers said as the handler's.
