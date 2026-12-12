@@ -3759,8 +3759,13 @@ function walk(markup, collect, onPython, seed, record, where, indexed) {
     // a value handed over is, None the `undefined` an option's None is, and
     // made what the comparison wants once the element has said which. Read as
     // Python's, None stayed None, and no option's matched it. The read asks
-    // `select.multiple` of the select an action registers, written before it
-    // (`spreadSelect`), under its place in the markup; the read is a function
+    // `select.multiple` of the select an attachment registers, a spread's first
+    // in the tag (`spreadSelect`), under its place in the markup: an action
+    // made Svelte install the binding after the element's attachments had run,
+    // and the `change` one of them announced was lost; an attachment of its
+    // own ran after the spread's, and the write that `change` made, told by no
+    // registered option, took an option holding a list for a multiple select's
+    // choices and copied it. The read is a function
     // of its own per element, which claims its element the first time it runs,
     // so two selects sharing a binding, the rows of an `{#each}` and the
     // renders of a snippet each keep theirs. The write, which Svelte hands no
@@ -3838,11 +3843,15 @@ function walk(markup, collect, onPython, seed, record, where, indexed) {
     const spreadSelect = (directive, expr) => {
         if (directive !== 'bind:value' || tag?.name !== 'select' || selectMode(markup, tag.start) !== 'element') return null;
 
+        const first = tag.select === undefined;
+
         tag.select ??= selects++;
 
         const key = `${NAMESPACE}, ${tag.select}`;
 
-        return { action: `use:__brycomp_pybridge.selectShape={[${key}]}`, key, read: `__brycomp_select_${tag.select}` };
+        if (first) edits.push({ at: tag.outAt + 1 + tag.name.length, text: ` {...__brycomp_pybridge.selectLead(${key})}` });
+
+        return { key, read: `__brycomp_select_${tag.select}` };
     };
 
     // The two halves of a function binding are evaluated once, where the
@@ -4970,12 +4979,6 @@ function walk(markup, collect, onPython, seed, record, where, indexed) {
                         } else if (GROUP_DIRECTIVE.test(attribute[1])) {
                             out += `{${componentGroup(trimmed)}}`;
                         } else if (DIRECTIVE.test(attribute[1])) {
-                            const shaped = spreadSelect(attribute[1], inner);
-
-                            if (shaped !== null) {
-                                cut(attribute[0].length);
-                                out += `${shaped.action} ${attribute[1]}=`;
-                            }
                             out += `{${boundPair(attribute[1], inner)}}`;
                         } else {
                             legacyEvent(attribute[1]);
@@ -5181,12 +5184,6 @@ function walk(markup, collect, onPython, seed, record, where, indexed) {
                     } else if (GROUP_DIRECTIVE.test(short[1])) {
                         out += `={${componentGroup(name)}}`;
                     } else {
-                        const shaped = spreadSelect(short[1], name);
-
-                        if (shaped !== null) {
-                            cut(written.length);
-                            out += `${shaped.action} ${written}`;
-                        }
                         out += `={${boundPair(short[1], name)}}`;
                     }
                 }

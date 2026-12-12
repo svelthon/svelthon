@@ -396,6 +396,8 @@ let CROSSING_PAIR = null;
 // the single one written.
 const SELECT_SHAPES = new WeakMap();
 const SELECT_READS = new WeakMap();
+// The spread each place's selects register by, one per place (`selectLead`).
+const SELECT_LEADS = new WeakMap();
 
 const shapesOf = (scope, place) => {
     let places = SELECT_SHAPES.get(scope);
@@ -909,40 +911,57 @@ export const __brycomp_pybridge = {
         return Array.isArray(value) ? pyList(value.map(pyBind)) : pyBind(value);
     },
 
+    // The spread first in a select's tag whose attachment registers it
+    // (`selectShape`), before any attachment of the author's runs, a spread's
+    // among them: a `change` one of them announced was written before the
+    // select was known, and an option holding a list taken for a multiple
+    // select's choices. The same object each time Svelte writes the spread
+    // again, so its attachment is kept and the select registered once.
+    selectLead(scope, place) {
+        let places = SELECT_LEADS.get(scope);
+
+        if (places === undefined) SELECT_LEADS.set(scope, (places = new Map()));
+        if (!places.has(place)) places.set(place, { [createAttachmentKey()]: __brycomp_pybridge.selectShape(scope, place) });
+
+        return places.get(place);
+    },
+
     // A `<select>` bound by `bind:value` that a spread may make multiple:
     // Svelte reads `select.multiple` as it binds, and so does the read, through
-    // the select this action registers under its place. Written before the
-    // binding, it runs before Svelte first reads it.
+    // the select this attachment registers under its place. Written before the
+    // binding, it runs before Svelte first reads it; and an attachment, unlike
+    // an action, leaves the binding installed where Svelte installs it, before
+    // any attachment of the element runs.
     //
     // And the read follows the element's mode (`mode`), as Svelte's own select
     // is told of its options by observing it: a spread that turns `multiple`
     // off leaves Svelte selecting with the read it holds, the list of the
     // selection's values made for a multiple select, which a single one's
     // option holding the list itself is not; no option stayed selected.
-    selectShape(node, [scope, place]) {
-        const shapes = shapesOf(scope, place);
-        const mode = createSubscriber((update) => {
-            let multiple = node.multiple;
-            const observer = new MutationObserver(() => {
-                if (node.multiple !== multiple) {
-                    multiple = node.multiple;
-                    update();
-                }
+    selectShape(scope, place) {
+        return (node) => {
+            const shapes = shapesOf(scope, place);
+            const mode = createSubscriber((update) => {
+                let multiple = node.multiple;
+                const observer = new MutationObserver(() => {
+                    if (node.multiple !== multiple) {
+                        multiple = node.multiple;
+                        update();
+                    }
+                });
+
+                observer.observe(node, { attributes: true, attributeFilter: ['multiple'] });
+                return () => observer.disconnect();
             });
+            const shape = { node, claimed: false, mode };
 
-            observer.observe(node, { attributes: true, attributeFilter: ['multiple'] });
-            return () => observer.disconnect();
-        });
-        const shape = { node, claimed: false, mode };
+            shapes.push(shape);
 
-        shapes.push(shape);
-
-        return {
-            destroy() {
+            return () => {
                 const at = shapes.indexOf(shape);
 
                 if (at !== -1) shapes.splice(at, 1);
-            }
+            };
         };
     },
     // `read` is the binding's read itself, one per element, which holds the

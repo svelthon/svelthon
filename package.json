@@ -1,6 +1,6 @@
 {
   "name": "svelthon",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Svelte and SvelteKit in Python",
   "author": "Florent Gallaire <fgallaire@gmail.com>",
   "license": "MIT",
